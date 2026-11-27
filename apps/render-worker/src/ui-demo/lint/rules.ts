@@ -85,6 +85,11 @@ export const DEVICE_CONTRACTS: Record<
     surfaces: [],
     requiredRoles: [],
   },
+  /** The tree owns its own spacing; the frame has no required roles. */
+  tree: {
+    surfaces: [],
+    requiredRoles: [],
+  },
 };
 
 const KNOWN_ROLES = new Set([

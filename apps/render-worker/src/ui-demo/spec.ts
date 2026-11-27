@@ -2,6 +2,7 @@ import { derivedWordSchema } from '@peertoreel/contracts';
 import { z } from 'zod';
 import { ASSET_KEYS, resolveAsset } from './assets.js';
 import { compositionSpecSchema, parseComposition } from './scene-kit/composition.js';
+import { treeNodeSchema } from './scene-kit/tree/schema.js';
 import { lintQuality } from './scene-kit/quality.js';
 import { ENTER_IDS } from './scene-enter.js';
 import { placeScenes } from './scene-timeline.js';
@@ -54,6 +55,7 @@ export const uiDeviceSchema = z.enum([
   'impact-arrival',
   'scale-break',
   'spec',
+  'tree',
 ]);
 
 export type UiDevice = z.infer<typeof uiDeviceSchema>;
@@ -274,8 +276,17 @@ export const specSceneSchema = z
     }
   });
 
-export const uiSceneSchema = z.discriminatedUnion('device', [
-  promptCardSceneSchema,
+/**
+ * A scene as a layout tree: containers own spacing, leaves own content. The
+ * model fills frames; the tree itself carries no coordinates.
+ */
+export const treeSceneSchema = z.object({
+  ...sceneBaseShape,
+  device: z.literal('tree'),
+  tree: treeNodeSchema,
+});
+
+export const uiSceneSchema = z.discriminatedUnion('device', [  promptCardSceneSchema,
   textSelectionSceneSchema,
   chatReconstructionSceneSchema,
   titleStackSceneSchema,
@@ -286,6 +297,7 @@ export const uiSceneSchema = z.discriminatedUnion('device', [
   impactArrivalSceneSchema,
   scaleBreakSceneSchema,
   specSceneSchema,
+  treeSceneSchema,
 ]);
 
 /** Speech is a separate stream: captions and word highlight read it, devices do not. */

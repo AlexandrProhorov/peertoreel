@@ -1,0 +1,141 @@
+import { z } from 'zod';
+
+/**
+ * The layout tree: containers own spacing, leaves own content.
+ *
+ * There are no coordinates here at all. A stack/row lays children out in flow,
+ * so two siblings cannot overlap; only an explicit overlay may stack layers.
+ * Padding and gap come from a fixed scale, so rhythm cannot drift by a pixel.
+ */
+
+export const SPACING = [0, 4, 8, 12, 16, 24, 32, 48, 64] as const;
+
+export const spacingSchema = z
+  .number()
+  .int()
+  .refine((value) => (SPACING as readonly number[]).includes(value), {
+    message: `spacing must be one of ${SPACING.join('/')}`,
+  });
+
+export const TREE_COLORS = [
+  'ink',
+  'muted',
+  'accent',
+  'accentInk',
+  'surface',
+  'surfaceInk',
+  'background',
+] as const;
+
+export const TREE_TOKENS = ['display', 'headline', 'card', 'body', 'caption'] as const;
+
+const color = z.enum(TREE_COLORS);
+const token = z.enum(TREE_TOKENS);
+const align = z.enum(['start', 'center', 'end', 'stretch']);
+const justify = z.enum(['start', 'center', 'end', 'between']);
+
+export interface TreeText {
+  readonly type: 'text';
+  readonly value: string;
+  readonly token: z.infer<typeof token>;
+  readonly color?: z.infer<typeof color>;
+  readonly align?: 'left' | 'center' | 'right';
+  readonly weight?: number;
+}
+
+export interface TreeIcon {
+  readonly type: 'icon';
+  readonly emoji: string;
+  readonly size: number;
+}
+
+export interface TreeLine {
+  readonly type: 'line';
+  readonly color?: z.infer<typeof color>;
+  readonly thickness?: number;
+}
+
+export interface TreePill {
+  readonly type: 'pill';
+  readonly value: string;
+  readonly tone?: 'accent' | 'surface';
+}
+
+export interface TreeContainer {
+  readonly type: 'stack' | 'row' | 'card' | 'overlay';
+  readonly padding?: number;
+  readonly gap?: number;
+  readonly align?: z.infer<typeof align>;
+  readonly justify?: z.infer<typeof justify>;
+  readonly grow?: number;
+  readonly fill?: z.infer<typeof color>;
+  readonly radius?: number;
+  readonly children: readonly TreeNode[];
+  /** Overlay only: where the layer sits. */
+  readonly place?: 'top' | 'center' | 'bottom';
+}
+
+export type TreeNode = TreeContainer | TreeText | TreeIcon | TreeLine | TreePill;
+
+const textSchema: z.ZodType<TreeText> = z.object({
+  type: z.literal('text'),
+  value: z.string().min(1).max(200),
+  token,
+  color: color.optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  weight: z.number().min(100).max(900).optional(),
+});
+
+const iconSchema: z.ZodType<TreeIcon> = z.object({
+  type: z.literal('icon'),
+  emoji: z.string().min(1).max(8),
+  size: z.number().min(16).max(160),
+});
+
+const lineSchema: z.ZodType<TreeLine> = z.object({
+  type: z.literal('line'),
+  color: color.optional(),
+  thickness: z.number().min(1).max(8).optional(),
+});
+
+const pillSchema: z.ZodType<TreePill> = z.object({
+  type: z.literal('pill'),
+  value: z.string().min(1).max(40),
+  tone: z.enum(['accent', 'surface']).optional(),
+});
+
+const containerShape = {
+  padding: spacingSchema.optional(),
+  gap: spacingSchema.optional(),
+  align: align.optional(),
+  justify: justify.optional(),
+  grow: z.number().min(1).max(10).optional(),
+  fill: color.optional(),
+  radius: z.number().min(0).max(64).optional(),
+  children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
+};
+
+const stackSchema: z.ZodType<TreeContainer> = z.object({
+  type: z.literal('stack'),
+  ...containerShape,
+});
+
+const rowSchema: z.ZodType<TreeContainer> = z.object({
+  type: z.literal('row'),
+  ...containerShape,
+});
+
+const cardSchema: z.ZodType<TreeContainer> = z.object({
+  type: z.literal('card'),
+  ...containerShape,
+});
+
+const overlaySchema: z.ZodType<TreeContainer> = z.object({
+  type: z.literal('overlay'),
+  ...containerShape,
+  place: z.enum(['top', 'center', 'bottom']).optional(),
+});
+
+export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
+  z.union([stackSchema, rowSchema, cardSchema, overlaySchema, textSchema, iconSchema, lineSchema, pillSchema]),
+);

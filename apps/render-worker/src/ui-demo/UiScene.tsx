@@ -7,6 +7,7 @@ import { PredictionInput } from './scene-kit/devices/PredictionInput.js';
 import { PromptCard } from './scene-kit/devices/PromptCard.js';
 import { ScaleBreak } from './scene-kit/devices/ScaleBreak.js';
 import { SpecRenderer } from './scene-kit/devices/SpecRenderer.js';
+import { TreeScene } from './scene-kit/tree/TreeScene.js';
 import { SocialProof } from './scene-kit/devices/SocialProof.js';
 import { TextSelection } from './scene-kit/devices/TextSelection.js';
 import { TitleStack } from './scene-kit/devices/TitleStack.js';
@@ -51,6 +52,8 @@ function Device({
       return <ScaleBreak scene={scene} theme={theme} />;
     case 'spec':
       return <SpecRenderer scene={scene} theme={theme} />;
+    case 'tree':
+      return <TreeScene tree={scene.tree} theme={theme} />;
   }
 }
 
