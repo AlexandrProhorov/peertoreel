@@ -1,0 +1,201 @@
+import { createDeepSeekJsonClient } from '@peertoreel/providers';
+import { config as loadEnv } from 'dotenv';
+import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { parseDeepSeekSvgEnv } from './src/provider-config.js';
+import { treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
+import { parseJsonResponse } from './src/ui-demo/tolerant-json.js';
+
+/**
+ * Laboratory: can the model build a frame as a layout tree?
+ *
+ * No coordinates exist in the grammar; containers own spacing. Two topics ×
+ * two independent calls each, temperature high enough to see whether frames
+ * differ. Draw and the old pixel spec are not involved.
+ */
+
+const OUT = 'out/lab-tree-2026-11-28';
+const RUNS = 2;
+const ATTEMPTS = 2;
+const TEMPERATURE = 0.85;
+
+const TOPICS = [
+  {
+    id: 'chat',
+    title: 'Переписка с поддержкой',
+    brief:
+      'Клиент пишет в поддержку: «Почему списали 990 ₽?». Поддержка отвечает: «Это второй месяц подписки, первый был бесплатным». Клиент: «Понял». Показать как переписку в чате.',
+  },
+  {
+    id: 'pushes',
+    title: 'Список пуш-уведомлений',
+    brief:
+      'Показать три пуш-уведомления: «Покупка 100 ₽», «Списание за подписку 990 ₽», «Заказ доставлен». Список идёт сверху вниз.',
+  },
+] as const;
+
+const SYSTEM = `Ты собираешь один кадр вертикального видео 1080×1920 из дерева блоков.
+Координат нет: положение задают контейнеры, отступы — только из шкалы 0, 4, 8, 12, 16, 24, 32, 48, 64.
+
+Контейнеры:
+- stack: дети сверху вниз. Поля: padding, gap, align (start|center|end|stretch), justify (start|center|end|between), grow (1..10), children.
+- row: дети слева направо. Те же поля.
+- card: поверхность. Дополнительно fill (ink|muted|accent|accentInk|surface|surfaceInk|background), radius (0..64).
+- overlay: слой поверх кадра. Поле place (top|center|bottom).
+
+Листья:
+- text: value (до 200), token (display|headline|card|body|caption), color, align (left|center|right), weight.
+- icon: emoji, size (16..160).
+- line: color, thickness (1..8).
+- pill: value (до 40), tone (accent|surface).
+
+Правила:
+- корень — stack с grow 1; фон кадра уже есть;
+- глубина дерева не больше 4, детей в контейнере 1..21;
+- margin нет: только padding и gap контейнера;
+- не придумывай ширину, высоту, x, y — таких полей нет;
+- текст короткий: кадр читают за две секунды;
+- собери кадр под смысл: чат — пузыри по сторонам, список пушей — вертикальные карточки.
+
+Ответ — только JSON {"tree": {...}}, без markdown.`;
+
+interface Result {
+  readonly topic: string;
+  readonly run: number;
+  readonly retries: number;
+  readonly hash: string;
+  readonly nodes: number;
+  readonly depth: number;
+  readonly costUsd: number;
+}
+
+async function withRetry<T>(call: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await call();
+    } catch (error: unknown) {
+      last = error;
+      if (attempt === 3) throw error;
+      await delay(400 * attempt);
+    }
+  }
+  throw last;
+}
+
+function countNodes(node: TreeNode, depth = 1): { nodes: number; depth: number } {
+  if (node.type === 'text' || node.type === 'icon' || node.type === 'line' || node.type === 'pill') {
+    return { nodes: 1, depth };
+  }
+
+  let nodes = 1;
+  let deepest = depth;
+  for (const child of node.children) {
+    const summary = countNodes(child, depth + 1);
+    nodes += summary.nodes;
+    deepest = Math.max(deepest, summary.depth);
+  }
+  return { nodes, depth: deepest };
+}
+
+async function main(): Promise<void> {
+  loadEnv({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
+  const config = parseDeepSeekSvgEnv(process.env);
+  const client = createDeepSeekJsonClient({
+    apiKey: config.apiKey,
+    ...(config.model === undefined ? {} : { model: config.model }),
+    maxTokens: 3000,
+  });
+
+  await mkdir(OUT, { recursive: true });
+
+  const results: Result[] = [];
+  const scenes: unknown[] = [];
+  let cost = 0;
+
+  for (const topic of TOPICS) {
+    for (let run = 1; run <= RUNS; run += 1) {
+      const dir = path.join(OUT, `${topic.id}-${String(run)}`);
+      await mkdir(dir, { recursive: true });
+
+      let tree: TreeNode | null = null;
+      let retries = 0;
+      let lastError = '';
+
+      for (let attempt = 1; attempt <= ATTEMPTS && tree === null; attempt += 1) {
+        try {
+          const response = await withRetry(() =>
+            client.complete({
+              system: SYSTEM,
+              user: `Тема: ${topic.title}\n\n${topic.brief}`,
+              temperature: TEMPERATURE,
+            }),
+          );
+          cost +=
+            (response.usage.promptTokens / 1_000_000) * config.rates.inputUsdPerMtok +
+            (response.usage.completionTokens / 1_000_000) * config.rates.outputUsdPerMtok;
+
+          const raw = response.content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/u, '$1');
+          await writeFile(path.join(dir, `attempt-${String(attempt)}.raw.json`), raw, 'utf8');
+
+          const parsed = parseJsonResponse(raw) as { tree?: unknown };
+          tree = treeNodeSchema.parse(parsed.tree);
+          retries = attempt - 1;
+        } catch (error: unknown) {
+          lastError = error instanceof Error ? error.message : String(error);
+        }
+      }
+
+      if (tree === null) throw new Error(`${topic.id}/${String(run)}: ${lastError}`);
+
+      await writeFile(path.join(dir, 'tree.json'), `${JSON.stringify(tree, null, 2)}\n`, 'utf8');
+
+      const summary = countNodes(tree);
+      const hash = createHash('sha256').update(JSON.stringify(tree)).digest('hex').slice(0, 12);
+
+      results.push({
+        topic: topic.id,
+        run,
+        retries,
+        hash,
+        nodes: summary.nodes,
+        depth: summary.depth,
+        costUsd: cost,
+      });
+
+      scenes.push({
+        id: `${topic.id}-${String(run)}`,
+        device: 'tree',
+        durationSec: 5,
+        revealSec: 1,
+        narration: topic.title,
+        themeId: 'studio-dark',
+        tree,
+      });
+
+      console.log(
+        `${topic.id}/${String(run)}: ${String(summary.nodes)} nodes, depth ${String(summary.depth)}, ` +
+          `${String(retries)} retries, sha ${hash}`,
+      );
+    }
+  }
+
+  await writeFile(
+    `${OUT}/episode.json`,
+    `${JSON.stringify({ schemaVersion: 1, themeId: 'studio-dark', captions: false, speech: [], scenes }, null, 2)}\n`,
+    'utf8',
+  );
+  await writeFile(`${OUT}/summary.json`, `${JSON.stringify({ calls: results, costUsd: cost }, null, 2)}\n`, 'utf8');
+
+  const pairs = TOPICS.map((topic) => {
+    const [first, second] = results.filter((entry) => entry.topic === topic.id);
+    return `${topic.id}: ${first?.hash === second?.hash ? 'identical' : 'different'}`;
+  });
+  console.log(`pairs: ${pairs.join(', ')}`);
+  console.log(`written: ${OUT}/episode.json — $${cost.toFixed(4)}`);
+}
+
+void main();
