@@ -52,6 +52,8 @@ export interface TreeText {
   /** Accepted for tolerance, ignored by the renderer: width belongs to containers. */
   readonly width?: z.infer<typeof width>;
   readonly maxWidth?: number;
+  /** A measurement gate rejects the frame when this text needs more lines. */
+  readonly maxLines?: number;
 }
 
 export interface TreeIcon {
@@ -90,15 +92,36 @@ export interface TreeContainer {
 
 export type TreeNode = TreeContainer | TreeText | TreeIcon | TreeLine | TreePill;
 
-const textSchema: z.ZodType<TreeText> = z.object({
-  type: z.literal('text'),
-  value: z.string().min(1).max(200),
-  token,
-  color: color.optional(),
-  align: z.enum(['left', 'center', 'right']).optional(),
-  width: width.optional(),
-  maxWidth: maxWidth.optional(),
-});
+/** A token owns how much copy fits its role; a longer line is a content error. */
+const TEXT_LIMITS: Record<z.infer<typeof token>, number> = {
+  display: 16,
+  headline: 32,
+  card: 48,
+  body: 120,
+  caption: 40,
+};
+
+const textSchema: z.ZodType<TreeText> = z
+  .object({
+    type: z.literal('text'),
+    value: z.string().min(1).max(200),
+    token,
+    color: color.optional(),
+    align: z.enum(['left', 'center', 'right']).optional(),
+    width: width.optional(),
+    maxWidth: maxWidth.optional(),
+    maxLines: z.number().int().min(1).max(8).optional(),
+  })
+  .superRefine((node, context) => {
+    const limit = TEXT_LIMITS[node.token];
+    if (node.value.length > limit) {
+      context.addIssue({
+        code: 'custom',
+        path: ['value'],
+        message: `${node.token} copy is limited to ${String(limit)} characters, got ${String(node.value.length)}`,
+      });
+    }
+  });
 
 const iconSchema: z.ZodType<TreeIcon> = z.object({
   type: z.literal('icon'),

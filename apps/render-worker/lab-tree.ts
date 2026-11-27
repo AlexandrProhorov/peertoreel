@@ -48,7 +48,8 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - overlay: слой поверх кадра. Поле place (top|center|bottom).
 
 Листья:
-- text: value (до 200), token (display|headline|card|body|caption), color, align (left|center|right), weight.
+- text: value, token (display|headline|card|body|caption), color, align (left|center|right), maxLines (1..8).
+  Лимиты длины: display ≤ 16, headline ≤ 32, card ≤ 48, body ≤ 120, caption ≤ 40 символов.
 - icon: emoji, size (16..160).
 - line: color, thickness (1..8).
 - pill: value (до 40), tone (accent|surface).
@@ -58,6 +59,7 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - глубина дерева не больше 4, детей в контейнере 1..21;
 - margin нет: только padding и gap контейнера;
 - width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры (stack, row, card), у text и pill её нет;
+- maxLines — жёсткий лимит строк у текста; ставь его в пузырях и карточках, чтобы длинная фраза не расползалась;
 - пузырь чата — card с width fit и maxWidth 75, текст внутри переносится; строка списка — card с width fill;
 - не придумывай высоту, x, y — таких полей нет;
 - текст короткий: кадр читают за две секунды;
@@ -133,7 +135,9 @@ async function main(): Promise<void> {
           const response = await withRetry(() =>
             client.complete({
               system: SYSTEM,
-              user: `Тема: ${topic.title}\n\n${topic.brief}`,
+              user: `Тема: ${topic.title}\n\n${topic.brief}${
+                lastError === '' ? '' : `\n\nПрошлый ответ отклонён: ${lastError}. Исправь.`
+              }`,
               temperature: TEMPERATURE,
             }),
           );

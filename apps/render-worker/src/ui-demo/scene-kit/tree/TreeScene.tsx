@@ -122,7 +122,16 @@ function Node({
 }): ReactElement {
   switch (node.type) {
     case 'text':
-      return <div style={textStyle(node, theme)}>{node.value}</div>;
+      return (
+        <div
+          data-tree-text=""
+          data-tree-token={node.token}
+          {...(node.maxLines === undefined ? {} : { 'data-tree-maxlines': String(node.maxLines) })}
+          style={textStyle(node, theme)}
+        >
+          {node.value}
+        </div>
+      );
     case 'icon':
       return (
         <div
@@ -201,7 +210,6 @@ export function TreeScene({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        overflow: 'hidden',
       }}
     >
       <Node node={tree} theme={theme} />
