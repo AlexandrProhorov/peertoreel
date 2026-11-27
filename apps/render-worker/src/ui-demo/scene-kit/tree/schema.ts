@@ -178,3 +178,23 @@ const overlaySchema: z.ZodType<TreeContainer> = z.object({
 export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
   z.union([stackSchema, rowSchema, cardSchema, overlaySchema, textSchema, iconSchema, lineSchema, pillSchema]),
 );
+
+/** A frame is a small tree: deeper nesting reads as a box inside a box inside a box. */
+export const TREE_MAX_DEPTH = 4;
+
+/** Structural rules the schema cannot express with a single node. */
+export function treeIssues(node: TreeNode, depth = 1): string[] {
+  const issues: string[] = [];
+
+  if (depth > TREE_MAX_DEPTH) {
+    issues.push(`tree depth ${String(depth)} exceeds ${String(TREE_MAX_DEPTH)} at "${node.type}"`);
+  }
+
+  if (node.type !== 'text' && node.type !== 'icon' && node.type !== 'line' && node.type !== 'pill') {
+    for (const child of node.children) {
+      issues.push(...treeIssues(child, depth + 1));
+    }
+  }
+
+  return issues;
+}

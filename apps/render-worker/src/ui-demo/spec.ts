@@ -2,7 +2,7 @@ import { derivedWordSchema } from '@peertoreel/contracts';
 import { z } from 'zod';
 import { ASSET_KEYS, resolveAsset } from './assets.js';
 import { compositionSpecSchema, parseComposition } from './scene-kit/composition.js';
-import { treeNodeSchema } from './scene-kit/tree/schema.js';
+import { treeIssues, treeNodeSchema } from './scene-kit/tree/schema.js';
 import { lintQuality } from './scene-kit/quality.js';
 import { ENTER_IDS } from './scene-enter.js';
 import { placeScenes } from './scene-timeline.js';
@@ -280,11 +280,17 @@ export const specSceneSchema = z
  * A scene as a layout tree: containers own spacing, leaves own content. The
  * model fills frames; the tree itself carries no coordinates.
  */
-export const treeSceneSchema = z.object({
-  ...sceneBaseShape,
-  device: z.literal('tree'),
-  tree: treeNodeSchema,
-});
+export const treeSceneSchema = z
+  .object({
+    ...sceneBaseShape,
+    device: z.literal('tree'),
+    tree: treeNodeSchema,
+  })
+  .superRefine((scene, context) => {
+    for (const issue of treeIssues(scene.tree)) {
+      context.addIssue({ code: 'custom', path: ['tree'], message: issue });
+    }
+  });
 
 export const uiSceneSchema = z.discriminatedUnion('device', [  promptCardSceneSchema,
   textSelectionSceneSchema,

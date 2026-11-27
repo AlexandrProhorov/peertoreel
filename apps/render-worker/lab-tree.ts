@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseDeepSeekSvgEnv } from './src/provider-config.js';
-import { treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
+import { treeIssues, treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
 import { parseJsonResponse } from './src/ui-demo/tolerant-json.js';
 
 /**
@@ -150,6 +150,11 @@ async function main(): Promise<void> {
 
           const parsed = parseJsonResponse(raw) as { tree?: unknown };
           tree = treeNodeSchema.parse(parsed.tree);
+          const issues = treeIssues(tree);
+          if (issues.length > 0) {
+            tree = null;
+            throw new Error(issues.join('; '));
+          }
           retries = attempt - 1;
         } catch (error: unknown) {
           lastError =
