@@ -33,6 +33,15 @@ const color = z.enum(TREE_COLORS);
 const token = z.enum(TREE_TOKENS);
 const align = z.enum(['start', 'center', 'end', 'stretch']);
 const justify = z.enum(['start', 'center', 'end', 'between']);
+/**
+ * How much room a node takes along its container's main axis:
+ * `fit` — by content, `fill` — all available. The cap is a share of the
+ * parent, so the model picks a step, never a pixel.
+ */
+const width = z.enum(['fit', 'fill']);
+const maxWidth = z.number().int().refine((value) => [25, 50, 75, 100].includes(value), {
+  message: 'maxWidth must be one of 25/50/75/100',
+});
 
 export interface TreeText {
   readonly type: 'text';
@@ -40,7 +49,9 @@ export interface TreeText {
   readonly token: z.infer<typeof token>;
   readonly color?: z.infer<typeof color>;
   readonly align?: 'left' | 'center' | 'right';
-  readonly weight?: number;
+  /** Accepted for tolerance, ignored by the renderer: width belongs to containers. */
+  readonly width?: z.infer<typeof width>;
+  readonly maxWidth?: number;
 }
 
 export interface TreeIcon {
@@ -59,6 +70,8 @@ export interface TreePill {
   readonly type: 'pill';
   readonly value: string;
   readonly tone?: 'accent' | 'surface';
+  readonly width?: z.infer<typeof width>;
+  readonly maxWidth?: number;
 }
 
 export interface TreeContainer {
@@ -70,6 +83,8 @@ export interface TreeContainer {
   readonly grow?: number;
   readonly fill?: z.infer<typeof color>;
   readonly radius?: number;
+  readonly width?: z.infer<typeof width>;
+  readonly maxWidth?: number;
   readonly children: readonly TreeNode[];
   /** Overlay only: where the layer sits. */
   readonly place?: 'top' | 'center' | 'bottom';
@@ -83,7 +98,8 @@ const textSchema: z.ZodType<TreeText> = z.object({
   token,
   color: color.optional(),
   align: z.enum(['left', 'center', 'right']).optional(),
-  weight: z.number().min(100).max(900).optional(),
+  width: width.optional(),
+  maxWidth: maxWidth.optional(),
 });
 
 const iconSchema: z.ZodType<TreeIcon> = z.object({
@@ -102,6 +118,8 @@ const pillSchema: z.ZodType<TreePill> = z.object({
   type: z.literal('pill'),
   value: z.string().min(1).max(40),
   tone: z.enum(['accent', 'surface']).optional(),
+  width: width.optional(),
+  maxWidth: maxWidth.optional(),
 });
 
 const containerShape = {
@@ -112,6 +130,8 @@ const containerShape = {
   grow: z.number().min(1).max(10).optional(),
   fill: color.optional(),
   radius: z.number().min(0).max(64).optional(),
+  width: width.optional(),
+  maxWidth: maxWidth.optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 };
 

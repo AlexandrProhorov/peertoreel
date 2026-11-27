@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseDeepSeekSvgEnv } from './src/provider-config.js';
 import { treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
@@ -41,7 +42,7 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 Координат нет: положение задают контейнеры, отступы — только из шкалы 0, 4, 8, 12, 16, 24, 32, 48, 64.
 
 Контейнеры:
-- stack: дети сверху вниз. Поля: padding, gap, align (start|center|end|stretch), justify (start|center|end|between), grow (1..10), children.
+- stack: дети сверху вниз. Поля: padding, gap, align (start|center|end|stretch), justify (start|center|end|between), grow (1..10), width (fit|fill), maxWidth (25|50|75|100), children.
 - row: дети слева направо. Те же поля.
 - card: поверхность. Дополнительно fill (ink|muted|accent|accentInk|surface|surfaceInk|background), radius (0..64).
 - overlay: слой поверх кадра. Поле place (top|center|bottom).
@@ -50,13 +51,15 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - text: value (до 200), token (display|headline|card|body|caption), color, align (left|center|right), weight.
 - icon: emoji, size (16..160).
 - line: color, thickness (1..8).
-- pill: value (до 40), tone (accent|surface).
+- pill: value (до 40), tone (accent|surface), width (fit|fill), maxWidth (25|50|75|100).
 
 Правила:
 - корень — stack с grow 1; фон кадра уже есть;
 - глубина дерева не больше 4, детей в контейнере 1..21;
 - margin нет: только padding и gap контейнера;
-- не придумывай ширину, высоту, x, y — таких полей нет;
+- width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры и pill, у text её нет;
+- пузырь чата — card с width fit и maxWidth 75, текст внутри переносится; строка списка — card с width fill;
+- не придумывай высоту, x, y — таких полей нет;
 - текст короткий: кадр читают за две секунды;
 - собери кадр под смысл: чат — пузыри по сторонам, список пушей — вертикальные карточки.
 
@@ -145,7 +148,15 @@ async function main(): Promise<void> {
           tree = treeNodeSchema.parse(parsed.tree);
           retries = attempt - 1;
         } catch (error: unknown) {
-          lastError = error instanceof Error ? error.message : String(error);
+          lastError =
+            error instanceof z.ZodError
+              ? error.issues
+                  .slice(0, 5)
+                  .map((issue) => `${issue.path.join('.') || '$'}: ${issue.message}`)
+                  .join('; ')
+              : error instanceof Error
+                ? error.message
+                : String(error);
         }
       }
 

@@ -37,7 +37,7 @@ function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
     lineHeight: scale.lineHeight,
     letterSpacing: scale.letterSpacing,
     fontFamily: FONT_FAMILY,
-    fontWeight: node.weight ?? scale.weight,
+    fontWeight: scale.weight,
     color: color(theme, node.color, theme.ink),
     textAlign: node.align ?? 'left',
     whiteSpace: 'pre-wrap',
@@ -85,7 +85,28 @@ function containerStyle(node: TreeContainer, theme: UiTheme): CSSProperties {
   return base;
 }
 
-function Node({ node, theme }: { readonly node: TreeNode; readonly theme: UiTheme }): ReactElement {
+function sizing(node: { width?: 'fit' | 'fill'; maxWidth?: number }, inRow: boolean): CSSProperties {
+  const style: CSSProperties = {};
+  if (node.maxWidth !== undefined) style.maxWidth = `${String(node.maxWidth)}%`;
+  if (inRow) {
+    if (node.width === 'fit') style.flex = '0 1 auto';
+    if (node.width === 'fill') style.flex = '1 1 0%';
+  } else {
+    if (node.width === 'fit') style.alignSelf = 'flex-start';
+    if (node.width === 'fill') style.alignSelf = 'stretch';
+  }
+  return style;
+}
+
+function Node({
+  node,
+  theme,
+  inRow = false,
+}: {
+  readonly node: TreeNode;
+  readonly theme: UiTheme;
+  readonly inRow?: boolean;
+}): ReactElement {
   switch (node.type) {
     case 'text':
       return <div style={textStyle(node, theme)}>{node.value}</div>;
@@ -128,6 +149,7 @@ function Node({ node, theme }: { readonly node: TreeNode; readonly theme: UiThem
             fontSize: TYPE_SCALE.caption.fontSize,
             fontFamily: FONT_FAMILY,
             fontWeight: 600,
+            ...sizing(node, inRow),
           }}
         >
           {node.value}
@@ -135,9 +157,14 @@ function Node({ node, theme }: { readonly node: TreeNode; readonly theme: UiThem
       );
     default:
       return (
-        <div style={containerStyle(node, theme)}>
+        <div style={{ ...containerStyle(node, theme), ...sizing(node, inRow) }}>
           {node.children.map((child, index) => (
-            <Node key={`${String(index)}-${child.type}`} node={child} theme={theme} />
+            <Node
+              key={`${String(index)}-${child.type}`}
+              node={child}
+              theme={theme}
+              inRow={node.type === 'row'}
+            />
           ))}
         </div>
       );
