@@ -170,10 +170,61 @@ function measureDocument(): SceneMeasurement[] {
       });
     }
 
+    /* Tree text: the line count is a layout fact, the limit is declared by the
+       frame contract. A tree without a limit reports no violation. */
+    for (const text of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-text]')) {
+      const style = window.getComputedStyle(text);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      const height = text.offsetHeight;
+      const lines =
+        Number.isFinite(lineHeight) && lineHeight > 0
+          ? Math.max(1, Math.round(height / lineHeight))
+          : 1;
+      const rawMax = text.dataset.treeMaxlines;
+
+      boxes.push({
+        kind: 'critical',
+        name: 'tree-text',
+        rect: rectOf(text, root),
+        fontFamily: style.fontFamily,
+        lines,
+        ...(rawMax === undefined ? {} : { maxLines: Number(rawMax) }),
+        ...(text.textContent === null ? {} : { text: text.textContent.slice(0, 80) }),
+      });
+    }
+
+    /* The tree root and its boxes report whether their content still fits. */
+    for (const tree of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-root]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-root',
+        rect: rectOf(tree, root),
+        overflowX: tree.scrollWidth > tree.clientWidth + 1,
+        overflowY: tree.scrollHeight > tree.clientHeight + 1,
+        contentHeight: tree.scrollHeight,
+        boxHeight: tree.clientHeight,
+        contentWidth: tree.scrollWidth,
+        boxWidth: tree.clientWidth,
+      });
+    }
+
+    for (const box of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-box]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-box',
+        rect: rectOf(box, root),
+        overflowX: box.scrollWidth > box.clientWidth + 1,
+        overflowY: box.scrollHeight > box.clientHeight + 1,
+        contentHeight: box.scrollHeight,
+        boxHeight: box.clientHeight,
+        contentWidth: box.scrollWidth,
+        boxWidth: box.clientWidth,
+      });
+    }
+
     /* A containing surface can clip its own copy while the copy itself grows
        with the text. These boxes are measured for overflow only; they take no
-       part in the critical-overlap rules. */
-    for (const overflow of sceneRoot.querySelectorAll<HTMLElement>(
+       part in the critical-overlap rules. */    for (const overflow of sceneRoot.querySelectorAll<HTMLElement>(
       '[data-ui-overflow]',
     )) {
       boxes.push({

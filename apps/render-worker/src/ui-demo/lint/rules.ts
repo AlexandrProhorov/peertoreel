@@ -266,6 +266,51 @@ export function lintScene(
     });
   };
 
+  /* The tree owns its spacing and has no device contract: measure only what the
+     tree declares (line limits, frame overflow) and skip spec safe-zone rules. */
+  if (measurement.device === 'tree') {
+    for (const box of measurement.boxes) {
+      if (box.lines !== undefined && box.maxLines !== undefined && box.lines > box.maxLines) {
+        add(
+          'tree-lines',
+          box.name,
+          `text needs ${String(box.lines)} line(s), maxLines is ${String(box.maxLines)}: «${box.text ?? ''}»`,
+          box.rect,
+        );
+      }
+
+      if (
+        (box.name === 'tree-root' || box.name === 'tree-box') &&
+        (box.overflowX === true || box.overflowY === true)
+      ) {
+        add(
+          'tree-overflow',
+          box.name === 'tree-root' ? 'root' : 'card',
+          `layout does not fit the frame (${String(box.contentHeight ?? 0)} > ${String(box.boxHeight ?? 0)} px)`,
+          box.rect,
+        );
+      }
+
+      /* A flex child keeps the frame size while its own content spills below;
+         the visible symptom is copy painted outside the canvas. */
+      if (box.name === 'tree-text') {
+        const bottom = box.rect.y + box.rect.height;
+        const right = box.rect.x + box.rect.width;
+
+        if (bottom > geometry.canvas.height + 1 || right > geometry.canvas.width + 1 || box.rect.x < -1 || box.rect.y < -1) {
+          add(
+            'tree-overflow',
+            'text',
+            `text is painted outside the frame (x=${String(Math.round(box.rect.x))} y=${String(Math.round(box.rect.y))} w=${String(Math.round(box.rect.width))} h=${String(Math.round(box.rect.height))})`,
+            box.rect,
+          );
+        }
+      }
+    }
+
+    return violations;
+  }
+
   const contract = DEVICE_CONTRACTS[measurement.device as UiDevice];
 
   if (contract === undefined) {

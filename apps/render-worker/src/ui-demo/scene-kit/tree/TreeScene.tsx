@@ -130,8 +130,7 @@ function Node({
           style={textStyle(node, theme)}
         >
           {node.value}
-        </div>
-      );
+        </div>      );
     case 'icon':
       return (
         <div
@@ -176,13 +175,18 @@ function Node({
             maxWidth: '100%',
           }}
         >
-          {node.value}
+          <span data-tree-text="" data-tree-token="caption" data-tree-maxlines="1">
+            {node.value}
+          </span>
         </div>
       );
     }
     default:
       return (
-        <div style={{ ...containerStyle(node, theme), ...sizing(node, inRow) }}>
+        <div
+          data-tree-box={node.type}
+          style={{ ...containerStyle(node, theme), ...sizing(node, inRow) }}
+        >
           {node.children.map((child, index) => (
             <Node
               key={`${String(index)}-${child.type}`}
@@ -205,6 +209,8 @@ export function TreeScene({
 }): ReactElement {
   return (
     <div
+      data-tree-root=""
+      data-ui-device="tree"
       style={{
         width: '100%',
         height: '100%',

@@ -45,6 +45,9 @@ export interface MeasuredBox {
   /** `data-ui-within`: the surface a critical box must stay inside. */
   readonly within?: string | null;
   readonly text?: string;
+  /** Rendered line count of a tree text and its declared limit. */
+  readonly lines?: number;
+  readonly maxLines?: number;
 }
 
 export interface SceneMeasurement {
@@ -68,6 +71,8 @@ export type LintRule =
   | 'text-crossed'
   | 'unrelated-overlap'
   | 'font-fallback'
+  | 'tree-lines'
+  | 'tree-overflow'
   | 'contract';
 
 export interface Violation {
