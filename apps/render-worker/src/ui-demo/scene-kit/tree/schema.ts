@@ -70,8 +70,6 @@ export interface TreePill {
   readonly type: 'pill';
   readonly value: string;
   readonly tone?: 'accent' | 'surface';
-  readonly width?: z.infer<typeof width>;
-  readonly maxWidth?: number;
 }
 
 export interface TreeContainer {
@@ -118,8 +116,6 @@ const pillSchema: z.ZodType<TreePill> = z.object({
   type: z.literal('pill'),
   value: z.string().min(1).max(40),
   tone: z.enum(['accent', 'surface']).optional(),
-  width: width.optional(),
-  maxWidth: maxWidth.optional(),
 });
 
 const containerShape = {

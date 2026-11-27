@@ -85,12 +85,25 @@ function containerStyle(node: TreeContainer, theme: UiTheme): CSSProperties {
   return base;
 }
 
-function sizing(node: { width?: 'fit' | 'fill'; maxWidth?: number }, inRow: boolean): CSSProperties {
+function sizing(
+  node: { width?: 'fit' | 'fill'; maxWidth?: number; grow?: number },
+  inRow: boolean,
+): CSSProperties {
   const style: CSSProperties = {};
   if (node.maxWidth !== undefined) style.maxWidth = `${String(node.maxWidth)}%`;
   if (inRow) {
-    if (node.width === 'fit') style.flex = '0 1 auto';
-    if (node.width === 'fill') style.flex = '1 1 0%';
+    style.minWidth = 0;
+    if (node.width === 'fit') {
+      style.flexGrow = node.grow ?? 0;
+      style.flexShrink = 1;
+      style.flexBasis = 'auto';
+    }
+    if (node.width === 'fill') {
+      style.flexGrow = node.grow ?? 1;
+      style.flexShrink = 1;
+      style.flexBasis = '0%';
+    }
+    if (node.width === undefined && node.grow !== undefined) style.flexGrow = node.grow;
   } else {
     if (node.width === 'fit') style.alignSelf = 'flex-start';
     if (node.width === 'fill') style.alignSelf = 'stretch';
@@ -137,7 +150,7 @@ function Node({
           }}
         />
       );
-    case 'pill':
+    case 'pill': {
       return (
         <div
           style={{
@@ -149,12 +162,15 @@ function Node({
             fontSize: TYPE_SCALE.caption.fontSize,
             fontFamily: FONT_FAMILY,
             fontWeight: 600,
-            ...sizing(node, inRow),
+            boxSizing: 'border-box',
+            wordBreak: 'break-word',
+            maxWidth: '100%',
           }}
         >
           {node.value}
         </div>
       );
+    }
     default:
       return (
         <div style={{ ...containerStyle(node, theme), ...sizing(node, inRow) }}>

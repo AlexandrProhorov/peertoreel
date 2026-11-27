@@ -51,13 +51,13 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - text: value (до 200), token (display|headline|card|body|caption), color, align (left|center|right), weight.
 - icon: emoji, size (16..160).
 - line: color, thickness (1..8).
-- pill: value (до 40), tone (accent|surface), width (fit|fill), maxWidth (25|50|75|100).
+- pill: value (до 40), tone (accent|surface).
 
 Правила:
 - корень — stack с grow 1; фон кадра уже есть;
 - глубина дерева не больше 4, детей в контейнере 1..21;
 - margin нет: только padding и gap контейнера;
-- width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры и pill, у text её нет;
+- width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры (stack, row, card), у text и pill её нет;
 - пузырь чата — card с width fit и maxWidth 75, текст внутри переносится; строка списка — card с width fill;
 - не придумывай высоту, x, y — таких полей нет;
 - текст короткий: кадр читают за две секунды;
