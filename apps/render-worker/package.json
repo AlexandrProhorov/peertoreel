@@ -12,9 +12,9 @@
     "ui:demo": "tsx src/ui-demo/cli.ts",
     "ui:lint": "tsx src/ui-demo/lint/cli.ts",
     "ui:motion": "tsx src/ui-demo/motion/cli.ts",
-    "ui:variants": "tsx src/ui-demo/variants/build.ts",
-    "ui:variants:report": "tsx src/ui-demo/variants/report.ts",
-    "ui:fidelity": "tsx src/ui-demo/fidelity-cli.ts",
+    
+    
+    
     "ui:direct": "tsx src/ui-demo/director/cli.ts",
     "ui:gallery": "tsx src/ui-demo/gallery/build.ts",
     "ui:film": "tsx src/ui-demo/film/cli.ts",
@@ -24,10 +24,10 @@
     "ui:import": "tsx src/ui-demo/film/import.ts",
     "ui:review": "tsx src/ui-demo/review.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
-    "ui:visual": "tsx src/ui-demo/visual/cli.ts",
+    
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",
-    "ui:bench": "tsx src/ui-demo/bench/cli.ts",
-    "ui:calibrate": "tsx src/ui-demo/calibrate/cli.ts",
+    
+    
     "recolor:starter": "tsx src/recolor-starter.ts",
     "pilot:deepseek-svg": "tsx src/pilot-deepseek-svg.ts",
     "ensure-browser": "tsx src/ensure-browser.ts",
@@ -65,3 +65,4 @@
     "vitest": "^5.0.5"
   }
 }
+

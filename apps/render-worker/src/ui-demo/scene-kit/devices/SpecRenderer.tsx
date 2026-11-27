@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
-import { assetSrcByKey } from '../asset-src.js';
-import type { ASSET_KEYS } from '../assets.js';
+import { assetSrcByKey } from '../../asset-src.js';
+import type { ASSET_KEYS } from '../../assets.js';
 import { CRITICAL_SAFE_BOUNDS } from '../platform.js';
-import { reveal } from '../timing.js';
+import { reveal } from '../../timing.js';
 import { lineEndpoints } from './line-geometry.js';
 import { behaviorStyle } from './motion.js';
 import { paintOrder } from './paint-order.js';
@@ -21,7 +21,7 @@ import {
   Track,
   type Tone,
 } from '../primitives';
-import type { SpecScene } from '../spec.js';
+import type { SpecScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
 import type { TypeToken } from '../typography.js';
 
@@ -78,7 +78,7 @@ export const RENDERED_TRANSITIONS = [
 /**
  * Entrance animations own opacity. A mid-scene move or scale must not restart
  * the fade: the element is already on screen, and `opacity: progress` made it
- * blink — visible, gone, visible again.
+ * blink вЂ” visible, gone, visible again.
  */
 /** Typing speed: a full line takes this long, regardless of its length. */
 const TYPE_FRAMES = 24;
@@ -87,7 +87,7 @@ const TYPE_FRAMES = 24;
  * Geometry has one owner: the cue that animates it.
  *
  * A primitive that declares a `fill`, `draw`, `break` or `release` cue starts
- * empty and animates from zero at that cue — the appearance cue owns opacity and
+ * empty and animates from zero at that cue вЂ” the appearance cue owns opacity and
  * nothing else. Previously the track showed full at `appear`, then reset to zero
  * and filled: the same "initialise, then animate" bug the text had.
  */

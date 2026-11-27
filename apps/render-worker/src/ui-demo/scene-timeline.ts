@@ -1,4 +1,4 @@
-import { CANVAS } from './platform.js';
+import { CANVAS } from './scene-kit/platform.js';
 import { easeInOut, sceneEnterFrames } from './scene-enter.js';
 
 /**

@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import {
   MAX_CONTENT_ELEMENTS,
   MAX_INSTANCES_PER_PRIMITIVE,

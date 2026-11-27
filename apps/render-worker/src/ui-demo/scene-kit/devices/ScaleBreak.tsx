@@ -1,10 +1,10 @@
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../platform.js';
 import { Label, Line } from '../primitives/index.js';
-import type { ScaleBreakScene } from '../spec.js';
+import type { ScaleBreakScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 
 const Y = 1040;
 const LEFT = 165;

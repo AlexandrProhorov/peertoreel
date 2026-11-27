@@ -6,10 +6,10 @@ import {
   boundsWidth,
 } from '../platform.js';
 import { Card, Label, Pill } from '../primitives/index.js';
-import type { PromptCardScene } from '../spec.js';
+import type { PromptCardScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 
 const CARD_TOP = 300;
 /** The surface may pass under the rail; the text inside may not. */

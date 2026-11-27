@@ -1,4 +1,4 @@
-import { CRITICAL_SAFE_BOUNDS } from '../platform.js';
+import { CRITICAL_SAFE_BOUNDS } from '../scene-kit/platform.js';
 
 /**
  * Geometry repair, pure: no element may sit under the platform rail or leave the

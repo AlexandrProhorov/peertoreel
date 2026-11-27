@@ -7,16 +7,16 @@ import {
   TEXT_PRIMITIVES,
   implementationById,
   type PrimitiveId,
-} from './catalog.js';
+} from './scene-kit/catalog.js';
 import {
   parseComposition,
   validateComposition,
   type CompositionSpec,
-} from './composition.js';
+} from './scene-kit/composition.js';
 import {
   candidatesForAffordances,
   uncoveredAffordances,
-} from './selection.js';
+} from './scene-kit/selection.js';
 
 const PRIMITIVE_IDS = Object.keys(PRIMITIVES) as PrimitiveId[];
 

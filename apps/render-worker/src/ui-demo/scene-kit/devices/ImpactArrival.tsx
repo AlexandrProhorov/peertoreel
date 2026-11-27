@@ -1,11 +1,11 @@
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { assetSrc } from '../asset-src.js';
+import { assetSrc } from '../../asset-src.js';
 import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../platform.js';
 import { Avatar, Card, Label } from '../primitives/index.js';
-import type { ImpactArrivalScene } from '../spec.js';
+import type { ImpactArrivalScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 
 const CARD_WIDTH = 800;
 const CARD_LEFT =

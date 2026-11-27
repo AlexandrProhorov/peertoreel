@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PRIMITIVES, type PrimitiveId } from '../catalog.js';
-import { MAX_CONTENT_ELEMENTS } from '../catalog.js';
-import { TYPE_SCALE, type TypeToken } from '../typography.js';
+import { PRIMITIVES, type PrimitiveId } from '../scene-kit/catalog.js';
+import { MAX_CONTENT_ELEMENTS } from '../scene-kit/catalog.js';
+import { TYPE_SCALE, type TypeToken } from '../scene-kit/typography.js';
 import {
   DIRECTOR_SYSTEM_PROMPT,
   PRIMITIVE_SEMANTICS,

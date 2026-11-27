@@ -1,4 +1,4 @@
-import { PRIMITIVES } from './catalog.js';
+import { PRIMITIVES } from './scene-kit/catalog.js';
 import type { UiScene } from './spec.js';
 
 /**

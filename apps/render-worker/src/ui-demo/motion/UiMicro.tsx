@@ -1,7 +1,7 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
-import { CANVAS } from '../platform.js';
-import { themeById } from '../themes.js';
-import { FONT_FAMILY, textStyle } from '../typography.js';
+import { CANVAS } from '../scene-kit/platform.js';
+import { themeById } from '../scene-kit/themes.js';
+import { FONT_FAMILY, textStyle } from '../scene-kit/typography.js';
 import {
   bobOffset,
   counterValue,

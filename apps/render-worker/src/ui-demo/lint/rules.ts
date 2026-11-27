@@ -8,7 +8,7 @@ import {
   contains,
   intersects,
   type Bounds,
-} from '../platform.js';
+} from '../scene-kit/platform.js';
 import type { UiDevice } from '../spec.js';
 import type {
   MeasuredBox,
@@ -82,11 +82,6 @@ export const DEVICE_CONTRACTS: Record<
   },
   /** The renderer draws an arbitrary composition; its roles come from the spec. */
   spec: {
-    surfaces: [],
-    requiredRoles: [],
-  },
-  /** A drawn scene carries its own copy in text nodes. */
-  draw: {
     surfaces: [],
     requiredRoles: [],
   },

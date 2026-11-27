@@ -1,14 +1,14 @@
 import { Img, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { assetSrc } from '../asset-src.js';
+import { assetSrc } from '../../asset-src.js';
 import {
   CANVAS,
   CONTENT_BOUNDS,
   CRITICAL_SAFE_BOUNDS,
 } from '../platform.js';
-import type { TitleStackScene } from '../spec.js';
+import type { TitleStackScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 import { textStyle } from '../typography.js';
 
 const BLOCK_TOPS = { upper: 420, middle: 820, lower: 1180 } as const;

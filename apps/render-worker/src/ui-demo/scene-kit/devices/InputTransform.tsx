@@ -1,10 +1,10 @@
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { CRITICAL_SAFE_BOUNDS } from '../platform.js';
 import { Label, Pill } from '../primitives/index.js';
-import type { InputTransformScene } from '../spec.js';
+import type { InputTransformScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 
 const PILL_WIDTH = 820;
 const PILL_HEIGHT = 124;

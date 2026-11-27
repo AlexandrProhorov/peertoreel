@@ -5,8 +5,8 @@ import { Player } from '@remotion/player';
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ASSET_KEYS } from '../../assets.js';
-import { PRIMITIVES, type PrimitiveId, type ParameterSpec } from '../../catalog.js';
-import { CANVAS } from '../../platform.js';
+import { PRIMITIVES, type PrimitiveId, type ParameterSpec } from '../../scene-kit/catalog.js';
+import { CANVAS } from '../../scene-kit/platform.js';
 import { SCENE_FPS } from '../../../video-target.js';
 import { PREVIEW_CHANNEL, type GalleryValue } from '../catalog.js';
 import {
@@ -15,8 +15,8 @@ import {
   previewScene,
   type PreviewParams,
 } from '../preview.js';
-import { SpecRenderer } from '../../devices/SpecRenderer.js';
-import { UI_THEME_IDS, themeById, type UiThemeId } from '../../themes.js';
+import { SpecRenderer } from '../../scene-kit/devices/SpecRenderer.js';
+import { UI_THEME_IDS, themeById, type UiThemeId } from '../../scene-kit/themes.js';
 
 /**
  * The playground owns rendering only. Angular owns the list, the description

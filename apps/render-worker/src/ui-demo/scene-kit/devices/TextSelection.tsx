@@ -3,10 +3,10 @@ import {
   CANVAS,
   CRITICAL_SAFE_BOUNDS,
 } from '../platform.js';
-import type { TextSelectionScene } from '../spec.js';
+import type { TextSelectionScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 import { textStyle } from '../typography.js';
 
 const TITLE_TOP = 470;

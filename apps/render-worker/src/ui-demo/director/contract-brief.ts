@@ -1,16 +1,16 @@
 import {
   MAX_CONTENT_ELEMENTS,
   MAX_INSTANCES_PER_PRIMITIVE,
-} from '../catalog.js';
+} from '../scene-kit/catalog.js';
 import {
   buildGalleryCatalog,
   FORBIDDEN_PRIMITIVES,
   PRIMITIVE_SEMANTICS,
 } from '../gallery/catalog.js';
-import { CRITICAL_SAFE_BOUNDS, CANVAS } from '../platform.js';
-import { UI_THEMES } from '../themes.js';
-import { TYPE_BOX_RULES } from '../typography-rules.js';
-import { TYPE_SCALE, type TypeToken } from '../typography.js';
+import { CRITICAL_SAFE_BOUNDS, CANVAS } from '../scene-kit/platform.js';
+import { UI_THEMES } from '../scene-kit/themes.js';
+import { TYPE_BOX_RULES } from '../scene-kit/typography-rules.js';
+import { TYPE_SCALE, type TypeToken } from '../scene-kit/typography.js';
 
 /**
  * Prompt construction. Three layers, each with one owner:

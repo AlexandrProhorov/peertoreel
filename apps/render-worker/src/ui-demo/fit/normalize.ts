@@ -1,5 +1,5 @@
-﻿import { TYPE_BOX_RULES, tokenForHeight } from '../typography-rules.js';
-import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../platform.js';
+import { TYPE_BOX_RULES, tokenForHeight } from '../scene-kit/typography-rules.js';
+import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../scene-kit/platform.js';
 import {
   deriveTiming,
   sceneDurationSec,
@@ -13,10 +13,10 @@ import {
   themeById,
   type UiTheme,
   type UiThemeId,
-} from '../themes.js';
+} from '../scene-kit/themes.js';
 import { clampLayout } from './clamp.js';
 import { snapThemeColors } from './colors.js';
-import { contrast, toneColor } from '../quality.js';
+import { contrast, toneColor } from '../scene-kit/quality.js';
 import { salvageEpisode, salvageScene, type Repair } from './salvage.js';
 
 /**

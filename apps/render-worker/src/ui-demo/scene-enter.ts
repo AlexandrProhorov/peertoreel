@@ -1,4 +1,4 @@
-import { CANVAS } from './platform.js';
+import { CANVAS } from './scene-kit/platform.js';
 
 /**
  * Scene transitions are nearly invisible on purpose: the viewer should notice

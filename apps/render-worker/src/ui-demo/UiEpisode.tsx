@@ -11,13 +11,13 @@ import {
   CANVAS,
   CRITICAL_SAFE_BOUNDS,
   PLATFORM_OVERLAY,
-} from './platform.js';
+} from './scene-kit/platform.js';
 import { type UiEpisodeInputProps } from './spec.js';
 import { sceneEnterStyle } from './scene-enter.js';
 import { placeScenes, sceneExitStyle } from './scene-timeline.js';
 import { sceneSpeechTrack, SpeechCaption } from './SpeechCaption.js';
 import { sceneMarkOf } from './film/degraded.js';
-import { FONT_FAMILY, FONT_LOAD_SPECS } from './typography.js';
+import { FONT_FAMILY, FONT_LOAD_SPECS } from './scene-kit/typography.js';
 import { UiSceneView } from './UiScene.js';
 
 /**

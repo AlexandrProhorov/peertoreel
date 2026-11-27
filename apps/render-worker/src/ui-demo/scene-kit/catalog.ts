@@ -1,4 +1,4 @@
-﻿/**
+/**
  * The contract layer: what the factory really can express, not what a prompt
  * claims it can. Every primitive declares parameters, states, transitions,
  * operations and constraints; every implementation declares the operations it

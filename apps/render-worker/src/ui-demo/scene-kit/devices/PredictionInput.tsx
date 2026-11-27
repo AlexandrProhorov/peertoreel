@@ -1,13 +1,13 @@
 import { Img, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { assetSrc } from '../asset-src.js';
+import { assetSrc } from '../../asset-src.js';
 import {
   CANVAS,
   CRITICAL_SAFE_BOUNDS,
 } from '../platform.js';
-import type { PredictionInputScene } from '../spec.js';
+import type { PredictionInputScene } from '../../spec.js';
 import type { UiTheme } from '../themes.js';
-import { visualTimeline } from '../timeline.js';
-import { reveal } from '../timing.js';
+import { visualTimeline } from '../../timeline.js';
+import { reveal } from '../../timing.js';
 import { textStyle } from '../typography.js';
 
 const OBJECT_TOP = 380;

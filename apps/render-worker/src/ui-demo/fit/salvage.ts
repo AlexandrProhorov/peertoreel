@@ -3,9 +3,9 @@ import {
   type ParameterSpec,
   type PrimitiveContract,
   type PrimitiveId,
-} from '../catalog.js';
-import { tokenForHeight } from '../typography-rules.js';
-import { COLOR_ROLES } from '../themes.js';
+} from '../scene-kit/catalog.js';
+import { tokenForHeight } from '../scene-kit/typography-rules.js';
+import { COLOR_ROLES } from '../scene-kit/themes.js';
 import { aliasedParameter, aliasedState, parameterBelongsToAnother, transitionIsOperation } from './aliases.js';
 
 /**
