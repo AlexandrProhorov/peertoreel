@@ -130,7 +130,8 @@ export function frameIssues(
 
       if (variation.titleAlign !== undefined) {
         const first = title[0];
-        const align = first?.align ?? 'left';
+        const raw = first?.align;
+        const align = raw === 'start' ? 'left' : raw === 'end' ? 'right' : (raw ?? 'left');
         if (first !== undefined && align !== variation.titleAlign) {
           issues.push(`title must be aligned ${variation.titleAlign}`);
         }

@@ -48,7 +48,7 @@ export interface TreeText {
   readonly value: string;
   readonly token: z.infer<typeof token>;
   readonly color?: z.infer<typeof color>;
-  readonly align?: 'left' | 'center' | 'right';
+  readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
   /** Accepted for tolerance, ignored by the renderer: width belongs to containers. */
   readonly width?: z.infer<typeof width>;
   readonly maxWidth?: number;
@@ -94,10 +94,10 @@ export type TreeNode = TreeContainer | TreeText | TreeIcon | TreeLine | TreePill
 
 /** A token owns how much copy fits its role; a longer line is a content error. */
 const TEXT_LIMITS: Record<z.infer<typeof token>, number> = {
-  display: 16,
-  headline: 32,
-  card: 48,
-  body: 120,
+  display: 24,
+  headline: 40,
+  card: 56,
+  body: 180,
   caption: 40,
 };
 
@@ -107,7 +107,7 @@ const textSchema: z.ZodType<TreeText> = z
     value: z.string().min(1).max(200),
     token,
     color: color.optional(),
-    align: z.enum(['left', 'center', 'right']).optional(),
+    align: z.enum(['left', 'center', 'right', 'start', 'end']).optional(),
     width: width.optional(),
     maxWidth: maxWidth.optional(),
     maxLines: z.number().int().min(1).max(8).optional(),
@@ -189,7 +189,7 @@ export const treeVariationSchema = z.object({
 export type TreeVariation = z.infer<typeof treeVariationSchema>;
 
 /** A frame is a small tree: deeper nesting reads as a box inside a box inside a box. */
-export const TREE_MAX_DEPTH = 4;
+export const TREE_MAX_DEPTH = 5;
 
 /** Structural rules the schema cannot express with a single node. */
 export function treeIssues(node: TreeNode, depth = 1): string[] {

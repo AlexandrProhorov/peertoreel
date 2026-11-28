@@ -32,6 +32,8 @@ function color(theme: UiTheme, name: ColorName | undefined, fallback: string): s
 
 function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
   const scale = TYPE_SCALE[node.token as TypeToken];
+  const align =
+    node.align === 'start' ? 'left' : node.align === 'end' ? 'right' : (node.align ?? 'left');
   return {
     fontSize: scale.fontSize,
     lineHeight: scale.lineHeight,
@@ -39,7 +41,7 @@ function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
     fontFamily: FONT_FAMILY,
     fontWeight: scale.weight,
     color: color(theme, node.color, theme.ink),
-    textAlign: node.align ?? 'left',
+    textAlign: align,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
     minWidth: 0,

@@ -24,17 +24,17 @@ describe('tree schema', () => {
 
   it('rejects a tree deeper than the limit', () => {
     expect(treeIssues(nested(TREE_MAX_DEPTH + 1))).toContain(
-      `tree depth 5 exceeds 4 at "text"`,
+      `tree depth ${String(TREE_MAX_DEPTH + 1)} exceeds ${String(TREE_MAX_DEPTH)} at "text"`,
     );
   });
 
   it('limits copy by token', () => {
-    const long = text('а'.repeat(121));
+    const long = text('а'.repeat(181));
     expect(treeNodeSchema.safeParse(long).success).toBe(false);
   });
 
   it('accepts a long headline only up to its own limit', () => {
-    const headline: TreeNode = { type: 'text', value: 'а'.repeat(33), token: 'headline' };
+    const headline: TreeNode = { type: 'text', value: 'а'.repeat(41), token: 'headline' };
     expect(treeNodeSchema.safeParse(headline).success).toBe(false);
   });
 

@@ -57,15 +57,17 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - overlay: слой поверх кадра. Поле place (top|center|bottom).
 
 Листья:
-- text: value, token (display|headline|card|body|caption), color, align (left|center|right), maxLines (1..8).
-  Лимиты длины: display ≤ 16, headline ≤ 32, card ≤ 48, body ≤ 120, caption ≤ 40 символов.
+- text: value, token (display|headline|card|body|caption), color (ink|muted|accent|accentInk|surface|surfaceInk|background), align (left|center|right), maxLines (1..8).
+  Лимиты длины: display ≤ 24, headline ≤ 40, card ≤ 56, body ≤ 180, caption ≤ 40 символов.
 - icon: emoji, size (16..160).
-- line: color, thickness (1..8).
+- line: color (те же роли), thickness (1..8).
 - pill: value (до 40), tone (accent|surface).
+
+Цвета — только роли темы, hex-коды запрещены; fill у card — тоже роль темы.
 
 Правила:
 - корень — stack с grow 1; фон кадра уже есть;
-- глубина дерева не больше 4, детей в контейнере 1..21;
+- глубина дерева не больше 5, детей в контейнере 1..21;
 - margin нет: только padding и gap контейнера;
 - width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры (stack, row, card), у text и pill её нет;
 - maxLines — жёсткий лимит строк у текста; ставь его в пузырях и карточках, чтобы длинная фраза не расползалась;
