@@ -1,8 +1,9 @@
 # Состояние проекта
 
-Обновлено: 2026-11-23 · Milestone: M3 (Animated Factory) + пилот UI-demo
-База: `main` @ `c4e5b05`. Ветка: `feat/ui-demo-calibration` (от `feat/m3-animated-factory`
-@ `95b1bb8`) — калибровка 5 тем и баги кадра; m3 остаётся интеграционной.
+Обновлено: 2026-11-28 · Milestone: M3 (Animated Factory) + пилот UI-demo
+База: `main` @ `c4e5b05`. Ветка: `refactor/scene-kit-base` (от `feat/m3-animated-factory`
+@ `dc2eb48`) — дерево раскладки и кадры из слотов. Следующий план:
+`docs/workspace/plans/2026-11-29-scene-separation.md`.
 
 ## Роли веток
 
@@ -11,15 +12,26 @@
 - `feat/m3-animated-factory` — интеграционная ветка v2: Remotion-рендер из
   LLM-сценария. PR держим открытым до готовности; ожидаемый размер 120–130 коммитов,
   squash не делаем (нужен бисект по истории).
-- `feat/ui-demo-calibration` — текущий срез: калибровка 5 тем и баги кадра
-  (плашка, переполнение, отставание видеоряда); коммит один, в конце сессии.
-- `feat/ui-demo-scene-transitions`, `feat/ui-demo-experiments` — влиты в m3, только история.
+- `refactor/scene-kit-base` — текущий срез: `scene-kit` (примитивы, устройства, каталог),
+  дерево раскладки, кадры из слотов. `main` и m3 не трогаются.
+- `feat/ui-demo-calibration`, `feat/ui-demo-scene-transitions`, `feat/ui-demo-experiments` —
+  влиты в m3, только история.
 
 Правило: пушить в m3 только зелёное (`pnpm -r test`, `typecheck`, `lint`).
 Если main получит хотфикс — сразу `main → m3`: это единственное направление,
 где возможны конфликты.
 
 ## Активная работа
+
+**Срез «дерево и фильм» (2026-11-28) — в `refactor/scene-kit-base`.**
+`scene-kit` вынесен из `ui-demo` (каталог, композиция, качество, примитивы, устройства);
+свободный `draw` удалён. Добавлено дерево раскладки (`stack/row/card/overlay` + `text/icon/line/pill`):
+нет координат, только шкала отступов, `width fit|fill`, `maxWidth` 25/50/75/100, лимиты копии
+по токену, `maxLines`, глубина ≤ 5, гейт `tree-lines`/`tree-overflow` в `ui:lint`.
+Кадры из слотов: один вызов на фильм, деревья строит код (`buildChat/buildPushList/buildComparison`),
+вариативность назначает `assignVariation` из seed. Прогон: 4 кадра, $0.0005, 20 с; контракты
+`chat`/`push-list`/`comparison` проверяются на построенном дереве. Тесты — **450**.
+Открыто: разделение семантики, раскладки и стиля — следующий план.
 
 **Срез «сценарий и слой рисования» (2026-11-23) — закрыт, в m3.** Вместо каталога объектов —
 четыре универсальных узла (`box`/`text`/`icon`/`line`) и device `draw`: бирка, пуш и чек
