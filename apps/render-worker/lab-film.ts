@@ -38,7 +38,8 @@ const TOPIC = {
 const PLAN_SYSTEM = `Ты планируешь короткий вертикальный фильм из 3–5 кадров.
 Доступные кадры и их слоты:
 - chat: {"title": "...", "messages": [{"from": "client"|"support", "text": "..."}]} — 2–5 сообщений.
-- push-list: {"title": "..."?, "items": [{"title": "...", "note": "..."?, "icon": "<эмодзи>"?}], "accentIndex": 0..3?} — 2–4 пуша.
+- push-list: {"title": "..."?, "items": [{"title": "...", "note": "..."?, "icon": "<имя>"?}], "accentIndex": 0..3?} — 2–4 пуша.
+  Имена иконок: owl, panda, ledger, candy, crystal-ball, framed-picture, airplane, envelope, coin, full-moon, red-heart.
 - comparison: {"title": "..."?, "left": {"label","value"}, "right": {"label","value"}, "accent": "left"|"right"}.
 
 Правила:

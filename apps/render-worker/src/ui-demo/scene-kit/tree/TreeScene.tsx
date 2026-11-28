@@ -1,4 +1,6 @@
+import { Img } from 'remotion';
 import type { CSSProperties, ReactElement } from 'react';
+import { assetSrcByKey } from '../../asset-src.js';
 import type { UiTheme } from '../themes.js';
 import { FONT_FAMILY, TYPE_SCALE, type TypeToken } from '../typography.js';
 import type { TreeNode, TreeContainer, TreeText } from './schema.js';
@@ -134,6 +136,19 @@ function Node({
           {node.value}
         </div>      );
     case 'icon':
+      if (node.name !== undefined) {
+        return (
+          <Img
+            src={assetSrcByKey(node.name)}
+            style={{
+              width: node.size,
+              height: node.size,
+              objectFit: 'contain',
+              flexShrink: 0,
+            }}
+          />
+        );
+      }
       return (
         <div
           style={{

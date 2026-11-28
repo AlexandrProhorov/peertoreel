@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ASSET_KEYS, type UiAssetKey } from '../../assets.js';
 
 /**
  * The layout tree: containers own spacing, leaves own content.
@@ -58,7 +59,9 @@ export interface TreeText {
 
 export interface TreeIcon {
   readonly type: 'icon';
-  readonly emoji: string;
+  /** A local 3D emoji by name; `emoji` is a fallback for older answers. */
+  readonly name?: UiAssetKey;
+  readonly emoji?: string;
   readonly size: number;
 }
 
@@ -123,11 +126,16 @@ const textSchema: z.ZodType<TreeText> = z
     }
   });
 
-const iconSchema: z.ZodType<TreeIcon> = z.object({
-  type: z.literal('icon'),
-  emoji: z.string().min(1).max(8),
-  size: z.number().min(16).max(160),
-});
+const iconSchema: z.ZodType<TreeIcon> = z
+  .object({
+    type: z.literal('icon'),
+    name: z.enum(ASSET_KEYS).optional(),
+    emoji: z.string().min(1).max(8).optional(),
+    size: z.number().min(16).max(160),
+  })
+  .refine((node) => node.name !== undefined || node.emoji !== undefined, {
+    message: 'icon needs a name (3D emoji) or an emoji fallback',
+  });
 
 const lineSchema: z.ZodType<TreeLine> = z.object({
   type: z.literal('line'),

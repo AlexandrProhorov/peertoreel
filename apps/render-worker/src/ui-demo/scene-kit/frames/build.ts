@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ASSET_KEYS } from '../../assets.js';
 import type { TreeContainer, TreeNode, TreeVariation } from '../tree/schema.js';
 
 /**
@@ -29,7 +30,7 @@ export const pushListSlotsSchema = z.object({
       z.object({
         title: z.string().min(1).max(40),
         note: z.string().min(1).max(60).optional(),
-        icon: z.string().min(1).max(8).optional(),
+        icon: z.enum(ASSET_KEYS).optional(),
       }),
     )
     .min(2)
@@ -62,7 +63,7 @@ export function buildChat(slots: ChatSlots, variation: TreeVariation = {}): Tree
     const inner: TreeNode[] = [];
 
     if (variation.avatar === true && message.from === 'support') {
-      inner.push({ type: 'icon', emoji: '👤', size: 32 });
+      inner.push({ type: 'icon', name: 'owl', size: 32 });
     }
 
     inner.push({
@@ -104,12 +105,6 @@ export function buildPushList(slots: PushListSlots): TreeNode {
 
   const cards: TreeNode[] = slots.items.map((item, index) => {
     const accented = index === accentIndex;
-    const inner: TreeNode[] = [];
-
-    if (item.icon !== undefined) {
-      inner.push({ type: 'icon', emoji: item.icon, size: 32 });
-    }
-
     const lines: TreeNode[] = [
       { type: 'text', value: item.title, token: 'card', color: accented ? 'accentInk' : 'ink', maxLines: 1 },
     ];
@@ -124,16 +119,27 @@ export function buildPushList(slots: PushListSlots): TreeNode {
       });
     }
 
-    inner.push({ type: 'stack', gap: 4, grow: 1, children: lines });
+    const textStack: TreeNode = { type: 'stack', gap: 4, grow: 1, children: lines };
+    const body: TreeNode =
+      item.icon === undefined
+        ? textStack
+        : {
+            type: 'row',
+            gap: 12,
+            align: 'center',
+            children: [
+              { type: 'icon', name: item.icon, size: 44 },
+              textStack,
+            ],
+          };
 
     return {
       type: 'card',
       fill: accented ? 'accent' : 'surface',
       radius: 16,
       padding: 16,
-      gap: 8,
       width: 'fill',
-      children: inner,
+      children: [body],
     };
   });
 

@@ -59,7 +59,7 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 Листья:
 - text: value, token (display|headline|card|body|caption), color (ink|muted|accent|accentInk|surface|surfaceInk|background), align (left|center|right), maxLines (1..8).
   Лимиты длины: display ≤ 24, headline ≤ 40, card ≤ 56, body ≤ 180, caption ≤ 40 символов.
-- icon: emoji, size (16..160).
+- icon: name (owl|panda|ledger|candy|crystal-ball|framed-picture|airplane|envelope|coin|full-moon|red-heart) или emoji, size (16..160).
 - line: color (те же роли), thickness (1..8).
 - pill: value (до 40), tone (accent|surface).
 

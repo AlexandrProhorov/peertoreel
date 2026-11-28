@@ -29,9 +29,9 @@ describe('frame builders', () => {
     const tree = buildPushList({
       title: 'Уведомления',
       items: [
-        { title: 'Покупка 100 ₽', note: 'Карта •• 4417', icon: '💳' },
+        { title: 'Покупка 100 ₽', note: 'Карта •• 4417', icon: 'ledger' as const },
         { title: 'Подписка 990 ₽', note: 'Продлена' },
-        { title: 'Заказ доставлен', icon: '📦' },
+        { title: 'Заказ доставлен', icon: 'envelope' as const },
       ],
     });
 
