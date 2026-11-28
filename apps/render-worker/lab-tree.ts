@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseDeepSeekSvgEnv } from './src/provider-config.js';
+import { frameIssues } from './src/ui-demo/scene-kit/tree/frames.js';
 import { treeIssues, treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
 import { parseJsonResponse } from './src/ui-demo/tolerant-json.js';
 
@@ -26,12 +27,14 @@ const TEMPERATURE = 0.85;
 const TOPICS = [
   {
     id: 'chat',
+    frame: 'chat' as const,
     title: 'Переписка с поддержкой',
     brief:
       'Клиент пишет в поддержку: «Почему списали 990 ₽?». Поддержка отвечает: «Это второй месяц подписки, первый был бесплатным». Клиент: «Понял». Показать как переписку в чате.',
   },
   {
     id: 'pushes',
+    frame: 'push-list' as const,
     title: 'Список пуш-уведомлений',
     brief:
       'Показать три пуш-уведомления: «Покупка 100 ₽», «Списание за подписку 990 ₽», «Заказ доставлен». Список идёт сверху вниз.',
@@ -64,6 +67,11 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - не придумывай высоту, x, y — таких полей нет;
 - текст короткий: кадр читают за две секунды;
 - собери кадр под смысл: чат — пузыри по сторонам, список пушей — вертикальные карточки.
+
+Контракты кадров (их проверит валидатор):
+- chat: заголовок вне пузырей; 2–5 пузырей, у каждого maxWidth ≤ 75; минимум один пузырь справа (row с justify end).
+- push-list: 2–4 карточки, каждая width fill, в каждой хотя бы один текст.
+- comparison: ровно один ряд из двух карточек, одна из них акцентная.
 
 Ответ — только JSON {"tree": {...}}, без markdown.`;
 
@@ -135,7 +143,7 @@ async function main(): Promise<void> {
           const response = await withRetry(() =>
             client.complete({
               system: SYSTEM,
-              user: `Тема: ${topic.title}\n\n${topic.brief}${
+              user: `Тема: ${topic.title}\nКадр: ${topic.frame}\n\n${topic.brief}${
                 lastError === '' ? '' : `\n\nПрошлый ответ отклонён: ${lastError}. Исправь.`
               }`,
               temperature: TEMPERATURE,
@@ -150,7 +158,7 @@ async function main(): Promise<void> {
 
           const parsed = parseJsonResponse(raw) as { tree?: unknown };
           tree = treeNodeSchema.parse(parsed.tree);
-          const issues = treeIssues(tree);
+          const issues = [...treeIssues(tree), ...frameIssues(tree, topic.frame)];
           if (issues.length > 0) {
             tree = null;
             throw new Error(issues.join('; '));
@@ -189,6 +197,7 @@ async function main(): Promise<void> {
       scenes.push({
         id: `${topic.id}-${String(run)}`,
         device: 'tree',
+        frame: topic.frame,
         durationSec: 5,
         revealSec: 1,
         narration: topic.title,

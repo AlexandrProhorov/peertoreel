@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { treeSceneSchema } from '../../spec.js';
+import { frameIssues } from './frames.js';
 import { TREE_MAX_DEPTH, treeIssues, treeNodeSchema, type TreeNode } from './schema.js';
 
 const text = (value = 'Текст'): TreeNode => ({
@@ -59,5 +60,83 @@ describe('tree schema', () => {
     };
 
     expect(treeSceneSchema.safeParse(scene).success).toBe(false);
+  });
+});
+
+const bubble = (side: 'start' | 'end'): TreeNode => ({
+  type: 'row',
+  justify: side,
+  children: [
+    {
+      type: 'card',
+      width: 'fit',
+      maxWidth: 75,
+      children: [text('Сообщение')],
+    },
+  ],
+});
+
+const chatTree = (): TreeNode => ({
+  type: 'stack',
+  children: [
+    { type: 'text', value: 'Поддержка', token: 'headline' },
+    bubble('end'),
+    bubble('start'),
+  ],
+});
+
+describe('frame contracts', () => {
+  it('accepts a chat with a title and two sides', () => {
+    expect(frameIssues(chatTree(), 'chat')).toEqual([]);
+  });
+
+  it('requires a chat title outside the bubbles', () => {
+    const tree: TreeNode = { type: 'stack', children: [bubble('end'), bubble('start')] };
+    expect(frameIssues(tree, 'chat')).toContain('chat needs a title outside the bubbles');
+  });
+
+  it('requires a chat bubble width cap', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        { type: 'text', value: 'Чат', token: 'headline' },
+        {
+          type: 'row',
+          justify: 'end',
+          children: [{ type: 'card', children: [text('Сообщение')] }],
+        },
+      ],
+    };
+
+    expect(frameIssues(tree, 'chat')).toContain('a chat bubble must declare maxWidth ≤ 75');
+  });
+
+  it('accepts a push list of two full-width cards', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        { type: 'card', width: 'fill', children: [text('Покупка')] },
+        { type: 'card', width: 'fill', children: [text('Подписка')] },
+      ],
+    };
+
+    expect(frameIssues(tree, 'push-list')).toEqual([]);
+  });
+
+  it('requires one accented pair for comparison', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        {
+          type: 'row',
+          children: [
+            { type: 'card', width: 'fill', children: [text('Было')] },
+            { type: 'card', width: 'fill', fill: 'accent', children: [text('Стало')] },
+          ],
+        },
+      ],
+    };
+
+    expect(frameIssues(tree, 'comparison')).toEqual([]);
   });
 });
