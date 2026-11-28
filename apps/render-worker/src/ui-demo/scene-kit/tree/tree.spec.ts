@@ -139,4 +139,52 @@ describe('frame contracts', () => {
 
     expect(frameIssues(tree, 'comparison')).toEqual([]);
   });
+
+  it('enforces the chosen accent side', () => {
+    const withAccent = (side: 'left' | 'right'): TreeNode => ({
+      type: 'stack',
+      children: [
+        { type: 'text', value: 'Чат', token: 'headline' },
+        {
+          type: 'row',
+          justify: side === 'right' ? 'end' : 'start',
+          children: [
+            { type: 'card', width: 'fit', maxWidth: 75, fill: 'accent', children: [text('Да')] },
+          ],
+        },
+        {
+          type: 'row',
+          justify: side === 'right' ? 'start' : 'end',
+          children: [{ type: 'card', width: 'fit', maxWidth: 75, children: [text('Ок')] }],
+        },
+      ],
+    });
+
+    expect(frameIssues(withAccent('right'), 'chat', { accentSide: 'right' })).toEqual([]);
+    expect(frameIssues(withAccent('right'), 'chat', { accentSide: 'left' })).toContain(
+      'accent bubbles must be on the left',
+    );
+  });
+
+  it('requires an icon when avatar is on', () => {
+    expect(frameIssues(chatTree(), 'chat', { avatar: true })).toContain(
+      'avatar=true needs an icon inside a bubble',
+    );
+  });
+
+  it('enforces the chosen title alignment', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        { type: 'text', value: 'Чат', token: 'headline', align: 'center' },
+        bubble('end'),
+        bubble('start'),
+      ],
+    };
+
+    expect(frameIssues(tree, 'chat', { titleAlign: 'center' })).toEqual([]);
+    expect(frameIssues(tree, 'chat', { titleAlign: 'left' })).toContain(
+      'title must be aligned left',
+    );
+  });
 });

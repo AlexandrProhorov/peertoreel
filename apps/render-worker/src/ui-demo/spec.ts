@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ASSET_KEYS, resolveAsset } from './assets.js';
 import { compositionSpecSchema, parseComposition } from './scene-kit/composition.js';
 import { frameIssues } from './scene-kit/tree/frames.js';
-import { treeIssues, treeNodeSchema } from './scene-kit/tree/schema.js';
+import { treeIssues, treeNodeSchema, treeVariationSchema } from './scene-kit/tree/schema.js';
 import { lintQuality } from './scene-kit/quality.js';
 import { ENTER_IDS } from './scene-enter.js';
 import { placeScenes } from './scene-timeline.js';
@@ -287,6 +287,8 @@ export const treeSceneSchema = z
     device: z.literal('tree'),
     /** An optional frame contract the tree must satisfy. */
     frame: z.enum(['chat', 'push-list', 'comparison']).optional(),
+    /** The model's choices inside the contract: accent side, avatar, title align. */
+    variation: treeVariationSchema.optional(),
     tree: treeNodeSchema,
   })
   .superRefine((scene, context) => {
@@ -295,7 +297,7 @@ export const treeSceneSchema = z
     }
 
     if (scene.frame !== undefined) {
-      for (const issue of frameIssues(scene.tree, scene.frame)) {
+      for (const issue of frameIssues(scene.tree, scene.frame, scene.variation ?? {})) {
         context.addIssue({ code: 'custom', path: ['tree'], message: issue });
       }
     }

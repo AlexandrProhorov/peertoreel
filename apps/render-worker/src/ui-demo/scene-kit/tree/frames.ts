@@ -1,9 +1,12 @@
-import type { TreeNode, TreeText } from './schema.js';
+import type { TreeNode, TreeText, TreeVariation } from './schema.js';
 
 /**
  * Frame contracts: the model still builds the tree, but a frame declares the
  * invariants its layout must keep. A contract is checked on the tree, before
  * rendering, and it never dictates exact coordinates.
+ *
+ * `variation` is the model's own choice within the contract: the accent side,
+ * a bubble avatar, the title alignment. The contract verifies consistency.
  */
 
 export type TreeFrame = 'chat' | 'push-list' | 'comparison';
@@ -14,6 +17,7 @@ interface CardFact {
   readonly maxWidth: number | undefined;
   readonly justify: string | undefined;
   readonly texts: number;
+  readonly icons: number;
 }
 
 interface Facts {
@@ -26,6 +30,12 @@ function countTexts(node: TreeNode): number {
   if (node.type === 'text') return 1;
   if (node.type === 'icon' || node.type === 'line' || node.type === 'pill') return 0;
   return node.children.reduce((sum, child) => sum + countTexts(child), 0);
+}
+
+function countIcons(node: TreeNode): number {
+  if (node.type === 'icon') return 1;
+  if (node.type === 'text' || node.type === 'line' || node.type === 'pill') return 0;
+  return node.children.reduce((sum, child) => sum + countIcons(child), 0);
 }
 
 function collect(
@@ -48,6 +58,7 @@ function collect(
         maxWidth: node.maxWidth,
         justify: context.justify,
         texts: countTexts(node),
+        icons: countIcons(node),
       });
       for (const child of node.children) {
         collect(child, facts, { inCard: true, justify: context.justify });
@@ -79,7 +90,11 @@ function factsOf(tree: TreeNode): Facts {
   return facts;
 }
 
-export function frameIssues(tree: TreeNode, frame: TreeFrame): string[] {
+export function frameIssues(
+  tree: TreeNode,
+  frame: TreeFrame,
+  variation: TreeVariation = {},
+): string[] {
   const facts = factsOf(tree);
   const issues: string[] = [];
 
@@ -100,6 +115,27 @@ export function frameIssues(tree: TreeNode, frame: TreeFrame): string[] {
       if (!facts.cards.some((card) => card.justify === 'end')) {
         issues.push('chat needs at least one right-aligned bubble');
       }
+
+      if (variation.accentSide !== undefined) {
+        const side = variation.accentSide === 'right' ? 'end' : 'start';
+        const accent = facts.cards.filter((card) => card.fill === 'accent');
+        if (!accent.some((card) => card.justify === side)) {
+          issues.push(`accent bubbles must be on the ${variation.accentSide}`);
+        }
+      }
+
+      if (variation.avatar === true && !facts.cards.some((card) => card.icons > 0)) {
+        issues.push('avatar=true needs an icon inside a bubble');
+      }
+
+      if (variation.titleAlign !== undefined) {
+        const first = title[0];
+        const align = first?.align ?? 'left';
+        if (first !== undefined && align !== variation.titleAlign) {
+          issues.push(`title must be aligned ${variation.titleAlign}`);
+        }
+      }
+
       return issues;
     }
     case 'push-list': {

@@ -179,6 +179,15 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
   z.union([stackSchema, rowSchema, cardSchema, overlaySchema, textSchema, iconSchema, lineSchema, pillSchema]),
 );
 
+/** Optional axes a frame may vary on without losing its contract. */
+export const treeVariationSchema = z.object({
+  accentSide: z.enum(['left', 'right']).optional(),
+  avatar: z.boolean().optional(),
+  titleAlign: z.enum(['left', 'center']).optional(),
+});
+
+export type TreeVariation = z.infer<typeof treeVariationSchema>;
+
 /** A frame is a small tree: deeper nesting reads as a box inside a box inside a box. */
 export const TREE_MAX_DEPTH = 4;
 

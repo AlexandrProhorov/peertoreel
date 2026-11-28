@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseDeepSeekSvgEnv } from './src/provider-config.js';
 import { frameIssues } from './src/ui-demo/scene-kit/tree/frames.js';
-import { treeIssues, treeNodeSchema, type TreeNode } from './src/ui-demo/scene-kit/tree/schema.js';
+import {
+  treeIssues,
+  treeNodeSchema,
+  treeVariationSchema,
+  type TreeNode,
+  type TreeVariation,
+} from './src/ui-demo/scene-kit/tree/schema.js';
 import { parseJsonResponse } from './src/ui-demo/tolerant-json.js';
 
 /**
@@ -73,7 +79,13 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - push-list: 2–4 карточки, каждая width fill, в каждой хотя бы один текст.
 - comparison: ровно один ряд из двух карточек, одна из них акцентная.
 
-Ответ — только JSON {"tree": {...}}, без markdown.`;
+Необязательный variation — твой выбор внутри контракта:
+- accentSide: left|right — на какой стороне акцентные пузыри;
+- avatar: true|false — иконка внутри пузыря;
+- titleAlign: left|center — выравнивание заголовка.
+Если выбрал параметр, дерево должно ему соответствовать.
+
+Ответ — только JSON {"variation": {...}, "tree": {...}}, без markdown. Variation можно опустить.`;
 
 interface Result {
   readonly topic: string;
@@ -135,6 +147,7 @@ async function main(): Promise<void> {
       await mkdir(dir, { recursive: true });
 
       let tree: TreeNode | null = null;
+      let variation: TreeVariation = {};
       let retries = 0;
       let lastError = '';
 
@@ -156,9 +169,10 @@ async function main(): Promise<void> {
           const raw = response.content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/u, '$1');
           await writeFile(path.join(dir, `attempt-${String(attempt)}.raw.json`), raw, 'utf8');
 
-          const parsed = parseJsonResponse(raw) as { tree?: unknown };
+          const parsed = parseJsonResponse(raw) as { tree?: unknown; variation?: unknown };
+          variation = treeVariationSchema.parse(parsed.variation ?? {});
           tree = treeNodeSchema.parse(parsed.tree);
-          const issues = [...treeIssues(tree), ...frameIssues(tree, topic.frame)];
+          const issues = [...treeIssues(tree), ...frameIssues(tree, topic.frame, variation)];
           if (issues.length > 0) {
             tree = null;
             throw new Error(issues.join('; '));
@@ -198,6 +212,7 @@ async function main(): Promise<void> {
         id: `${topic.id}-${String(run)}`,
         device: 'tree',
         frame: topic.frame,
+        variation,
         durationSec: 5,
         revealSec: 1,
         narration: topic.title,
@@ -207,7 +222,7 @@ async function main(): Promise<void> {
 
       console.log(
         `${topic.id}/${String(run)}: ${String(summary.nodes)} nodes, depth ${String(summary.depth)}, ` +
-          `${String(retries)} retries, sha ${hash}`,
+          `${String(retries)} retries, ${JSON.stringify(variation)}, sha ${hash}`,
       );
     }
   }
