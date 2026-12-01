@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseDeepSeekSvgEnv } from './src/provider-config.js';
 import { frameIssues } from './src/ui-demo/scene-kit/tree/frames.js';
 import {
+  isLeafNode,
   treeIssues,
   treeNodeSchema,
   treeVariationSchema,
@@ -50,18 +51,19 @@ const TOPICS = [
 const SYSTEM = `Ты собираешь один кадр вертикального видео 1080×1920 из дерева блоков.
 Координат нет: положение задают контейнеры, отступы — только из шкалы 0, 4, 8, 12, 16, 24, 32, 48, 64.
 
-Контейнеры:
+Контейнеры раскладки:
 - stack: дети сверху вниз. Поля: padding, gap, align (start|center|end|stretch), justify (start|center|end|between), grow (1..10), width (fit|fill), maxWidth (25|50|75|100), children.
 - row: дети слева направо. Те же поля.
-- card: поверхность. Дополнительно fill (ink|muted|accent|accentInk|surface|surfaceInk|background), radius (0..64).
+- grid: равные колонки. Дополнительно columns (1..4); остальные поля те же.
 - overlay: слой поверх кадра. Поле place (top|center|bottom).
 
-Листья:
-- text: value, token (display|headline|card|body|caption), color (ink|muted|accent|accentInk|surface|surfaceInk|background), align (left|center|right), maxLines (1..8).
+Элементы:
+- card: поверхность с внутренней раскладкой. Поля layout (stack|row), padding, gap, align, justify, width, maxWidth, fill (ink|muted|accent|accentInk|surface|surfaceInk|background), radius (0..64), role (bubble).
+- text: value, token (display|headline|card|body|caption), color (те же роли), align (left|center|right), maxLines (1..8), role (title).
   Лимиты длины: display ≤ 24, headline ≤ 40, card ≤ 56, body ≤ 180, caption ≤ 40 символов.
+- badge: value (до 40), tone (accent|surface).
 - icon: name (owl|panda|ledger|candy|crystal-ball|framed-picture|airplane|envelope|coin|full-moon|red-heart) или emoji, size (16..160).
 - line: color (те же роли), thickness (1..8).
-- pill: value (до 40), tone (accent|surface).
 
 Цвета — только роли темы, hex-коды запрещены; fill у card — тоже роль темы.
 
@@ -69,15 +71,15 @@ const SYSTEM = `Ты собираешь один кадр вертикально
 - корень — stack с grow 1; фон кадра уже есть;
 - глубина дерева не больше 5, детей в контейнере 1..21;
 - margin нет: только padding и gap контейнера;
-- width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают только контейнеры (stack, row, card), у text и pill её нет;
+- width: fit — по контенту, fill — на всё доступное место; maxWidth — доля родителя в процентах. Ширину задают контейнеры (stack, row, grid, card), у text и badge её нет;
 - maxLines — жёсткий лимит строк у текста; ставь его в пузырях и карточках, чтобы длинная фраза не расползалась;
-- пузырь чата — card с width fit и maxWidth 75, текст внутри переносится; строка списка — card с width fill;
+- пузырь чата — card с role bubble, side (start|end), width fit и maxWidth 75, текст внутри переносится; строка списка — card с width fill;
 - не придумывай высоту, x, y — таких полей нет;
 - текст короткий: кадр читают за две секунды;
 - собери кадр под смысл: чат — пузыри по сторонам, список пушей — вертикальные карточки.
 
 Контракты кадров (их проверит валидатор):
-- chat: заголовок вне пузырей; 2–5 пузырей, у каждого maxWidth ≤ 75; минимум один пузырь справа (row с justify end).
+- chat: заголовок — text с role title вне пузырей; 2–5 пузырей: card с role bubble, у каждого side и maxWidth ≤ 75; минимум один пузырь side end.
 - push-list: 2–4 карточки, каждая width fill, в каждой хотя бы один текст.
 - comparison: ровно один ряд из двух карточек, одна из них акцентная.
 
@@ -114,7 +116,7 @@ async function withRetry<T>(call: () => Promise<T>): Promise<T> {
 }
 
 function countNodes(node: TreeNode, depth = 1): { nodes: number; depth: number } {
-  if (node.type === 'text' || node.type === 'icon' || node.type === 'line' || node.type === 'pill') {
+  if (isLeafNode(node)) {
     return { nodes: 1, depth };
   }
 

@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { UI_THEMES } from '../themes.js';
+import { TYPE_SCALE } from '../typography.js';
+import { badgeStyle, cardStyle, layoutStyle, lineStyle, textStyle, TREE_STYLE } from './style.js';
+
+const theme = UI_THEMES['studio-dark'];
+const copy = { type: 'text' as const, value: 'Текст', token: 'body' as const };
+
+describe('element style', () => {
+  it('takes a card plate from the preset, not from the renderer', () => {
+    const style = cardStyle({ type: 'card', children: [copy] }, theme);
+
+    expect(style.borderRadius).toBe(TREE_STYLE.card.radius);
+    expect(style.padding).toBe(TREE_STYLE.card.padding);
+    expect(style.background).toBe(theme.surface);
+  });
+
+  it('resolves a card fill through a theme role', () => {
+    const style = cardStyle({ type: 'card', fill: 'accent', children: [copy] }, theme);
+
+    expect(style.background).toBe(theme.accent);
+  });
+
+  it('lays the card children out with the card inner layout', () => {
+    const asRow = cardStyle({ type: 'card', layout: 'row', gap: 8, children: [copy] }, theme);
+    const asStack = cardStyle({ type: 'card', children: [copy] }, theme);
+
+    expect(asRow.flexDirection).toBe('row');
+    expect(asRow.gap).toBe(8);
+    expect(asStack.flexDirection).toBe('column');
+  });
+
+  it('keeps the badge look from the preset', () => {
+    const style = badgeStyle({ type: 'badge', value: '−40 %' }, theme);
+
+    expect(style.padding).toBe(
+      `${String(TREE_STYLE.badge.paddingY)}px ${String(TREE_STYLE.badge.paddingX)}px`,
+    );
+    expect(style.borderRadius).toBe(TREE_STYLE.badge.radius);
+    expect(style.background).toBe(theme.accent);
+    expect(style.color).toBe(theme.accentInk);
+    expect(style.fontSize).toBe(TYPE_SCALE.caption.fontSize);
+    expect(style.fontWeight).toBe(TREE_STYLE.badge.weight);
+  });
+
+  it('swaps the badge plate for the surface tone', () => {
+    const style = badgeStyle({ type: 'badge', value: '−40 %', tone: 'surface' }, theme);
+
+    expect(style.background).toBe(theme.surface);
+    expect(style.color).toBe(theme.ink);
+  });
+
+  it('reads text colour and size from the theme and the token', () => {
+    const style = textStyle({ type: 'text', value: 'Текст', token: 'body' }, theme);
+    const muted = textStyle({ type: 'text', value: 'Текст', token: 'body', color: 'muted' }, theme);
+
+    expect(style.fontSize).toBe(TYPE_SCALE.body.fontSize);
+    expect(style.color).toBe(theme.ink);
+    expect(muted.color).toBe(theme.muted);
+  });
+
+  it('draws a line with the preset thickness and the muted role', () => {
+    const style = lineStyle({ type: 'line' }, theme);
+
+    expect(style.height).toBe(TREE_STYLE.line.thickness);
+    expect(style.background).toBe(theme.muted);
+  });
+});
+
+describe('layout style', () => {
+  it('lays a row along the horizontal axis and a stack along the vertical one', () => {
+    expect(layoutStyle({ type: 'row', children: [] }).flexDirection).toBe('row');
+    expect(layoutStyle({ type: 'stack', children: [] }).flexDirection).toBe('column');
+  });
+
+  it('sizes a grid by equal columns', () => {
+    const style = layoutStyle({ type: 'grid', columns: 3, children: [] });
+
+    expect(style.display).toBe('grid');
+    expect(style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+  });
+
+  it('pins an overlay to the declared place', () => {
+    expect(layoutStyle({ type: 'overlay', place: 'top', children: [] })).toMatchObject({
+      position: 'absolute',
+      top: 0,
+    });
+    expect(layoutStyle({ type: 'overlay', children: [] })).toMatchObject({
+      position: 'absolute',
+      bottom: 0,
+    });
+  });
+});

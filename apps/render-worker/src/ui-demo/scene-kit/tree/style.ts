@@ -1,0 +1,239 @@
+import type { CSSProperties } from 'react';
+import type { UiTheme } from '../themes.js';
+import { FONT_FAMILY, TYPE_SCALE } from '../typography.js';
+import type {
+  LayoutNode,
+  TreeBadge,
+  TreeCard,
+  TreeColor,
+  TreeIcon,
+  TreeJustify,
+  TreeLine,
+  TreeText,
+} from './schema.js';
+
+/**
+ * Element style, in one place.
+ *
+ * A renderer never decides a colour, a radius, a padding or a font size: it asks
+ * this module, and this module reads theme roles and the preset below. Changing
+ * the look of every card or badge is one edit here, not a search through TSX.
+ */
+export const TREE_STYLE = {
+  card: {
+    /** Theme role behind a plate that names no fill. */
+    fill: 'surface',
+    radius: 20,
+    padding: 0,
+    gap: 0,
+  },
+  badge: {
+    paddingY: 8,
+    paddingX: 16,
+    radius: 999,
+    token: 'caption',
+    weight: 600,
+    tone: 'accent',
+  },
+  line: {
+    thickness: 2,
+    radius: 2,
+    color: 'muted',
+  },
+} as const satisfies Record<string, Record<string, string | number>>;
+
+const JUSTIFY: Record<TreeJustify, CSSProperties['justifyContent']> = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  between: 'space-between',
+};
+
+const ALIGN: Record<NonNullable<LayoutNode['align']>, CSSProperties['alignItems']> = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+};
+
+const TEXT_ALIGN: Record<NonNullable<TreeText['align']>, CSSProperties['textAlign']> = {
+  left: 'left',
+  center: 'center',
+  right: 'right',
+  start: 'left',
+  end: 'right',
+};
+
+export function themeColor(theme: UiTheme, name: TreeColor | undefined, fallback: string): string {
+  if (name === undefined) return fallback;
+  if (name === 'background') return theme.background;
+  return theme[name];
+}
+
+export function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
+  const scale = TYPE_SCALE[node.token];
+
+  return {
+    fontSize: scale.fontSize,
+    lineHeight: scale.lineHeight,
+    letterSpacing: scale.letterSpacing,
+    fontFamily: FONT_FAMILY,
+    fontWeight: scale.weight,
+    color: themeColor(theme, node.color, theme.ink),
+    textAlign: TEXT_ALIGN[node.align ?? 'left'],
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    minWidth: 0,
+  };
+}
+
+/** Shared box metrics of a layout node or of the inner layout of a card. */
+function flowStyle(node: {
+  readonly gap?: number;
+  readonly padding?: number;
+  readonly align?: LayoutNode['align'];
+  readonly justify?: TreeJustify;
+  readonly grow?: number;
+  readonly layout?: 'stack' | 'row';
+  readonly type: string;
+}): CSSProperties {
+  const direction = node.type === 'row' || node.layout === 'row' ? 'row' : 'column';
+
+  return {
+    display: 'flex',
+    flexDirection: direction,
+    gap: node.gap ?? 0,
+    padding: node.padding ?? 0,
+    justifyContent: JUSTIFY[node.justify ?? 'start'],
+    alignItems: ALIGN[node.align ?? (direction === 'row' ? 'center' : 'stretch')],
+    flexGrow: node.grow ?? 0,
+    minWidth: 0,
+    minHeight: 0,
+    boxSizing: 'border-box',
+  };
+}
+
+export function layoutStyle(node: LayoutNode): CSSProperties {
+  const base = flowStyle(node);
+
+  if (node.type === 'overlay') {
+    const place = node.place ?? 'bottom';
+    return {
+      ...base,
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      zIndex: 10,
+      ...(place === 'top' ? { top: 0 } : {}),
+      ...(place === 'bottom' ? { bottom: 0 } : {}),
+      ...(place === 'center' ? { top: '50%', transform: 'translateY(-50%)' } : {}),
+    };
+  }
+
+  if (node.type === 'grid') {
+    return {
+      ...base,
+      display: 'grid',
+      gridTemplateColumns: `repeat(${String(node.columns ?? 2)}, minmax(0, 1fr))`,
+      alignItems: ALIGN[node.align ?? 'stretch'],
+    };
+  }
+
+  return base;
+}
+
+export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
+  return {
+    ...flowStyle({ ...node, layout: node.layout ?? 'stack' }),
+    gap: node.gap ?? TREE_STYLE.card.gap,
+    padding: node.padding ?? TREE_STYLE.card.padding,
+    background: themeColor(theme, node.fill, theme[TREE_STYLE.card.fill]),
+    borderRadius: node.radius ?? TREE_STYLE.card.radius,
+  };
+}
+
+export function badgeStyle(node: TreeBadge, theme: UiTheme): CSSProperties {
+  const tone = node.tone ?? TREE_STYLE.badge.tone;
+  const scale = TYPE_SCALE[TREE_STYLE.badge.token];
+
+  return {
+    alignSelf: 'flex-start',
+    padding: `${String(TREE_STYLE.badge.paddingY)}px ${String(TREE_STYLE.badge.paddingX)}px`,
+    borderRadius: TREE_STYLE.badge.radius,
+    background: tone === 'surface' ? theme.surface : theme.accent,
+    color: tone === 'surface' ? theme.ink : theme.accentInk,
+    fontSize: scale.fontSize,
+    fontFamily: FONT_FAMILY,
+    fontWeight: TREE_STYLE.badge.weight,
+    boxSizing: 'border-box',
+    wordBreak: 'break-word',
+    maxWidth: '100%',
+  };
+}
+
+export function iconStyle(node: TreeIcon): CSSProperties {
+  return {
+    width: node.size,
+    height: node.size,
+    objectFit: 'contain',
+    flexShrink: 0,
+  };
+}
+
+export function emojiStyle(node: TreeIcon): CSSProperties {
+  return {
+    fontSize: node.size,
+    lineHeight: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  };
+}
+
+export function lineStyle(node: TreeLine, theme: UiTheme): CSSProperties {
+  return {
+    height: node.thickness ?? TREE_STYLE.line.thickness,
+    width: '100%',
+    background: themeColor(theme, node.color, theme[TREE_STYLE.line.color]),
+    borderRadius: TREE_STYLE.line.radius,
+    flexShrink: 0,
+  };
+}
+
+/** The stage the tree is painted on; it carries no visual decision. */
+export const TREE_ROOT_STYLE: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+/** Size along the parent's axis: `fit` by content, `fill` all available. */
+export function sizingStyle(
+  node: { width?: 'fit' | 'fill'; maxWidth?: number; grow?: number },
+  inRow: boolean,
+): CSSProperties {
+  const style: CSSProperties = {};
+  if (node.maxWidth !== undefined) style.maxWidth = `${String(node.maxWidth)}%`;
+
+  if (inRow) {
+    style.minWidth = 0;
+    if (node.width === 'fit') {
+      style.flexGrow = node.grow ?? 0;
+      style.flexShrink = 1;
+      style.flexBasis = 'auto';
+    }
+    if (node.width === 'fill') {
+      style.flexGrow = node.grow ?? 1;
+      style.flexShrink = 1;
+      style.flexBasis = '0%';
+    }
+    if (node.width === undefined && node.grow !== undefined) style.flexGrow = node.grow;
+  } else {
+    if (node.width === 'fit') style.alignSelf = 'flex-start';
+    if (node.width === 'fill') style.alignSelf = 'stretch';
+  }
+
+  return style;
+}

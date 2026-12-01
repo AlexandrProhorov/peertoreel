@@ -1,0 +1,92 @@
+import type { UiAssetKey } from '../../assets.js';
+import type {
+  TreeAlign,
+  TreeBadge,
+  TreeCard,
+  TreeColor,
+  TreeGrid,
+  TreeIcon,
+  TreeJustify,
+  TreeLine,
+  TreeRow,
+  TreeStack,
+  TreeText,
+  TreeToken,
+  TreeWidth,
+  TreeNode,
+} from '../tree/schema.js';
+
+/**
+ * Node constructors: the vocabulary a recipe composes from.
+ *
+ * A recipe never writes a node literal inline. It picks a block (`card`, `row`,
+ * `title`, `badge`) and passes content plus spacing steps; the block owns the
+ * node's shape, `style.ts` owns its look.
+ */
+
+export interface TextProps {
+  readonly color?: TreeColor;
+  readonly align?: TreeText['align'];
+  readonly maxLines?: number;
+  readonly role?: 'title';
+}
+
+/** A text leaf; the token owns the size and the copy limit. */
+export function text(value: string, token: TreeToken, props: TextProps = {}): TreeText {
+  return { type: 'text', value, token, ...props };
+}
+
+/** The frame title: marked by meaning, so a contract does not guess from a token. */
+export function title(value: string, align: 'left' | 'center'): TreeText {
+  return text(value, 'headline', { color: 'ink', align, maxLines: 2, role: 'title' });
+}
+
+export function badge(value: string, tone?: 'accent' | 'surface'): TreeBadge {
+  return tone === undefined ? { type: 'badge', value } : { type: 'badge', value, tone };
+}
+
+export function icon(name: UiAssetKey, size: number): TreeIcon {
+  return { type: 'icon', name, size };
+}
+
+export function line(props: { readonly color?: TreeColor; readonly thickness?: number } = {}): TreeLine {
+  return { type: 'line', ...props };
+}
+
+export interface SpacingProps {
+  readonly padding?: number;
+  readonly gap?: number;
+  readonly align?: TreeAlign;
+  readonly justify?: TreeJustify;
+  readonly grow?: number;
+  readonly width?: TreeWidth;
+  readonly maxWidth?: number;
+}
+
+export function stack(children: readonly TreeNode[], props: SpacingProps = {}): TreeStack {
+  return { type: 'stack', children, ...props };
+}
+
+export function row(children: readonly TreeNode[], props: SpacingProps = {}): TreeRow {
+  return { type: 'row', children, ...props };
+}
+
+export function grid(
+  children: readonly TreeNode[],
+  props: SpacingProps & { readonly columns?: number } = {},
+): TreeGrid {
+  return { type: 'grid', children, ...props };
+}
+
+export interface CardProps extends SpacingProps {
+  readonly layout?: 'stack' | 'row';
+  readonly fill?: TreeColor;
+  readonly radius?: number;
+  readonly role?: 'bubble';
+  readonly side?: 'start' | 'end';
+}
+
+/** The only element that hosts children: a plate with an inner layout. */
+export function card(children: readonly TreeNode[], props: CardProps = {}): TreeCard {
+  return { type: 'card', children, ...props };
+}

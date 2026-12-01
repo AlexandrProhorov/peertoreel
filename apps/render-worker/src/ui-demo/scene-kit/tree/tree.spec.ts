@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { treeSceneSchema } from '../../spec.js';
 import { frameIssues } from './frames.js';
-import { TREE_MAX_DEPTH, treeIssues, treeNodeSchema, type TreeNode } from './schema.js';
+import {
+  TREE_MAX_DEPTH,
+  isLayoutNode,
+  isLeafNode,
+  treeIssues,
+  treeNodeSchema,
+  type TreeNode,
+} from './schema.js';
 
 const text = (value = 'Текст'): TreeNode => ({
   type: 'text',
   value,
   token: 'body',
+});
+
+const title = (value = 'Чат', align: 'left' | 'center' = 'left'): TreeNode => ({
+  type: 'text',
+  value,
+  token: 'headline',
+  align,
+  role: 'title',
 });
 
 function nested(depth: number): TreeNode {
@@ -63,14 +78,76 @@ describe('tree schema', () => {
   });
 });
 
+describe('node responsibilities', () => {
+  it('classifies layout nodes and element nodes apart', () => {
+    for (const node of [
+      { type: 'stack' as const, children: [text()] },
+      { type: 'row' as const, children: [text()] },
+      { type: 'grid' as const, children: [text()] },
+      { type: 'overlay' as const, children: [text()] },
+    ]) {
+      expect(isLayoutNode(node)).toBe(true);
+    }
+
+    for (const node of [
+      { type: 'card' as const, children: [text()] },
+      text(),
+      { type: 'badge' as const, value: '−40 %' },
+      { type: 'icon' as const, name: 'owl' as const, size: 32 },
+      { type: 'line' as const },
+    ]) {
+      expect(isLayoutNode(node)).toBe(false);
+    }
+  });
+
+  it('treats a card as a container but not as a layout node', () => {
+    expect(isLeafNode({ type: 'card', children: [text()] })).toBe(false);
+    expect(isLeafNode({ type: 'badge', value: '−40 %' })).toBe(true);
+  });
+
+  it('accepts a card with an inner row layout', () => {
+    const node = {
+      type: 'card',
+      layout: 'row',
+      gap: 8,
+      children: [
+        { type: 'icon', name: 'owl', size: 32 },
+        text(),
+      ],
+    };
+
+    expect(treeNodeSchema.safeParse(node).success).toBe(true);
+  });
+
+  it('accepts a grid as a layout node and rejects an impossible column count', () => {
+    const grid = { type: 'grid', columns: 2, gap: 16, children: [text(), text()] };
+
+    expect(treeNodeSchema.safeParse(grid).success).toBe(true);
+    expect(treeNodeSchema.safeParse({ ...grid, columns: 0 }).success).toBe(false);
+    expect(treeNodeSchema.safeParse({ ...grid, columns: 5 }).success).toBe(false);
+  });
+
+  it('reads the old pill name as a badge and keeps its fields', () => {
+    const parsed = treeNodeSchema.parse({ type: 'pill', value: '−40 %', tone: 'surface' });
+
+    expect(parsed).toEqual({ type: 'badge', value: '−40 %', tone: 'surface' });
+  });
+
+  it('rejects a badge without copy', () => {
+    expect(treeNodeSchema.safeParse({ type: 'badge', value: '' }).success).toBe(false);
+  });
+});
+
 const bubble = (side: 'start' | 'end'): TreeNode => ({
   type: 'row',
-  justify: side,
+  justify: side === 'end' ? 'end' : 'start',
   children: [
     {
       type: 'card',
       width: 'fit',
       maxWidth: 75,
+      role: 'bubble',
+      side,
       children: [text('Сообщение')],
     },
   ],
@@ -78,11 +155,7 @@ const bubble = (side: 'start' | 'end'): TreeNode => ({
 
 const chatTree = (): TreeNode => ({
   type: 'stack',
-  children: [
-    { type: 'text', value: 'Поддержка', token: 'headline' },
-    bubble('end'),
-    bubble('start'),
-  ],
+  children: [title(), bubble('end'), bubble('start')],
 });
 
 describe('frame contracts', () => {
@@ -99,16 +172,78 @@ describe('frame contracts', () => {
     const tree: TreeNode = {
       type: 'stack',
       children: [
-        { type: 'text', value: 'Чат', token: 'headline' },
+        title(),
         {
           type: 'row',
           justify: 'end',
-          children: [{ type: 'card', children: [text('Сообщение')] }],
+          children: [
+            {
+              type: 'card',
+              role: 'bubble',
+              side: 'end',
+              children: [text('Сообщение')],
+            },
+          ],
         },
+        bubble('start'),
       ],
     };
 
     expect(frameIssues(tree, 'chat')).toContain('a chat bubble must declare maxWidth ≤ 75');
+  });
+
+  it('requires the bubble side to be declared', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        title(),
+        {
+          type: 'stack',
+          children: [
+            {
+              type: 'card',
+              width: 'fit',
+              maxWidth: 75,
+              role: 'bubble',
+              children: [text('Сообщение')],
+            },
+          ],
+        },
+        bubble('end'),
+      ],
+    };
+
+    expect(frameIssues(tree, 'chat')).toContain('a chat bubble must declare its side');
+  });
+
+  it('reads the declared side, not the row alignment', () => {
+    const tree: TreeNode = {
+      type: 'stack',
+      children: [
+        title(),
+        {
+          type: 'row',
+          justify: 'start',
+          children: [
+            {
+              type: 'card',
+              width: 'fit',
+              maxWidth: 75,
+              fill: 'accent',
+              role: 'bubble',
+              side: 'end',
+              children: [text('Справа')],
+            },
+          ],
+        },
+        bubble('start'),
+      ],
+    };
+
+    expect(frameIssues(tree, 'chat', { accentSide: 'right' })).toEqual([]);
+    expect(frameIssues(tree, 'chat', { accentSide: 'left' })).toContain(
+      'accent bubbles must be on the left',
+    );
   });
 
   it('accepts a push list of two full-width cards', () => {
@@ -144,18 +279,35 @@ describe('frame contracts', () => {
     const withAccent = (side: 'left' | 'right'): TreeNode => ({
       type: 'stack',
       children: [
-        { type: 'text', value: 'Чат', token: 'headline' },
+        title(),
         {
           type: 'row',
           justify: side === 'right' ? 'end' : 'start',
           children: [
-            { type: 'card', width: 'fit', maxWidth: 75, fill: 'accent', children: [text('Да')] },
+            {
+              type: 'card',
+              width: 'fit',
+              maxWidth: 75,
+              fill: 'accent',
+              role: 'bubble',
+              side: side === 'right' ? 'end' : 'start',
+              children: [text('Да')],
+            },
           ],
         },
         {
           type: 'row',
           justify: side === 'right' ? 'start' : 'end',
-          children: [{ type: 'card', width: 'fit', maxWidth: 75, children: [text('Ок')] }],
+          children: [
+            {
+              type: 'card',
+              width: 'fit',
+              maxWidth: 75,
+              role: 'bubble',
+              side: side === 'right' ? 'start' : 'end',
+              children: [text('Ок')],
+            },
+          ],
         },
       ],
     });
@@ -175,16 +327,33 @@ describe('frame contracts', () => {
   it('enforces the chosen title alignment', () => {
     const tree: TreeNode = {
       type: 'stack',
-      children: [
-        { type: 'text', value: 'Чат', token: 'headline', align: 'center' },
-        bubble('end'),
-        bubble('start'),
-      ],
+      children: [title('Чат', 'center'), bubble('end'), bubble('start')],
     };
 
     expect(frameIssues(tree, 'chat', { titleAlign: 'center' })).toEqual([]);
     expect(frameIssues(tree, 'chat', { titleAlign: 'left' })).toContain(
       'title must be aligned left',
     );
+  });
+
+  it('still reads a tree written before the split', () => {
+    const legacy: TreeNode = {
+      type: 'stack',
+      children: [
+        { type: 'text', value: 'Чат', token: 'headline' },
+        {
+          type: 'row',
+          justify: 'end',
+          children: [{ type: 'card', width: 'fit', maxWidth: 75, children: [text('Да')] }],
+        },
+        {
+          type: 'row',
+          justify: 'start',
+          children: [{ type: 'card', width: 'fit', maxWidth: 75, children: [text('Ок')] }],
+        },
+      ],
+    };
+
+    expect(frameIssues(legacy, 'chat')).toEqual([]);
   });
 });

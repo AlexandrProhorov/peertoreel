@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { ASSET_KEYS } from '../../assets.js';
-import type { TreeContainer, TreeNode, TreeVariation } from '../tree/schema.js';
+import type { TreeVariation, TreeNode } from '../tree/schema.js';
+import { card, icon, row, stack, text, title } from './blocks.js';
 
 /**
- * Frame builders: the model supplies slots, the code owns the tree.
+ * Frame recipes: slots in, tree out.
  *
  * The scale experiment showed that a blind model given the whole tree at film
- * scale breaks contracts it agreed to. Slots keep the model on content and the
- * contract on structure.
+ * scale breaks contracts it agreed to. A recipe keeps the model on content and
+ * the code on structure: a new frame is a new recipe (slots + composition from
+ * layout and element blocks), not a new TSX template.
  */
 
 export const chatSlotsSchema = z.object({
@@ -49,150 +51,138 @@ export type ChatSlots = z.infer<typeof chatSlotsSchema>;
 export type PushListSlots = z.infer<typeof pushListSlotsSchema>;
 export type ComparisonSlots = z.infer<typeof comparisonSlotsSchema>;
 
-function titleNode(value: string, align: 'left' | 'center'): TreeNode {
-  return { type: 'text', value, token: 'headline', color: 'ink', align, maxLines: 2 };
+export interface FrameRecipe<S> {
+  readonly slots: z.ZodType<S>;
+  readonly compose: (slots: S, variation?: TreeVariation) => TreeNode;
 }
 
-export function buildChat(slots: ChatSlots, variation: TreeVariation = {}): TreeNode {
+const composeChat = (slots: ChatSlots, variation: TreeVariation = {}): TreeNode => {
   const accentSide = variation.accentSide ?? 'right';
   const titleAlign = variation.titleAlign ?? 'left';
 
-  const bubbles: TreeNode[] = slots.messages.map((message) => {
+  const bubbles = slots.messages.map((message) => {
     const side = message.from === 'client' ? 'start' : 'end';
-    const accented = (side === 'start' && accentSide === 'left') || (side === 'end' && accentSide === 'right');
+    const accented =
+      (side === 'start' && accentSide === 'left') || (side === 'end' && accentSide === 'right');
+
     const inner: TreeNode[] = [];
-
     if (variation.avatar === true && message.from === 'support') {
-      inner.push({ type: 'icon', name: 'owl', size: 32 });
+      inner.push(icon('owl', 32));
     }
+    inner.push(
+      text(message.text, 'body', {
+        color: accented ? 'accentInk' : 'ink',
+        maxLines: 4,
+      }),
+    );
 
-    inner.push({
-      type: 'text',
-      value: message.text,
-      token: 'body',
-      color: accented ? 'accentInk' : 'ink',
-      maxLines: 4,
-    });
-
-    const card: TreeContainer = {
-      type: 'card',
+    const withAvatar = inner.length > 1;
+    const bubble = card(inner, {
+      layout: withAvatar ? 'row' : 'stack',
+      ...(withAvatar ? { gap: 8, align: 'center' as const } : {}),
       fill: accented ? 'accent' : 'surface',
       radius: 16,
       padding: 12,
       width: 'fit',
       maxWidth: 75,
-      children: inner.length === 1 ? inner : [{ type: 'row', gap: 8, align: 'center', children: inner }],
-    };
+      role: 'bubble',
+      side,
+    });
 
-    return {
-      type: 'row',
-      justify: side,
-      children: [card],
-    };
+    return row([bubble], { justify: side === 'end' ? 'end' : 'start' });
   });
 
-  return {
-    type: 'stack',
-    grow: 1,
-    padding: 24,
-    gap: 12,
-    children: [titleNode(slots.title, titleAlign), ...bubbles],
-  };
-}
+  return stack([title(slots.title, titleAlign), ...bubbles], { grow: 1, padding: 24, gap: 12 });
+};
 
-export function buildPushList(slots: PushListSlots): TreeNode {
+const composePushList = (slots: PushListSlots): TreeNode => {
   const accentIndex = slots.accentIndex ?? Math.min(slots.items.length - 1, 2);
 
-  const cards: TreeNode[] = slots.items.map((item, index) => {
+  const cards = slots.items.map((item, index) => {
     const accented = index === accentIndex;
     const lines: TreeNode[] = [
-      { type: 'text', value: item.title, token: 'card', color: accented ? 'accentInk' : 'ink', maxLines: 1 },
+      text(item.title, 'card', {
+        color: accented ? 'accentInk' : 'ink',
+        maxLines: 1,
+      }),
     ];
 
     if (item.note !== undefined) {
-      lines.push({
-        type: 'text',
-        value: item.note,
-        token: 'caption',
-        color: accented ? 'accentInk' : 'muted',
-        maxLines: 1,
-      });
+      lines.push(
+        text(item.note, 'caption', {
+          color: accented ? 'accentInk' : 'muted',
+          maxLines: 1,
+        }),
+      );
     }
 
-    const textStack: TreeNode = { type: 'stack', gap: 4, grow: 1, children: lines };
-    const body: TreeNode =
-      item.icon === undefined
-        ? textStack
-        : {
-            type: 'row',
-            gap: 12,
-            align: 'center',
-            children: [
-              { type: 'icon', name: item.icon, size: 44 },
-              textStack,
-            ],
-          };
+    const body = stack(lines, { gap: 4, grow: 1 });
+    const inner = item.icon === undefined ? [body] : [icon(item.icon, 44), body];
 
-    return {
-      type: 'card',
+    return card(inner, {
+      layout: item.icon === undefined ? 'stack' : 'row',
+      ...(item.icon === undefined ? {} : { gap: 12, align: 'center' as const }),
       fill: accented ? 'accent' : 'surface',
       radius: 16,
       padding: 16,
       width: 'fill',
-      children: [body],
-    };
+    });
   });
 
-  const children: TreeNode[] = slots.title === undefined ? cards : [titleNode(slots.title, 'left'), ...cards];
+  return stack(slots.title === undefined ? cards : [title(slots.title, 'left'), ...cards], {
+    grow: 1,
+    padding: 24,
+    gap: 12,
+  });
+};
 
-  return { type: 'stack', grow: 1, padding: 24, gap: 12, children };
-}
-
-export function buildComparison(slots: ComparisonSlots): TreeNode {
-  const card = (
+const composeComparison = (slots: ComparisonSlots): TreeNode => {
+  const part = (
     side: 'left' | 'right',
-    part: { label: string; value: string },
+    value: { readonly label: string; readonly value: string },
   ): TreeNode => {
     const accented = slots.accent === side;
 
-    return {
-      type: 'card',
-      fill: accented ? 'accent' : 'surface',
-      radius: 20,
-      padding: 16,
-      gap: 8,
-      width: 'fill',
-      children: [
-        {
-          type: 'text',
-          value: part.label,
-          token: 'body',
+    return card(
+      [
+        text(value.label, 'body', {
           color: accented ? 'accentInk' : 'muted',
           maxLines: 1,
-        },
-        {
-          type: 'text',
-          value: part.value,
-          token: 'headline',
+        }),
+        text(value.value, 'headline', {
           color: accented ? 'accentInk' : 'ink',
           maxLines: 1,
-        },
+        }),
       ],
-    };
+      {
+        fill: accented ? 'accent' : 'surface',
+        radius: 20,
+        padding: 16,
+        gap: 8,
+        width: 'fill',
+      },
+    );
   };
 
-  const row: TreeNode = {
-    type: 'row',
+  const pair = row([part('left', slots.left), part('right', slots.right)], {
     gap: 16,
     align: 'stretch',
-    children: [card('left', slots.left), card('right', slots.right)],
-  };
+  });
 
-  return {
-    type: 'stack',
+  return stack(slots.title === undefined ? [pair] : [title(slots.title, 'left'), pair], {
     grow: 1,
     padding: 24,
     gap: 16,
-    children: slots.title === undefined ? [row] : [titleNode(slots.title, 'left'), row],
-  };
-}
+  });
+};
+
+/** The recipe registry: one entry per frame, all composed from the same blocks. */
+export const FRAME_RECIPES = {
+  chat: { slots: chatSlotsSchema, compose: composeChat } satisfies FrameRecipe<ChatSlots>,
+  'push-list': { slots: pushListSlotsSchema, compose: composePushList } satisfies FrameRecipe<PushListSlots>,
+  comparison: { slots: comparisonSlotsSchema, compose: composeComparison } satisfies FrameRecipe<ComparisonSlots>,
+} as const;
+
+export const buildChat = FRAME_RECIPES.chat.compose;
+export const buildPushList = FRAME_RECIPES['push-list'].compose;
+export const buildComparison = FRAME_RECIPES.comparison.compose;

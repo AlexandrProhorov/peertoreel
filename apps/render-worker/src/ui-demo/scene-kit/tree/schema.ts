@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { ASSET_KEYS, type UiAssetKey } from '../../assets.js';
 
 /**
- * The layout tree: containers own spacing, leaves own content.
+ * The layout tree, split by responsibility.
+ *
+ * - layout nodes (`stack`, `row`, `grid`, `overlay`) own geometry: flow, spacing,
+ *   sizing and the only allowed layering;
+ * - element nodes (`card`, `text`, `badge`, `icon`, `line`) own content and meaning;
+ * - `style.ts` owns the look (colours, radii, paddings, type): no element render
+ *   decides a radius or a colour on its own.
  *
  * There are no coordinates here at all. A stack/row lays children out in flow,
  * so two siblings cannot overlap; only an explicit overlay may stack layers.
@@ -30,6 +36,15 @@ export const TREE_COLORS = [
 
 export const TREE_TOKENS = ['display', 'headline', 'card', 'body', 'caption'] as const;
 
+/** The two kinds of node; a frame is a tree of both, never a third kind. */
+export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
+export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line'] as const;
+
+export type LayoutType = (typeof LAYOUT_TYPES)[number];
+export type ElementType = (typeof ELEMENT_TYPES)[number];
+export type TreeColor = (typeof TREE_COLORS)[number];
+export type TreeToken = (typeof TREE_TOKENS)[number];
+
 const color = z.enum(TREE_COLORS);
 const token = z.enum(TREE_TOKENS);
 const align = z.enum(['start', 'center', 'end', 'stretch']);
@@ -44,17 +59,61 @@ const maxWidth = z.number().int().refine((value) => [25, 50, 75, 100].includes(v
   message: 'maxWidth must be one of 25/50/75/100',
 });
 
+export type TreeAlign = z.infer<typeof align>;
+export type TreeJustify = z.infer<typeof justify>;
+export type TreeWidth = z.infer<typeof width>;
+
+/** Sizing shared by every node: it belongs to the node, never to a frame. */
+interface SizeProps {
+  readonly width?: TreeWidth;
+  readonly maxWidth?: number;
+  readonly grow?: number;
+}
+
+/** Spacing properties a layout node owns. */
+interface LayoutProps extends SizeProps {
+  readonly padding?: number;
+  readonly gap?: number;
+  readonly align?: TreeAlign;
+  readonly justify?: TreeJustify;
+  readonly children: readonly TreeNode[];
+}
+
+export interface TreeStack extends LayoutProps {
+  readonly type: 'stack';
+}
+
+export interface TreeRow extends LayoutProps {
+  readonly type: 'row';
+}
+
+export interface TreeGrid extends LayoutProps {
+  readonly type: 'grid';
+  /** Equal columns; the content is a list of peers, not a document. */
+  readonly columns?: number;
+}
+
+export interface TreeOverlay extends LayoutProps {
+  readonly type: 'overlay';
+  /** Overlay only: where the layer sits. */
+  readonly place?: 'top' | 'center' | 'bottom';
+}
+
+export type LayoutNode = TreeStack | TreeRow | TreeGrid | TreeOverlay;
+
 export interface TreeText {
   readonly type: 'text';
   readonly value: string;
-  readonly token: z.infer<typeof token>;
-  readonly color?: z.infer<typeof color>;
+  readonly token: TreeToken;
+  readonly color?: TreeColor;
   readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
   /** Accepted for tolerance, ignored by the renderer: width belongs to containers. */
-  readonly width?: z.infer<typeof width>;
+  readonly width?: TreeWidth;
   readonly maxWidth?: number;
   /** A measurement gate rejects the frame when this text needs more lines. */
   readonly maxLines?: number;
+  /** Frame semantics: the frame title, checked by the contract instead of a token. */
+  readonly role?: 'title';
 }
 
 export interface TreeIcon {
@@ -67,36 +126,54 @@ export interface TreeIcon {
 
 export interface TreeLine {
   readonly type: 'line';
-  readonly color?: z.infer<typeof color>;
+  readonly color?: TreeColor;
   readonly thickness?: number;
 }
 
-export interface TreePill {
-  readonly type: 'pill';
+/** A compact marked label. Formerly `pill`; the name says what it means. */
+export interface TreeBadge {
+  readonly type: 'badge';
   readonly value: string;
   readonly tone?: 'accent' | 'surface';
 }
 
-export interface TreeContainer {
-  readonly type: 'stack' | 'row' | 'card' | 'overlay';
+/**
+ * A card is an element that hosts an inner layout. Its look (background,
+ * radius, padding) comes from `style.ts`; it only names a theme role.
+ */
+export interface TreeCard extends SizeProps {
+  readonly type: 'card';
+  /** Inner layout direction; the card itself is not a layout node. */
+  readonly layout?: 'stack' | 'row';
   readonly padding?: number;
   readonly gap?: number;
-  readonly align?: z.infer<typeof align>;
-  readonly justify?: z.infer<typeof justify>;
-  readonly grow?: number;
-  readonly fill?: z.infer<typeof color>;
+  readonly align?: TreeAlign;
+  readonly justify?: TreeJustify;
+  /** Theme role for the plate; `surface` by default. */
+  readonly fill?: TreeColor;
   readonly radius?: number;
-  readonly width?: z.infer<typeof width>;
-  readonly maxWidth?: number;
+  /** Frame semantics: a chat bubble rather than a plain panel. */
+  readonly role?: 'bubble';
+  /** Bubble side inside the frame; the bubble row derives its alignment from it. */
+  readonly side?: 'start' | 'end';
   readonly children: readonly TreeNode[];
-  /** Overlay only: where the layer sits. */
-  readonly place?: 'top' | 'center' | 'bottom';
 }
 
-export type TreeNode = TreeContainer | TreeText | TreeIcon | TreeLine | TreePill;
+export type ElementNode = TreeCard | TreeText | TreeBadge | TreeIcon | TreeLine;
+export type TreeNode = LayoutNode | ElementNode;
+
+export function isLayoutNode(node: TreeNode): node is LayoutNode {
+  return (
+    node.type === 'stack' || node.type === 'row' || node.type === 'grid' || node.type === 'overlay'
+  );
+}
+
+export function isLeafNode(node: TreeNode): node is TreeText | TreeIcon | TreeLine | TreeBadge {
+  return node.type === 'text' || node.type === 'icon' || node.type === 'line' || node.type === 'badge';
+}
 
 /** A token owns how much copy fits its role; a longer line is a content error. */
-const TEXT_LIMITS: Record<z.infer<typeof token>, number> = {
+const TEXT_LIMITS: Record<TreeToken, number> = {
   display: 24,
   headline: 40,
   card: 56,
@@ -114,6 +191,7 @@ const textSchema: z.ZodType<TreeText> = z
     width: width.optional(),
     maxWidth: maxWidth.optional(),
     maxLines: z.number().int().min(1).max(8).optional(),
+    role: z.literal('title').optional(),
   })
   .superRefine((node, context) => {
     const limit = TEXT_LIMITS[node.token];
@@ -143,48 +221,85 @@ const lineSchema: z.ZodType<TreeLine> = z.object({
   thickness: z.number().min(1).max(8).optional(),
 });
 
-const pillSchema: z.ZodType<TreePill> = z.object({
-  type: z.literal('pill'),
+const badgeShape = {
   value: z.string().min(1).max(40),
   tone: z.enum(['accent', 'surface']).optional(),
+};
+
+const badgeSchema: z.ZodType<TreeBadge> = z.object({
+  type: z.literal('badge'),
+  ...badgeShape,
 });
 
-const containerShape = {
+/**
+ * Migration tolerance: trees written before the rename still parse and become
+ * badges. The alias goes away in the next commit; nothing new may emit `pill`.
+ */
+const legacyPillSchema = z
+  .object({ type: z.literal('pill'), ...badgeShape })
+  .transform((node): TreeBadge => ({
+    type: 'badge',
+    value: node.value,
+    ...(node.tone === undefined ? {} : { tone: node.tone }),
+  }));
+
+const layoutShape = {
   padding: spacingSchema.optional(),
   gap: spacingSchema.optional(),
   align: align.optional(),
   justify: justify.optional(),
   grow: z.number().min(1).max(10).optional(),
-  fill: color.optional(),
-  radius: z.number().min(0).max(64).optional(),
   width: width.optional(),
   maxWidth: maxWidth.optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 };
 
-const stackSchema: z.ZodType<TreeContainer> = z.object({
-  type: z.literal('stack'),
-  ...containerShape,
+const stackSchema: z.ZodType<TreeStack> = z.object({ type: z.literal('stack'), ...layoutShape });
+
+const rowSchema: z.ZodType<TreeRow> = z.object({ type: z.literal('row'), ...layoutShape });
+
+const gridSchema: z.ZodType<TreeGrid> = z.object({
+  type: z.literal('grid'),
+  ...layoutShape,
+  columns: z.number().int().min(1).max(4).optional(),
 });
 
-const rowSchema: z.ZodType<TreeContainer> = z.object({
-  type: z.literal('row'),
-  ...containerShape,
-});
-
-const cardSchema: z.ZodType<TreeContainer> = z.object({
-  type: z.literal('card'),
-  ...containerShape,
-});
-
-const overlaySchema: z.ZodType<TreeContainer> = z.object({
+const overlaySchema: z.ZodType<TreeOverlay> = z.object({
   type: z.literal('overlay'),
-  ...containerShape,
+  ...layoutShape,
   place: z.enum(['top', 'center', 'bottom']).optional(),
 });
 
+const cardSchema: z.ZodType<TreeCard> = z.object({
+  type: z.literal('card'),
+  layout: z.enum(['stack', 'row']).optional(),
+  padding: spacingSchema.optional(),
+  gap: spacingSchema.optional(),
+  align: align.optional(),
+  justify: justify.optional(),
+  grow: z.number().min(1).max(10).optional(),
+  width: width.optional(),
+  maxWidth: maxWidth.optional(),
+  fill: color.optional(),
+  radius: z.number().min(0).max(64).optional(),
+  role: z.literal('bubble').optional(),
+  side: z.enum(['start', 'end']).optional(),
+  children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
+});
+
 export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
-  z.union([stackSchema, rowSchema, cardSchema, overlaySchema, textSchema, iconSchema, lineSchema, pillSchema]),
+  z.union([
+    stackSchema,
+    rowSchema,
+    gridSchema,
+    overlaySchema,
+    cardSchema,
+    textSchema,
+    badgeSchema,
+    legacyPillSchema,
+    iconSchema,
+    lineSchema,
+  ]),
 );
 
 /** Optional axes a frame may vary on without losing its contract. */
@@ -207,7 +322,7 @@ export function treeIssues(node: TreeNode, depth = 1): string[] {
     issues.push(`tree depth ${String(depth)} exceeds ${String(TREE_MAX_DEPTH)} at "${node.type}"`);
   }
 
-  if (node.type !== 'text' && node.type !== 'icon' && node.type !== 'line' && node.type !== 'pill') {
+  if (!isLeafNode(node)) {
     for (const child of node.children) {
       issues.push(...treeIssues(child, depth + 1));
     }

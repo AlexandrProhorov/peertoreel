@@ -105,7 +105,7 @@ function numberOption(name: string, fallback: number): number {
 function treeText(node: TreeNode): string {
   switch (node.type) {
     case 'text':
-    case 'pill':
+    case 'badge':
       return node.value;
     case 'icon':
     case 'line':

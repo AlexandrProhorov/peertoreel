@@ -1,9 +1,15 @@
-import type { TreeNode, TreeText, TreeVariation } from './schema.js';
+import type { TreeText, TreeVariation, TreeNode } from './schema.js';
+import { isLeafNode } from './schema.js';
 
 /**
- * Frame contracts: the model still builds the tree, but a frame declares the
- * invariants its layout must keep. A contract is checked on the tree, before
- * rendering, and it never dictates exact coordinates.
+ * Frame contracts: a frame declares the invariants its layout must keep, and
+ * the contract is checked on the tree before rendering. It never dictates exact
+ * coordinates.
+ *
+ * The contract speaks frame semantics — a bubble has a side, a title is a title —
+ * and falls back to the structure only for trees written before the split
+ * (`justify` on the bubble row, a headline token). New trees always declare the
+ * semantics, so the fallback can be removed without touching a builder.
  *
  * `variation` is the model's own choice within the contract: the accent side,
  * a bubble avatar, the title alignment. The contract verifies consistency.
@@ -11,11 +17,15 @@ import type { TreeNode, TreeText, TreeVariation } from './schema.js';
 
 export type TreeFrame = 'chat' | 'push-list' | 'comparison';
 
+type Side = 'start' | 'end';
+
 interface CardFact {
   readonly fill: string | undefined;
   readonly width: string | undefined;
   readonly maxWidth: number | undefined;
-  readonly justify: string | undefined;
+  /** Declared on the card, or derived from the row it sits in. */
+  readonly side: Side | undefined;
+  readonly role: 'bubble' | undefined;
   readonly texts: number;
   readonly icons: number;
 }
@@ -26,15 +36,26 @@ interface Facts {
   readonly rows: Array<{ readonly justify: string | undefined; readonly cards: number }>;
 }
 
+function isTitle(text: TreeText): boolean {
+  return text.role === 'title' || text.token === 'headline' || text.token === 'card';
+}
+
+/** Legacy trees had no `side`: the bubble row's alignment carried it. */
+function sideOf(justify: string | undefined): Side | undefined {
+  if (justify === 'start') return 'start';
+  if (justify === 'end') return 'end';
+  return undefined;
+}
+
 function countTexts(node: TreeNode): number {
   if (node.type === 'text') return 1;
-  if (node.type === 'icon' || node.type === 'line' || node.type === 'pill') return 0;
+  if (isLeafNode(node)) return 0;
   return node.children.reduce((sum, child) => sum + countTexts(child), 0);
 }
 
 function countIcons(node: TreeNode): number {
   if (node.type === 'icon') return 1;
-  if (node.type === 'text' || node.type === 'line' || node.type === 'pill') return 0;
+  if (isLeafNode(node)) return 0;
   return node.children.reduce((sum, child) => sum + countIcons(child), 0);
 }
 
@@ -43,44 +64,43 @@ function collect(
   facts: { cards: CardFact[]; plainTexts: TreeText[]; rows: Facts['rows'] },
   context: { inCard: boolean; justify: string | undefined },
 ): void {
-  switch (node.type) {
-    case 'text':
-      if (!context.inCard) facts.plainTexts.push(node);
-      return;
-    case 'icon':
-    case 'line':
-    case 'pill':
-      return;
-    case 'card':
-      facts.cards.push({
-        fill: node.fill,
-        width: node.width,
-        maxWidth: node.maxWidth,
-        justify: context.justify,
-        texts: countTexts(node),
-        icons: countIcons(node),
-      });
-      for (const child of node.children) {
-        collect(child, facts, { inCard: true, justify: context.justify });
-      }
-      return;
-    case 'row': {
-      const index = facts.rows.length;
-      facts.rows.push({ justify: node.justify, cards: 0 });
-      const before = facts.cards.length;
-      for (const child of node.children) {
-        collect(child, facts, { inCard: context.inCard, justify: node.justify });
-      }
-      facts.rows[index] = {
-        justify: node.justify,
-        cards: facts.cards.length - before,
-      };
-      return;
+  if (isLeafNode(node)) {
+    if (node.type === 'text' && !context.inCard) facts.plainTexts.push(node);
+    return;
+  }
+
+  if (node.type === 'card') {
+    facts.cards.push({
+      fill: node.fill,
+      width: node.width,
+      maxWidth: node.maxWidth,
+      side: node.side ?? sideOf(context.justify),
+      role: node.role ?? (context.justify === undefined ? undefined : 'bubble'),
+      texts: countTexts(node),
+      icons: countIcons(node),
+    });
+    for (const child of node.children) {
+      collect(child, facts, { inCard: true, justify: context.justify });
     }
-    default:
-      for (const child of node.children) {
-        collect(child, facts, context);
-      }
+    return;
+  }
+
+  if (node.type === 'row') {
+    const index = facts.rows.length;
+    facts.rows.push({ justify: node.justify, cards: 0 });
+    const before = facts.cards.length;
+    for (const child of node.children) {
+      collect(child, facts, { inCard: context.inCard, justify: node.justify });
+    }
+    facts.rows[index] = {
+      justify: node.justify,
+      cards: facts.cards.length - before,
+    };
+    return;
+  }
+
+  for (const child of node.children) {
+    collect(child, facts, context);
   }
 }
 
@@ -100,31 +120,34 @@ export function frameIssues(
 
   switch (frame) {
     case 'chat': {
-      const title = facts.plainTexts.filter(
-        (text) => text.token === 'headline' || text.token === 'card',
-      );
+      const title = facts.plainTexts.filter(isTitle);
       if (title.length === 0) issues.push('chat needs a title outside the bubbles');
-      if (facts.cards.length < 2 || facts.cards.length > 5) {
-        issues.push(`chat needs 2–5 bubbles, got ${String(facts.cards.length)}`);
+
+      const bubbles = facts.cards.filter((card) => card.role === 'bubble');
+      if (bubbles.length < 2 || bubbles.length > 5) {
+        issues.push(`chat needs 2–5 bubbles, got ${String(bubbles.length)}`);
       }
-      for (const card of facts.cards) {
-        if (card.maxWidth === undefined || card.maxWidth > 75) {
+      for (const bubble of bubbles) {
+        if (bubble.maxWidth === undefined || bubble.maxWidth > 75) {
           issues.push('a chat bubble must declare maxWidth ≤ 75');
         }
+        if (bubble.side === undefined) {
+          issues.push('a chat bubble must declare its side');
+        }
       }
-      if (!facts.cards.some((card) => card.justify === 'end')) {
+      if (!bubbles.some((bubble) => bubble.side === 'end')) {
         issues.push('chat needs at least one right-aligned bubble');
       }
 
       if (variation.accentSide !== undefined) {
-        const side = variation.accentSide === 'right' ? 'end' : 'start';
-        const accent = facts.cards.filter((card) => card.fill === 'accent');
-        if (!accent.some((card) => card.justify === side)) {
+        const side: Side = variation.accentSide === 'right' ? 'end' : 'start';
+        const accent = bubbles.filter((bubble) => bubble.fill === 'accent');
+        if (!accent.some((bubble) => bubble.side === side)) {
           issues.push(`accent bubbles must be on the ${variation.accentSide}`);
         }
       }
 
-      if (variation.avatar === true && !facts.cards.some((card) => card.icons > 0)) {
+      if (variation.avatar === true && !bubbles.some((bubble) => bubble.icons > 0)) {
         issues.push('avatar=true needs an icon inside a bubble');
       }
 
