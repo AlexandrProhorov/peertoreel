@@ -6,10 +6,9 @@ import { isLeafNode } from './schema.js';
  * the contract is checked on the tree before rendering. It never dictates exact
  * coordinates.
  *
- * The contract speaks frame semantics — a bubble has a side, a title is a title —
- * and falls back to the structure only for trees written before the split
- * (`justify` on the bubble row, a headline token). New trees always declare the
- * semantics, so the fallback can be removed without touching a builder.
+ * The contract speaks frame semantics: a bubble declares its side, a title is
+ * marked as one. Structure is checked as a second layer (counts, widths), never
+ * as a substitute for meaning.
  *
  * `variation` is the model's own choice within the contract: the accent side,
  * a bubble avatar, the title alignment. The contract verifies consistency.
@@ -23,7 +22,6 @@ interface CardFact {
   readonly fill: string | undefined;
   readonly width: string | undefined;
   readonly maxWidth: number | undefined;
-  /** Declared on the card, or derived from the row it sits in. */
   readonly side: Side | undefined;
   readonly role: 'bubble' | undefined;
   readonly texts: number;
@@ -37,14 +35,7 @@ interface Facts {
 }
 
 function isTitle(text: TreeText): boolean {
-  return text.role === 'title' || text.token === 'headline' || text.token === 'card';
-}
-
-/** Legacy trees had no `side`: the bubble row's alignment carried it. */
-function sideOf(justify: string | undefined): Side | undefined {
-  if (justify === 'start') return 'start';
-  if (justify === 'end') return 'end';
-  return undefined;
+  return text.role === 'title';
 }
 
 function countTexts(node: TreeNode): number {
@@ -62,7 +53,7 @@ function countIcons(node: TreeNode): number {
 function collect(
   node: TreeNode,
   facts: { cards: CardFact[]; plainTexts: TreeText[]; rows: Facts['rows'] },
-  context: { inCard: boolean; justify: string | undefined },
+  context: { inCard: boolean },
 ): void {
   if (isLeafNode(node)) {
     if (node.type === 'text' && !context.inCard) facts.plainTexts.push(node);
@@ -74,13 +65,13 @@ function collect(
       fill: node.fill,
       width: node.width,
       maxWidth: node.maxWidth,
-      side: node.side ?? sideOf(context.justify),
-      role: node.role ?? (context.justify === undefined ? undefined : 'bubble'),
+      side: node.side,
+      role: node.role,
       texts: countTexts(node),
       icons: countIcons(node),
     });
     for (const child of node.children) {
-      collect(child, facts, { inCard: true, justify: context.justify });
+      collect(child, facts, { inCard: true });
     }
     return;
   }
@@ -90,7 +81,7 @@ function collect(
     facts.rows.push({ justify: node.justify, cards: 0 });
     const before = facts.cards.length;
     for (const child of node.children) {
-      collect(child, facts, { inCard: context.inCard, justify: node.justify });
+      collect(child, facts, { inCard: context.inCard });
     }
     facts.rows[index] = {
       justify: node.justify,
@@ -106,7 +97,7 @@ function collect(
 
 function factsOf(tree: TreeNode): Facts {
   const facts = { cards: [] as CardFact[], plainTexts: [] as TreeText[], rows: [] as Facts['rows'] };
-  collect(tree, facts, { inCard: false, justify: undefined });
+  collect(tree, facts, { inCard: false });
   return facts;
 }
 

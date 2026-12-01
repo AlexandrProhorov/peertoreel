@@ -336,7 +336,7 @@ describe('frame contracts', () => {
     );
   });
 
-  it('still reads a tree written before the split', () => {
+  it('no longer reads a tree without declared semantics', () => {
     const legacy: TreeNode = {
       type: 'stack',
       children: [
@@ -354,6 +354,9 @@ describe('frame contracts', () => {
       ],
     };
 
-    expect(frameIssues(legacy, 'chat')).toEqual([]);
+    const issues = frameIssues(legacy, 'chat');
+
+    expect(issues).toContain('chat needs a title outside the bubbles');
+    expect(issues).toContain('chat needs 2–5 bubbles, got 0');
   });
 });
