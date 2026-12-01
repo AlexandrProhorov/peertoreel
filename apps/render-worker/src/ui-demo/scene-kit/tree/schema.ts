@@ -231,18 +231,6 @@ const badgeSchema: z.ZodType<TreeBadge> = z.object({
   ...badgeShape,
 });
 
-/**
- * Migration tolerance: trees written before the rename still parse and become
- * badges. The alias goes away in the next commit; nothing new may emit `pill`.
- */
-const legacyPillSchema = z
-  .object({ type: z.literal('pill'), ...badgeShape })
-  .transform((node): TreeBadge => ({
-    type: 'badge',
-    value: node.value,
-    ...(node.tone === undefined ? {} : { tone: node.tone }),
-  }));
-
 const layoutShape = {
   padding: spacingSchema.optional(),
   gap: spacingSchema.optional(),
@@ -296,7 +284,6 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     cardSchema,
     textSchema,
     badgeSchema,
-    legacyPillSchema,
     iconSchema,
     lineSchema,
   ]),

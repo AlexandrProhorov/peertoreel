@@ -127,10 +127,10 @@ describe('node responsibilities', () => {
     expect(treeNodeSchema.safeParse({ ...grid, columns: 5 }).success).toBe(false);
   });
 
-  it('reads the old pill name as a badge and keeps its fields', () => {
-    const parsed = treeNodeSchema.parse({ type: 'pill', value: '−40 %', tone: 'surface' });
-
-    expect(parsed).toEqual({ type: 'badge', value: '−40 %', tone: 'surface' });
+  it('rejects the old pill name now that the alias is gone', () => {
+    expect(treeNodeSchema.safeParse({ type: 'pill', value: '−40 %', tone: 'surface' }).success).toBe(
+      false,
+    );
   });
 
   it('rejects a badge without copy', () => {
