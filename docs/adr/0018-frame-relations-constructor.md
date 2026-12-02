@@ -1,0 +1,219 @@
+# ADR-0018 — Frame relations and the composition constructor
+
+**Status:** accepted · 2026-12-02
+
+## Context
+
+The ui-demo scene kit (branch `refactor/scene-kit-base`) proved a coordinate-free frame tree:
+layout nodes (`stack`, `row`, `grid`, `overlay`), elements (`card`, `text`, `badge`, `icon`,
+`line`), one style preset, contracts checked on the built tree, and a DOM gate
+(`tree-lines`/`tree-overflow`). The tree was split by responsibility on 2026-11-28: nodes are
+layout or elements, the look lives in `tree/style.ts`, and a frame contract speaks semantics
+(`role: bubble`, `side`, `role: title`) instead of `justify`.
+
+What was **not** solved is the unit of selection. Frames are closed builders: `chat`,
+`push-list`, `comparison`. The director picks a frame id, and one id means exactly one tree.
+Every new idea costs a new template, variety is limited to slots plus three variation axes, and
+the product degenerates into an album of fixed layouts. The `fact-grid` discussion
+(2026-12-01) showed it: "grid of icons", "grid of numbers" and "tag cloud" each demanded a
+separate frame.
+
+Two measured facts bound the solution:
+
+- A model given the whole tree at film scale (2026-11-28 lab) broke contracts it kept per
+  scene; three informed retries did not help. Free composition cannot be the default yet.
+- The 2026-11-28 split made a contract independent of a concrete layout, so several layouts can
+  satisfy the same semantic contract for the first time.
+
+One failure mode has to be closed by design: **silent loss**. Earlier slices already produced
+"degraded" frames by quietly shrinking or dropping content. Structure may be repaired; meaning
+may not change without a decision at a higher level.
+
+## Decision
+
+### D1 — The unit of selection is a relation
+
+`Relation` is a small closed vocabulary of what a frame means:
+
+`set`, `sequence`, `comparison`, `hierarchy`, `quantity`, `dialogue`, `quote`.
+
+The director returns a relation plus content units, not a frame id. Existing ids stay as
+aliases: `chat → dialogue`, `push-list → sequence`, `comparison → comparison`.
+
+### D2 — A relation is slots + contract + capacity-aware variants
+
+Each relation lives in its own module and owns:
+
+- **slots** — the Zod schema of the content the director may provide;
+- **contract** — invariants over the built tree, in semantic terms only;
+- **variants** — 2–3 composition functions that turn slots into a tree from the shared blocks;
+- **capacity** — how many units a variant holds: `comparison` exactly two sides, `sequence`
+  3–5 steps, `set` up to six tiles, `dialogue` 2–5 messages.
+
+Capacity is declared next to the variant, not guessed. `pick()` filters variants by capacity
+before the seed chooses among the rest, so the planner never selects a layout the content does
+not fit. The contract re-checks the count on the built tree.
+
+Content units are **typed**, not strings with meaning implied by position:
+
+```ts
+type Unit =
+  | { kind: 'text'; value: string }
+  | { kind: 'number'; value: number; format: 'int' | 'currency' | 'percent' | 'months' }
+  | { kind: 'icon'; name: UiAssetKey };
+```
+
+A `number` travels as a JSON number and is formatted by code. `2 500` cannot silently become
+`2 000` through copy-paste or truncation; later the same typed value can be checked against the
+research brief. A number is never carried as free text.
+
+### D3 — The code owns variant choice and diversity
+
+The variant is chosen by code from the film seed with a shuffle bag: no signature repeats
+inside a window, two variants of the same relation do not run back-to-back, and a film must
+cover at least K distinct signatures. The model never picks a variant; optional axes it
+ignores stay code-owned (same rule as `assignVariation`).
+
+### D4 — The preset owns the look and the readability floors
+
+The preset is two things at once, and they do not conflict:
+
+- **the look** — palette, radii, type scale and weights, density, the feel of spacing;
+- **the floors** — `minFontSize` per token, `minLineHeight`, `minContrast` (WCAG), `minTapTarget`
+  for interactive elements.
+
+The look is free: a preset may be noisy, dense or airy. The floors are invariants: fit may not go
+below them, and `ui:lint` verifies them on the rendered frame. A preset that cannot keep its own
+floors at the chosen density is invalid, not a style choice. The preset is versioned; any change
+to the look or the floors bumps `presetVersion` and invalidates resolved output (D5).
+
+### D5 — Authored tree, measured data and resolved geometry are separate layers
+
+Three concepts, even when R5 implements them in one pass:
+
+1. **Measure** — for each element: intrinsic metrics (line boxes, line count, min/max width) from
+   the actual font.
+2. **Layout resolution** — geometry of the tree: boxes, positions, resolved font size and wrap
+   points, derived from the measured metrics, the spacing scale, the preset and the chosen
+   variant.
+3. **Render** — paints the resolved geometry. It does not re-decide sizes.
+
+The authored tree stays declarative: `scene.tree` carries layout and elements, no coordinates.
+Measurement never writes into it. The derived artifact is `resolved` (`scene.resolved` or
+`episode.resolved.json`) with two explicitly separated sections:
+
+- `metrics[]` — what the measurer saw per element (font, line boxes, line breaks, intrinsic size);
+- `geometry[]` — where the resolver puts each element (box, resolved font size, wrap points).
+
+**The resolved key is not the tree hash alone.** Text size depends on the font, the preset, the
+viewport and the measuring engine:
+
+```
+resolvedKey = hash({
+  authoredTreeHash,
+  presetId, presetVersion,
+  viewport: { width, height },
+  fontFamily, fontVersion,   // bundled woff2 hash, not just the name
+  typographyVersion,
+  measureEngineVersion,      // probe code + Chrome build
+  resolvedSchemaVersion,
+})
+```
+
+Any mismatch is a stale `resolved`: an explicit error or an explicit re-measure, never silent
+reuse. The failure this prevents is nasty precisely because every check still passes: the tree is
+unchanged, the font is updated, the old sizes "look valid", and the renderer gets numbers that no
+longer hold.
+
+One month later it must be obvious what the director meant, what the measurer saw and what the
+resolver computed.
+
+### D6 — Fit may change geometry, never meaning
+
+The fit pass may only do:
+
+- grow or shrink boxes within the available space;
+- re-break lines;
+- change the font size inside `[preset.minFontSize, preset.maxFontSize]`;
+- choose one of the **pre-approved** variants of the **same** relation (approved by capacity and
+  contract).
+
+The fit pass may **not**:
+
+- change the relation, the emphasis or the variant family;
+- trim, shorten, reorder or rewrite content;
+- drop a unit to make the frame fit;
+- silently fall back to a generic frame.
+
+If it does not fit, fit returns upstream:
+
+```ts
+type FitResult =
+  | { status: 'ok'; resolved: ResolvedScene }
+  | { status: 'needs-replan'; reason: { code: 'density' | 'capacity' | 'overflow';
+      variant: string; density: number; needPx: number; havePx: number } };
+```
+
+The planner then chooses another variant or density, or explicitly asks the director for a
+shorter unit (a logged attempt, never a silent trim). A frame that cannot be placed is an error
+with a reason, not a degraded frame.
+
+### D7 — Composition signature and series history
+
+`signature(relation, topology, alignment, element mix, preset, density)` is recorded per frame.
+History is **state**, not renderer memory: a table keyed by topic family, relation, variant,
+signature, preset and episode id, owned by the API/DB, read by the planner. No global JSON file
+of "what we have already shown" may appear inside the renderer.
+
+## Consequences
+
+- The director prompt lists relations, their slots and typed units; frame ids remain as
+  aliases, so lab artifacts and old episodes keep parsing.
+- Contracts leave the `frameIssues` switch and live in `relations/*`; `frames.ts` becomes a
+  dispatcher.
+- New artifacts: `resolved` next to the authored scene, keyed by tree + preset + viewport + font +
+  measure engine, with `metrics[]` and `geometry[]` kept apart; render takes both.
+- New tests: contract over every variant, capacity filtering, typed number formatting,
+  compose determinism, no-repeat window, signature stability, `needs-replan` reasons, stale
+  `resolved` key rejection and preset-version invalidation.
+- Cost: measure-bake roughly doubles the probe render of a scene. Acceptable at the current
+  volume (a few videos per day).
+- Growth is cheap in variants (common) and expensive in relations (rare, needs an ADR note).
+- `grid` stops being a frame and becomes a layout used by `set` variants.
+
+## Alternatives
+
+- **A — more frames.** Rejected: it is the album, and it grows linearly with ideas.
+- **B — free tree in production now.** Rejected by the 2026-11-28 measurement; revisit when the
+  relation contract and repair loop exist (R1–R3 are the prerequisite).
+- **C — own layout solver (Yoga-like).** Deferred: gives mathematical guarantees but costs
+  months and still needs font metrics; measure-bake reuses the browser as the measurer.
+- **D — the model picks the variant.** Rejected: optional axes were ignored in both 2026-11-28
+  runs, so variety must be code-owned.
+- **E — fit trims content.** Rejected: it is the silent loss we are removing; a shorter unit is
+  a director decision, recorded as its own attempt.
+
+## Open questions (tracked, not decided)
+
+- **Prompt steering from statistics.** Videos will eventually repeat, and a model tends to pick
+  the same technique across runs (the 2026-11-21 calibration already fought this). We need
+  usage metrics — relation/variant frequency, signature entropy, repeat rate over the last N
+  episodes — and a policy that steers the director toward the least-used relations and
+  contracts. The mechanism (prompt hints, weighted sampling, both) is open; it belongs to a
+  separate slice and must not become a hidden bias.
+
+## Slices (tracked as M3.8 in `ROADMAP.md`)
+
+- **R1** — `relations/dialogue.ts`: slots, contract, one variant (`bubbles`, the current
+  `buildChat`); frame ids as aliases. Picture identical, tests green.
+- **R2** — `columns` and `feed` variants; the contract runs over all variants; capacity declared.
+- **R3** — signature + seeded shuffle-bag selection with a no-repeat window.
+- **R4** — relations `set` and `sequence` (grid/list/rail variants), typed number units;
+  `fact-grid` dissolves into a `set` variant.
+- **R5** — measure-bake with the `resolved` layer (its key covers tree, preset, viewport, font and
+  measure engine; `metrics[]`/`geometry[]` separated) and the `needs-replan` path; zero
+  `tree-overflow` on 20 scenes without content changes.
+- **R6** — director schema on relations + typed units; series evaluation on 20–30 scenes
+  (attempts, cost, distinct signatures, zero violations).
+- **R7** — composition history in the DB and the metrics for steering (research; may become a
+  separate ADR).

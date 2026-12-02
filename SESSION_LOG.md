@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-02 | Направление: отношения кадров и конструктор вместо каталога (ADR-0018, M3.8) | [2026-12-02-01](docs/sessions/2026-12/2026-12-02-01-frame-relations-roadmap.md) |
 | 2026-12-01 | Закрытие долга дерева: снят `pill`-алиас и фолбэк, эпизоды перегенерированы | [2026-12-01-01](docs/sessions/2026-12/2026-12-01-01-tree-cleanup.md) |
 | 2026-11-28 | Дерево по ответственности: layout/element, `badge`, стиль в пресет, кадры-рецепты | [2026-11-28-01](docs/sessions/2026-11/2026-11-28-01-scene-separation.md) |
 | 2026-11-23 | Сценарий и слой рисования: четыре узла вместо каталога, чек и табло из геометрии | [2026-11-23-02](docs/sessions/2026-11/2026-11-23-02-draw-language.md) |
