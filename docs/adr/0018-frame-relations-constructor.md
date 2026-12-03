@@ -211,6 +211,39 @@ of "what we have already shown" may appear inside the renderer.
 - **E — fit trims content.** Rejected: it is the silent loss we are removing; a shorter unit is
   a director decision, recorded as its own attempt.
 
+### Amendment 2026-12-03 — the model chooses a composition, not a tree
+
+Alternative D rejected model-chosen variants because optional axes were ignored in both 2026-11-28
+runs. R2 was reopened because that measurement covers **optional** axes inside a free tree, not an
+explicit, relation-owned decision menu:
+
+- a frame is `{ relation, slots, composition, preset }`; `composition` is a closed set of named
+  values the relation declares (`orientation`, `grouping`, `connection`, `distribution`);
+- **emphasis is content, not composition**: the author marks at most one reply as emphasised; the
+  composition must carry that marker into the tree and the preset must render it, but neither may
+  add or remove it;
+- presets declare capabilities (`sideAffordances`, `emphasisAffordances`); validation checks that a
+  combination has the affordances it needs, not that a preset has a particular name;
+- the model never emits tree nodes, coordinates, colours or font sizes;
+- code validates the combination, returns typed reasons, builds the tree and runs the semantic
+  contract; one retry is allowed;
+- preset names are closed and owned by `style.ts`.
+
+Orthogonal values are not enough: valid combinations must be assembled by independent **operations
+over the sequence** (merge adjacent replies, choose the reading axis, insert connectors, choose the
+distribution), not by a branch per combination. A new combination of existing values may not need
+new code; a new value of an axis may, because the engine has to learn the operation; a new relation
+always needs its own semantic model.
+
+Acceptance adds a diversity measurement: across N ≥ 6 runs on the same content the chosen
+composition must not collapse to one value; the frequency of each combination, the number of unique
+signatures, validator rejections, retries, the share of combinations never chosen, and cost are
+recorded. If the model still collapses, variety moves back to code (R3 shuffle-bag) and the model
+keeps only the preset choice. The principle stays: variety is a property of the system, not of a
+lucky prompt.
+
+See `docs/workspace/research/2026-12-03-r2-dialogue-constructor/research.md`.
+
 ## Open questions (tracked, not decided)
 
 - **Prompt steering from statistics.** Videos will eventually repeat, and a model tends to pick
@@ -228,9 +261,12 @@ wrong relation is still a bad frame.
 
 - **R1** — `relations/dialogue.ts`: slots, contract, one variant (`bubbles`, the current
   `buildChat`); frame ids as aliases. Picture identical, tests green.
-- **R2** — an order-preserving second variant (`timeline`) and the reading-order invariant: a
-  composition that splits the sequence into parallel groups is rejected. The split compositions
-  stay outside `dialogue`; no new relation is named until a real frame needs it.
+- **R2** (reopened 2026-12-03) — the `dialogue` composition constructor: named composition
+  decisions plus a preset, with code validating the combination and building the tree. The
+  order-preserving `timeline` variant and the reading-order invariant remain, but the invariant
+  moves from a container heuristic to declared order. Acceptance: three frames, the third chosen by
+  the model and assembled without new code. Split compositions stay outside `dialogue`; no new
+  relation is named until a real frame needs it.
 - **R4a** (done 2026-12-02) — `set` and `sequence`. `set` asserts equality: counts 2/4/6 pick
   row / 2×2 / 3×2, tiles declare neither role nor order. `sequence` asserts order: every step
   declares `role: 'step'` and `order`, and the contract rejects a missing, duplicated or
