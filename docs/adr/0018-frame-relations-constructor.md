@@ -55,7 +55,7 @@ Each relation lives in its own module and owns:
 - **contract** — invariants over the built tree, in semantic terms only;
 - **variants** — 2–3 composition functions that turn slots into a tree from the shared blocks;
 - **capacity** — how many units a variant holds: `comparison` exactly two sides, `sequence`
-  3–5 steps, `set` up to six tiles, `dialogue` 2–5 messages.
+  3–5 steps, `set` up to six tiles, `dialogue` 2–8 messages.
 
 Capacity is declared next to the variant, not guessed. `pick()` filters variants by capacity
 before the seed chooses among the rest, so the planner never selects a layout the content does
@@ -218,12 +218,16 @@ runs. R2 was reopened because that measurement covers **optional** axes inside a
 explicit, relation-owned decision menu:
 
 - a frame is `{ relation, slots, composition, preset }`; `composition` is a closed set of named
-  values the relation declares (`orientation`, `grouping`, `connection`, `distribution`);
-- **emphasis is content, not composition**: the author marks at most one reply as emphasised; the
-  composition must carry that marker into the tree and the preset must render it, but neither may
-  add or remove it;
-- presets declare capabilities (`sideAffordances`, `emphasisAffordances`); validation checks that a
-  combination has the affordances it needs, not that a preset has a particular name;
+  values the relation declares (`orientation`, `grouping`, `connection`, `distribution`,
+  `speakerHighlight`);
+- **authorship, participant focus and content emphasis are three different things**: `side` is who
+  wrote a reply, `speakerHighlight` makes all replies of one participant visually dominant, and
+  `emphasis` marks one reply's content. In dialogue, `emphasis` is a semantic marker only for now:
+  it is never drawn with colour, so a single tinted reply cannot be read as "the colour of a side".
+  Motion or scale will present it in a later slice;
+- presets declare capabilities (`sideAffordances`, `speakerAffordances`, `emphasisAffordances`);
+  validation checks that a combination has the affordances it needs, not that a preset has a
+  particular name;
 - the model never emits tree nodes, coordinates, colours or font sizes;
 - code validates the combination, returns typed reasons, builds the tree and runs the semantic
   contract; one retry is allowed;
@@ -241,6 +245,30 @@ signatures, validator rejections, retries, the share of combinations never chose
 recorded. If the model still collapses, variety moves back to code (R3 shuffle-bag) and the model
 keeps only the preset choice. The principle stays: variety is a property of the system, not of a
 lucky prompt.
+
+**R2 result (2026-12-03).** Six samples on one fixed dialogue: 6/6 valid, two retries (both first
+attempts chose `horizontal` for four replies and were rejected by capacity), contract 3/3,
+`ui:lint` 0, the third frame assembled without new code. Diversity is weak: two unique compositions
+and a dominant share of 5/6; a 12-sample repeat gave 3 unique and 0.75. A three-reply dialogue, where
+horizontal is legal, produced 5 unique compositions in 6 samples. The collapse is therefore partly a
+property of the legal space: the two baselines occupy the natural vertical alternatives and capacity
+removes horizontal for four replies. R3 (signature + shuffle-bag) still takes over variety; fit
+stays with R5.
+
+The edge-case matrix also fixed a presentation rule: a participant marker is a card edge
+(`marker`), not a wrapper node. Presentation may not add tree depth; a marker that needs a row
+around the plate is the wrong shape.
+
+**R2 revision (2026-12-03).** Authorship, participant focus and content emphasis were separated:
+`side` is authorship, `speakerHighlight` highlights all replies of one participant, `emphasis`
+marks one reply. Content emphasis is not drawn with colour in dialogue at all; colour is the
+participant channel, and motion or scale will present the point accent later. The
+experiment moved to a fixed eight-reply dialogue (vertical capacity 2–8, horizontal still 2–3). The
+three readings — alternating chat, grouped feed, single stream with participant focus — all came out
+of the same pipeline; with A and B occupying the first two families, the model chose focus in 6/6
+samples. Contract 3/3, `ui:lint` 0, 108 matrix scenes clean. The number of unique keys is not the
+goal: a relation may legitimately have four or five meaningful readings. The **transcript** reading
+remains a gap: it needs sections and author lines, not a merge of adjacent replies.
 
 See `docs/workspace/research/2026-12-03-r2-dialogue-constructor/research.md`.
 
