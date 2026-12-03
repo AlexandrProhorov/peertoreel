@@ -2,6 +2,7 @@ import type { UiAssetKey } from '../../assets.js';
 import type {
   TreeAlign,
   TreeBadge,
+  TreeBar,
   TreeCard,
   TreeColor,
   TreeFill,
@@ -60,6 +61,15 @@ export function line(
   return { type: 'line', ...props };
 }
 
+export function bar(props: {
+  readonly ratio: number;
+  readonly referenceRatio?: number;
+  readonly color?: TreeColor;
+  readonly thickness?: number;
+}): TreeBar {
+  return { type: 'bar', ...props };
+}
+
 export interface SpacingProps {
   readonly padding?: number;
   readonly gap?: number;
@@ -89,7 +99,7 @@ export interface CardProps extends SpacingProps {
   readonly layout?: 'stack' | 'row';
   readonly fill?: TreeFill;
   readonly radius?: number;
-  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
+  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | 'object' | 'criterion' | 'cell';
   readonly side?: 'start' | 'end';
   readonly order?: number;
   readonly emphasis?: boolean;

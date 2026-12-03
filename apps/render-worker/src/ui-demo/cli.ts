@@ -109,6 +109,7 @@ function treeText(node: TreeNode): string {
       return node.value;
     case 'icon':
     case 'line':
+    case 'bar':
       return '';
     default:
       return node.children.map((child) => treeText(child)).join(' ');

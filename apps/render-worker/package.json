@@ -25,6 +25,8 @@
     "ui:review": "tsx src/ui-demo/review.ts",
     "ui:lab-dialogue": "tsx src/ui-demo/lab/dialogue-cli.ts",
     "ui:lab-dialogue-matrix": "tsx src/ui-demo/lab/dialogue-matrix-cli.ts",
+    "ui:lab-comparison-probe": "tsx src/ui-demo/lab/comparison-probe-cli.ts",
+    "ui:lab-comparison-demo": "tsx src/ui-demo/lab/comparison-demo-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
     
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",

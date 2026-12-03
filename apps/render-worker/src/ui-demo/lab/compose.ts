@@ -74,12 +74,16 @@ function pickVariant<S>(relation: RelationModule<S>, slots: S): LabComposed {
   const issues: string[] = [];
 
   for (const [name, variant] of Object.entries(relation.variants)) {
-    const tree = variant.compose(slots);
-    const problems = [...treeIssues(tree), ...relation.contract(tree)];
-    if (problems.length === 0) {
-      return { tree, variant: name, composition: null, preset: null, issues: [] };
+    try {
+      const tree = variant.compose(slots);
+      const problems = [...treeIssues(tree), ...relation.contract(tree)];
+      if (problems.length === 0) {
+        return { tree, variant: name, composition: null, preset: null, issues: [] };
+      }
+      issues.push(`${name}: ${problems.join('; ')}`);
+    } catch (error: unknown) {
+      issues.push(`${name}: ${describe(error)}`);
     }
-    issues.push(`${name}: ${problems.join('; ')}`);
   }
 
   return failed(null, null, issues);

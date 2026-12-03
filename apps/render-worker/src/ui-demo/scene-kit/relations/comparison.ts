@@ -1,110 +1,902 @@
 import { z } from 'zod';
-import { card, row, stack, text, title } from '../frames/blocks.js';
+import { badge, bar, card, row, stack, text, title } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import type { TreeCard, TreeVariation, TreeNode } from '../tree/schema.js';
 import type { RelationModule } from './relation.js';
 
 /**
- * `comparison` — two comparable sides.
+ * `comparison` — N objects × M criteria.
  *
- * The relation asserts exactly two positions and one emphasis. A side declares
- * `role: 'side'` and its position (`order` 0 = left/first, 1 = right/second);
- * the contract rejects a different count, a missing position or a different
- * emphasis. The layout may put the sides side by side or stack them; both keep
- * the order.
+ * The data model is typed: a criterion declares its kind, unit and direction;
+ * cells must match that kind; every object×criterion pair is present. Level 1
+ * renders values as text (duel, table, pairwise, ranking, text delta). Bars,
+ * a shared numeric scale and coordinate maps are later levels, but the data
+ * already carries what they need.
  */
 
-export const comparisonSlotsSchema = z.object({
-  title: z.string().min(1).max(40).optional(),
-  left: z.object({ label: z.string().min(1).max(24), value: z.string().min(1).max(16) }),
-  right: z.object({ label: z.string().min(1).max(24), value: z.string().min(1).max(16) }),
-  accent: z.enum(['left', 'right']).default('right'),
+const idSchema = z
+  .string()
+  .min(1)
+  .max(24)
+  .regex(/^[a-z0-9-]+$/u, 'id must use lowercase latin letters, digits and dashes');
+
+const labelSchema = z.string().min(1).max(24);
+const noteSchema = z.string().min(1).max(40);
+const unitSchema = z.string().min(1).max(12);
+
+const directionSchema = z.enum(['higher', 'lower', 'neutral']);
+const temporalDirectionSchema = z.enum(['earlier', 'later', 'neutral']);
+
+export const comparisonObjectSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  note: noteSchema.optional(),
 });
 
+export const quantitativeCriterionSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  kind: z.literal('quantitative'),
+  unit: unitSchema,
+  direction: directionSchema,
+});
+
+export const ordinalCriterionSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  kind: z.literal('ordinal'),
+  direction: directionSchema,
+  /** Ordered levels: index is the order; equal values are ties. */
+  levels: z.array(labelSchema).min(2).max(6),
+});
+
+export const categoricalCriterionSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  kind: z.literal('categorical'),
+  categories: z.array(labelSchema).min(2).max(8),
+});
+
+export const booleanCriterionSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  kind: z.literal('boolean'),
+});
+
+export const temporalCriterionSchema = z.object({
+  id: idSchema,
+  label: labelSchema,
+  kind: z.literal('temporal'),
+  direction: temporalDirectionSchema,
+});
+
+export const comparisonCriterionSchema = z.discriminatedUnion('kind', [
+  quantitativeCriterionSchema,
+  ordinalCriterionSchema,
+  categoricalCriterionSchema,
+  booleanCriterionSchema,
+  temporalCriterionSchema,
+]);
+
+export const comparisonCellSchema = z.object({
+  objectId: idSchema,
+  criterionId: idSchema,
+  value: z.union([
+    z.number().refine(Number.isFinite, 'number must be finite'),
+    z.string().min(1).max(40),
+    z.boolean(),
+  ]),
+});
+
+export const comparisonReferenceSchema = z
+  .object({
+    criterionId: idSchema,
+    objectId: idSchema.optional(),
+    value: z.union([z.number().refine(Number.isFinite), z.string().min(1).max(40)]).optional(),
+  })
+  .refine(
+    (reference) => (reference.objectId === undefined) !== (reference.value === undefined),
+    { message: 'reference needs exactly one of objectId or value' },
+  );
+
+function valueIssue(
+  criterion: z.infer<typeof comparisonCriterionSchema>,
+  value: number | string | boolean,
+): string | null {
+  switch (criterion.kind) {
+    case 'quantitative':
+      return typeof value === 'number' && Number.isFinite(value)
+        ? null
+        : 'quantitative cell needs a finite number';
+    case 'ordinal':
+      return typeof value === 'string' && criterion.levels.includes(value)
+        ? null
+        : `ordinal cell needs one of ${criterion.levels.join(' / ')}`;
+    case 'categorical':
+      return typeof value === 'string' && criterion.categories.includes(value)
+        ? null
+        : `categorical cell needs one of ${criterion.categories.join(' / ')}`;
+    case 'boolean':
+      return typeof value === 'boolean' ? null : 'boolean cell needs true or false';
+    case 'temporal':
+      return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+        ? null
+        : 'temporal cell needs an ISO date string';
+  }
+}
+
+export const comparisonSlotsSchema = z
+  .object({
+    title: z.string().min(1).max(40).optional(),
+    objects: z.array(comparisonObjectSchema).min(2).max(4),
+    criteria: z.array(comparisonCriterionSchema).min(1).max(4),
+    cells: z.array(comparisonCellSchema).min(1).max(16),
+    /** One base per criterion for text deltas. */
+    reference: z.array(comparisonReferenceSchema).max(4).optional(),
+  })
+  .superRefine((slots, context) => {
+    const objectIds = new Set<string>();
+    const objectById = new Map<string, (typeof slots.objects)[number]>();
+    for (const object of slots.objects) {
+      if (objectIds.has(object.id)) {
+        context.addIssue({ code: 'custom', path: ['objects'], message: `duplicate object id ${object.id}` });
+      }
+      objectIds.add(object.id);
+      objectById.set(object.id, object);
+    }
+
+    const criterionIds = new Set<string>();
+    const criterionById = new Map<string, (typeof slots.criteria)[number]>();
+    for (const criterion of slots.criteria) {
+      if (criterionIds.has(criterion.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['criteria'],
+          message: `duplicate criterion id ${criterion.id}`,
+        });
+      }
+      criterionIds.add(criterion.id);
+      criterionById.set(criterion.id, criterion);
+    }
+
+    const seenPairs = new Set<string>();
+    for (const [index, cell] of slots.cells.entries()) {
+      const criterion = criterionById.get(cell.criterionId);
+      if (!objectById.has(cell.objectId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['cells', index, 'objectId'],
+          message: `unknown object ${cell.objectId}`,
+        });
+      }
+      if (criterion === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['cells', index, 'criterionId'],
+          message: `unknown criterion ${cell.criterionId}`,
+        });
+        continue;
+      }
+      const pair = `${cell.objectId}::${cell.criterionId}`;
+      if (seenPairs.has(pair)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['cells', index],
+          message: `duplicate cell for ${pair}`,
+        });
+      }
+      seenPairs.add(pair);
+
+      const issue = valueIssue(criterion, cell.value);
+      if (issue !== null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['cells', index, 'value'],
+          message: `${cell.objectId}/${cell.criterionId}: ${issue}`,
+        });
+      }
+    }
+
+    for (const object of slots.objects) {
+      for (const criterion of slots.criteria) {
+        if (!seenPairs.has(`${object.id}::${criterion.id}`)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['cells'],
+            message: `missing cell for ${object.id}/${criterion.id}`,
+          });
+        }
+      }
+    }
+
+    const referenced = new Set<string>();
+    for (const [index, reference] of (slots.reference ?? []).entries()) {
+      const criterion = criterionById.get(reference.criterionId);
+      if (criterion === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['reference', index, 'criterionId'],
+          message: `unknown criterion ${reference.criterionId}`,
+        });
+        continue;
+      }
+      if (referenced.has(reference.criterionId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['reference', index],
+          message: `duplicate reference for criterion ${reference.criterionId}`,
+        });
+      }
+      referenced.add(reference.criterionId);
+
+      if (criterion.kind !== 'quantitative' && criterion.kind !== 'temporal') {
+        context.addIssue({
+          code: 'custom',
+          path: ['reference', index],
+          message: `criterion ${criterion.id} cannot have a reference (${criterion.kind})`,
+        });
+      }
+      if (reference.objectId !== undefined && !objectById.has(reference.objectId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['reference', index, 'objectId'],
+          message: `unknown object ${reference.objectId}`,
+        });
+      }
+      if (reference.value !== undefined) {
+        if (criterion.kind === 'quantitative' && typeof reference.value !== 'number') {
+          context.addIssue({
+            code: 'custom',
+            path: ['reference', index, 'value'],
+            message: 'quantitative reference needs a number',
+          });
+        }
+        if (
+          criterion.kind === 'temporal' &&
+          (typeof reference.value !== 'string' || Number.isNaN(Date.parse(reference.value)))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            path: ['reference', index, 'value'],
+            message: 'temporal reference needs an ISO date string',
+          });
+        }
+      }
+    }
+  });
+
 export type ComparisonSlots = z.infer<typeof comparisonSlotsSchema>;
+export type ComparisonObject = ComparisonSlots['objects'][number];
+export type ComparisonCriterion = ComparisonSlots['criteria'][number];
+export type ComparisonCell = ComparisonSlots['cells'][number];
 
-export function comparisonContract(tree: TreeNode, _variation: TreeVariation = {}): string[] {
-  const facts = factsOf(tree);
-  const issues: string[] = [];
+export const COMPARISON_VIEWS = ['duel', 'table', 'pairwise', 'ranking'] as const;
+export const COMPARISON_ORIENTATIONS = ['objects-rows', 'criteria-rows'] as const;
 
-  const sides = facts.cards.filter((card) => card.role === 'side');
-  if (sides.length !== 2) {
-    issues.push(`comparison needs exactly two sides, got ${String(sides.length)}`);
+export const comparisonCompositionSchema = z.object({
+  view: z.enum(COMPARISON_VIEWS).default('table'),
+  orientation: z.enum(COMPARISON_ORIENTATIONS).default('objects-rows'),
+  /** `bar` encodes quantitative values by length on a shared per-criterion scale. */
+  valueEncoding: z.enum(['text', 'bar']).default('text'),
+  /** Ranking basis; required when more than one criterion is present. */
+  rankBy: z.string().min(1).max(24).optional(),
+});
+
+export type ComparisonComposition = z.infer<typeof comparisonCompositionSchema>;
+
+export interface ComparisonIssue {
+  readonly code: 'incompatible' | 'capacity' | 'missing';
+  readonly message: string;
+}
+
+export class ComparisonCompositionError extends Error {
+  readonly issues: readonly ComparisonIssue[];
+
+  constructor(issues: readonly ComparisonIssue[]) {
+    super(issues.map((issue) => issue.message).join('; '));
+    this.name = 'ComparisonCompositionError';
+    this.issues = issues;
   }
-  if (facts.cards.length !== sides.length) {
-    issues.push('comparison cards must all be sides');
-  }
-  for (const side of sides) {
-    if (side.texts < 2) issues.push('every side needs a label and a value');
-    if (side.order === undefined) issues.push('every side must declare its position');
+}
+
+type RankableCriterion = Extract<
+  ComparisonCriterion,
+  { kind: 'quantitative' | 'ordinal' | 'temporal' }
+>;
+
+function isRankable(criterion: ComparisonCriterion): criterion is RankableCriterion {
+  return (
+    (criterion.kind === 'quantitative' ||
+      criterion.kind === 'ordinal' ||
+      criterion.kind === 'temporal') &&
+    criterion.direction !== 'neutral'
+  );
+}
+
+export function validateComparisonComposition(
+  slots: ComparisonSlots,
+  input: Partial<ComparisonComposition>,
+): ComparisonIssue[] {
+  const composition = comparisonCompositionSchema.parse(input);
+  const issues: ComparisonIssue[] = [];
+
+  if (composition.view === 'duel' || composition.view === 'pairwise') {
+    if (slots.objects.length !== 2 || slots.criteria.length !== 1) {
+      issues.push({
+        code: 'capacity',
+        message: `a ${composition.view} needs exactly 2 objects × 1 criterion`,
+      });
+    }
   }
 
-  const orders = sides.map((side) => side.order);
-  if (orders.some((order) => order === undefined) || orders.some((order, index) => order !== index)) {
-    issues.push(`comparison sides must be positioned 0, 1, got ${orders.map(String).join(', ')}`);
+  if (composition.view === 'ranking') {
+    const criterion =
+      composition.rankBy === undefined
+        ? slots.criteria.length === 1
+          ? slots.criteria[0]
+          : undefined
+        : slots.criteria.find((entry) => entry.id === composition.rankBy);
+
+    if (criterion === undefined) {
+      issues.push({
+        code: 'missing',
+        message: 'ranking needs rankBy when there is more than one criterion',
+      });
+    } else if (!isRankable(criterion)) {
+      issues.push({
+        code: 'incompatible',
+        message: `criterion ${criterion.id} cannot be ranked: kind ${criterion.kind}`,
+      });
+    } else if (composition.valueEncoding === 'bar' && criterion.kind !== 'quantitative') {
+      issues.push({
+        code: 'incompatible',
+        message: 'bars need a quantitative ranking basis',
+      });
+    }
   }
-  const accented = sides.filter((side) => side.fill === 'accent');
-  if (accented.length !== 1) {
-    issues.push(`comparison needs exactly one accented side, got ${String(accented.length)}`);
+
+  if (composition.valueEncoding === 'bar') {
+    const quantitative = slots.criteria.filter((criterion) => criterion.kind === 'quantitative');
+    if (quantitative.length === 0) {
+      issues.push({
+        code: 'incompatible',
+        message: 'bar encoding needs at least one quantitative criterion',
+      });
+    }
   }
 
   return issues;
 }
 
-function side(
-  part: ComparisonSlots['left'],
-  position: 0 | 1,
-  accented: boolean,
-): TreeCard {
-  return card(
-    [
-      text(part.label, 'body', {
-        color: accented ? 'accentInk' : 'muted',
-        maxLines: 1,
-      }),
-      text(part.value, 'headline', {
-        color: accented ? 'accentInk' : 'ink',
-        maxLines: 2,
-      }),
-    ],
-    {
-      gap: 8,
-      padding: 16,
-      radius: 20,
-      width: 'fill',
-      fill: accented ? 'accent' : 'surface',
-      role: 'side',
-      order: position,
-    },
+function cellOf(
+  slots: ComparisonSlots,
+  objectId: string,
+  criterionId: string,
+): number | string | boolean {
+  const cell = slots.cells.find(
+    (entry) => entry.objectId === objectId && entry.criterionId === criterionId,
   );
+  if (cell === undefined) throw new Error(`missing cell ${objectId}/${criterionId}`);
+  return cell.value;
 }
 
-function composeSides(slots: ComparisonSlots, stacked: boolean): TreeNode {
-  const sides = [
-    side(slots.left, 0, slots.accent === 'left'),
-    side(slots.right, 1, slots.accent === 'right'),
-  ];
-  const body = stacked
-    ? stack(sides, { gap: 12 })
-    : row(sides, { gap: 16, align: 'stretch' });
+function formatNumber(value: number, unit: string): string {
+  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 10 }).format(value)} ${unit}`;
+}
 
-  return stack(slots.title === undefined ? [body] : [title(slots.title, 'left'), body], {
-    grow: 1,
-    padding: 24,
-    gap: 16,
+function formatValue(criterion: ComparisonCriterion, value: number | string | boolean): string {
+  switch (criterion.kind) {
+    case 'quantitative':
+      return formatNumber(value as number, criterion.unit);
+    case 'ordinal':
+    case 'categorical':
+      return String(value);
+    case 'boolean':
+      return value === true ? 'да' : 'нет';
+    case 'temporal':
+      return new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(new Date(value as string));
+  }
+}
+
+function referenceValue(slots: ComparisonSlots, criterionId: string): number | string | null {
+  const reference = slots.reference?.find((entry) => entry.criterionId === criterionId);
+  if (reference === undefined) return null;
+  if (reference.objectId !== undefined) {
+    const value = cellOf(slots, reference.objectId, criterionId);
+    return typeof value === 'number' || typeof value === 'string' ? value : null;
+  }
+  return reference.value ?? null;
+}
+
+function deltaFor(
+  slots: ComparisonSlots,
+  criterion: ComparisonCriterion,
+  value: number | string | boolean,
+): string | null {
+  const reference = referenceValue(slots, criterion.id);
+  if (reference === null) return null;
+
+  if (criterion.kind === 'quantitative' && typeof value === 'number' && typeof reference === 'number') {
+    const delta = value - reference;
+    const sign = delta > 0 ? '+' : delta < 0 ? '−' : '±';
+    return `${sign}${formatNumber(Math.abs(delta), criterion.unit)}`;
+  }
+
+  if (criterion.kind === 'temporal' && typeof value === 'string' && typeof reference === 'string') {
+    const days = Math.round((Date.parse(value) - Date.parse(reference)) / 86_400_000);
+    const sign = days > 0 ? '+' : days < 0 ? '−' : '±';
+    return `${sign}${String(Math.abs(days))} дн.`;
+  }
+
+  return null;
+}
+
+interface ValueVisual {
+  readonly encoding: 'text' | 'bar';
+  readonly range?: { readonly min: number; readonly max: number };
+  readonly referenceRatio?: number;
+}
+
+function barRatio(value: number, min: number, max: number): number {
+  if (max === min) return 0.5;
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+function quantitativeRange(
+  slots: ComparisonSlots,
+  criterion: ComparisonCriterion & { kind: 'quantitative' },
+): { min: number; max: number } {
+  const values = slots.objects.map(
+    (object) => cellOf(slots, object.id, criterion.id) as number,
+  );
+  const reference = referenceValue(slots, criterion.id);
+  if (typeof reference === 'number') values.push(reference);
+
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
+function visualFor(
+  slots: ComparisonSlots,
+  criterion: ComparisonCriterion,
+  encoding: 'text' | 'bar',
+): ValueVisual {
+  if (encoding !== 'bar' || criterion.kind !== 'quantitative') {
+    return { encoding: 'text' };
+  }
+
+  const range = quantitativeRange(slots, criterion);
+  const reference = referenceValue(slots, criterion.id);
+
+  return {
+    encoding: 'bar',
+    range,
+    ...(typeof reference === 'number'
+      ? { referenceRatio: barRatio(reference, range.min, range.max) }
+      : {}),
+  };
+}
+
+function rankValue(criterion: ComparisonCriterion, value: number | string | boolean): number {
+  switch (criterion.kind) {
+    case 'quantitative':
+      return value as number;
+    case 'ordinal':
+      return criterion.levels.indexOf(String(value));
+    case 'temporal':
+      return Date.parse(String(value));
+    default:
+      return Number.NaN;
+  }
+}
+
+function relationBetween(
+  criterion: ComparisonCriterion,
+  left: number | string | boolean,
+  right: number | string | boolean,
+): string {
+  if (
+    criterion.kind === 'quantitative' ||
+    criterion.kind === 'ordinal' ||
+    criterion.kind === 'temporal'
+  ) {
+    const a = rankValue(criterion, left);
+    const b = rankValue(criterion, right);
+    if (a < b) return '<';
+    if (a > b) return '>';
+    return '=';
+  }
+
+  return left === right ? '=' : '≠';
+}
+
+function objectCard(
+  object: ComparisonObject,
+  order: number,
+  width: 'fit' | 'fill' = 'fill',
+  maxWidth?: number,
+): TreeCard {
+  const children: TreeNode[] = [text(object.label, 'body', { maxLines: 2 })];
+  if (object.note !== undefined) {
+    children.push(text(object.note, 'caption', { color: 'muted', maxLines: 1 }));
+  }
+
+  return card(children, {
+    role: 'object',
+    order,
+    width,
+    ...(maxWidth === undefined ? {} : { maxWidth }),
+    fill: 'none',
+    padding: 4,
+    gap: 4,
   });
 }
 
-export const composeSplit = (slots: ComparisonSlots): TreeNode => composeSides(slots, false);
-export const composeStacked = (slots: ComparisonSlots): TreeNode => composeSides(slots, true);
+function criterionCard(
+  criterion: ComparisonCriterion,
+  order: number,
+  visual?: ValueVisual,
+): TreeCard {
+  const children: TreeNode[] = [text(criterion.label, 'caption', { color: 'muted', maxLines: 2 })];
+  if (visual?.range !== undefined && criterion.kind === 'quantitative') {
+    children.push(
+      text(
+        `${formatNumber(visual.range.min, criterion.unit)} – ${formatNumber(visual.range.max, criterion.unit)}`,
+        'caption',
+        { color: 'muted', maxLines: 1 },
+      ),
+    );
+  }
 
-const twoSides = { minUnits: 2, maxUnits: 2 } as const;
+  return card(children, {
+    role: 'criterion',
+    order,
+    width: 'fill',
+    fill: 'none',
+    padding: 4,
+    gap: 4,
+  });
+}
+
+function cornerCell(label: string): TreeCard {
+  return card([text(label, 'caption', { color: 'muted', maxLines: 1 })], {
+    width: 'fill',
+    fill: 'none',
+    padding: 4,
+  });
+}
+
+function cellCard(
+  criterion: ComparisonCriterion,
+  value: number | string | boolean,
+  delta: string | null,
+  visual: ValueVisual,
+): TreeCard {
+  const children: TreeNode[] = [text(formatValue(criterion, value), 'card', { maxLines: 2 })];
+  if (visual.encoding === 'bar' && visual.range !== undefined && criterion.kind === 'quantitative') {
+    children.push(
+      bar({
+        ratio: barRatio(value as number, visual.range.min, visual.range.max),
+        ...(visual.referenceRatio === undefined
+          ? {}
+          : { referenceRatio: visual.referenceRatio }),
+      }),
+    );
+  }
+  if (delta !== null) {
+    children.push(text(delta, 'caption', { color: 'muted', maxLines: 1 }));
+  }
+
+  return card(children, {
+    role: 'cell',
+    width: 'fill',
+    fill: 'surface',
+    padding: 8,
+    radius: 8,
+    gap: 4,
+  });
+}
+
+function tableRow(children: readonly TreeNode[]): TreeNode {
+  return row([...children], { gap: 8, align: 'stretch' });
+}
+
+function composeTable(
+  slots: ComparisonSlots,
+  orientation: (typeof COMPARISON_ORIENTATIONS)[number],
+  encoding: 'text' | 'bar',
+): TreeNode {
+  const visuals = new Map(
+    slots.criteria.map((criterion) => [criterion.id, visualFor(slots, criterion, encoding)]),
+  );
+  const visualOf = (criterion: ComparisonCriterion): ValueVisual =>
+    visuals.get(criterion.id) ?? { encoding: 'text' };
+
+  const header =
+    orientation === 'objects-rows'
+      ? tableRow([
+          cornerCell('Критерий'),
+          ...slots.criteria.map((criterion, index) =>
+            criterionCard(criterion, index, visualOf(criterion)),
+          ),
+        ])
+      : tableRow([
+          cornerCell('Объект'),
+          ...slots.objects.map((object, index) => objectCard(object, index)),
+        ]);
+
+  const rows =
+    orientation === 'objects-rows'
+      ? slots.objects.map((object, index) =>
+          tableRow([
+            objectCard(object, index),
+            ...slots.criteria.map((criterion) =>
+              cellCard(
+                criterion,
+                cellOf(slots, object.id, criterion.id),
+                deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+                visualOf(criterion),
+              ),
+            ),
+          ]),
+        )
+      : slots.criteria.map((criterion, index) =>
+          tableRow([
+            criterionCard(criterion, index, visualOf(criterion)),
+            ...slots.objects.map((object) =>
+              cellCard(
+                criterion,
+                cellOf(slots, object.id, criterion.id),
+                deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+                visualOf(criterion),
+              ),
+            ),
+          ]),
+        );
+
+  return stack(
+    slots.title === undefined ? [header, ...rows] : [title(slots.title, 'left'), header, ...rows],
+    { grow: 1, padding: 24, gap: 8 },
+  );
+}
+
+function composeDuel(slots: ComparisonSlots, encoding: 'text' | 'bar'): TreeNode {
+  const criterion = slots.criteria[0];
+  if (criterion === undefined) throw new Error('duel needs a criterion');
+  const visual = visualFor(slots, criterion, encoding);
+
+  const columns = slots.objects.map((object, index) =>
+    stack(
+      [
+        objectCard(object, index),
+        cellCard(
+          criterion,
+          cellOf(slots, object.id, criterion.id),
+          deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+          visual,
+        ),
+      ],
+      { gap: 8, grow: 1 },
+    ),
+  );
+
+  return stack(
+    [
+      ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
+      criterionCard(criterion, 0, visual),
+      row(columns, { gap: 16, align: 'stretch' }),
+    ],
+    { grow: 1, padding: 24, gap: 12 },
+  );
+}
+
+function composePairwise(slots: ComparisonSlots, encoding: 'text' | 'bar'): TreeNode {
+  const criterion = slots.criteria[0];
+  if (criterion === undefined) throw new Error('pairwise needs a criterion');
+
+  const objects = slots.objects;
+  const [first, second] = objects;
+  if (first === undefined || second === undefined) throw new Error('pairwise needs two objects');
+  const visual = visualFor(slots, criterion, encoding);
+
+  const column = (object: ComparisonObject, index: number): TreeNode =>
+    stack(
+      [
+        objectCard(object, index),
+        cellCard(
+          criterion,
+          cellOf(slots, object.id, criterion.id),
+          deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+          visual,
+        ),
+      ],
+      { gap: 8, grow: 1 },
+    );
+
+  return stack(
+    [
+      ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
+      criterionCard(criterion, 0, visual),
+      row(
+        [
+          column(first, 0),
+          badge(
+            relationBetween(
+              criterion,
+              cellOf(slots, first.id, criterion.id),
+              cellOf(slots, second.id, criterion.id),
+            ),
+            'accent',
+          ),
+          column(second, 1),
+        ],
+        { gap: 12, align: 'center' },
+      ),
+    ],
+    { grow: 1, padding: 24, gap: 12 },
+  );
+}
+
+function composeRanking(
+  slots: ComparisonSlots,
+  rankBy: string | undefined,
+  encoding: 'text' | 'bar',
+): TreeNode {
+  const criterion =
+    rankBy === undefined
+      ? slots.criteria.length === 1
+        ? slots.criteria[0]
+        : undefined
+      : slots.criteria.find((entry) => entry.id === rankBy);
+
+  if (criterion === undefined || !isRankable(criterion)) {
+    throw new Error('ranking needs a rankable criterion');
+  }
+  const visual = visualFor(slots, criterion, encoding);
+
+  const sorted = slots.objects
+    .map((object, index) => ({
+      object,
+      index,
+      value: cellOf(slots, object.id, criterion.id),
+      rankValue: rankValue(criterion, cellOf(slots, object.id, criterion.id)),
+    }))
+    .sort((left, right) => {
+      const comparison = left.rankValue - right.rankValue;
+      if (comparison !== 0) {
+        return criterion.direction === 'higher' || criterion.direction === 'later'
+          ? -comparison
+          : comparison;
+      }
+      return left.index - right.index;
+    });
+
+  let previous: number | undefined;
+  let rank = 0;
+
+  const rows = sorted.map((entry, index) => {
+    if (previous === undefined || entry.rankValue !== previous) rank = index + 1;
+    previous = entry.rankValue;
+
+    return tableRow([
+      badge(String(rank), 'accent'),
+      objectCard(entry.object, index, 'fill', 25),
+      cellCard(criterion, entry.value, deltaFor(slots, criterion, entry.value), visual),
+    ]);
+  });
+
+  return stack(
+    [
+      ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
+      criterionCard(criterion, 0, visual),
+      ...rows,
+    ],
+    { grow: 1, padding: 24, gap: 8 },
+  );
+}
+
+export interface BuiltComparison {
+  readonly tree: TreeNode;
+  readonly composition: ComparisonComposition;
+}
+
+export function composeComparison(
+  slots: ComparisonSlots,
+  input: Partial<ComparisonComposition> = {},
+): BuiltComparison {
+  const composition = comparisonCompositionSchema.parse(input);
+  const issues = validateComparisonComposition(slots, composition);
+  if (issues.length > 0) throw new ComparisonCompositionError(issues);
+
+  const tree =
+    composition.view === 'duel'
+      ? composeDuel(slots, composition.valueEncoding)
+      : composition.view === 'pairwise'
+        ? composePairwise(slots, composition.valueEncoding)
+        : composition.view === 'ranking'
+          ? composeRanking(slots, composition.rankBy, composition.valueEncoding)
+          : composeTable(slots, composition.orientation, composition.valueEncoding);
+
+  return { tree, composition };
+}
+
+export function comparisonContract(tree: TreeNode, _variation: TreeVariation = {}): string[] {
+  const facts = factsOf(tree);
+  const issues: string[] = [];
+  const objects = facts.cards.filter((entry) => entry.role === 'object');
+  const criteria = facts.cards.filter((entry) => entry.role === 'criterion');
+  const cells = facts.cards.filter((entry) => entry.role === 'cell');
+
+  if (objects.length < 2) issues.push(`comparison needs at least two objects, got ${String(objects.length)}`);
+  if (criteria.length < 1) issues.push('comparison needs at least one criterion');
+  if (cells.length !== objects.length * criteria.length) {
+    issues.push(
+      `comparison needs ${String(objects.length * criteria.length)} cells, got ${String(cells.length)}`,
+    );
+  }
+
+  for (const object of objects) {
+    if (object.texts === 0) issues.push('every object needs a label');
+  }
+  for (const criterion of criteria) {
+    if (criterion.texts === 0) issues.push('every criterion needs a label');
+  }
+  for (const cell of cells) {
+    if (cell.texts === 0) issues.push('every cell needs a value');
+  }
+
+  const checkOrder = (cards: typeof objects, label: string): void => {
+    const orders = cards.map((entry) => entry.order);
+    if (orders.some((order) => order === undefined)) {
+      issues.push(`${label} must declare their order`);
+    } else if (orders.some((order, index) => order !== index)) {
+      issues.push(`${label} must be ordered 0..n-1, got ${orders.map(String).join(', ')}`);
+    }
+  };
+
+  checkOrder(objects, 'comparison objects');
+  checkOrder(criteria, 'comparison criteria');
+
+  return issues;
+}
+
+const twoByOne = { minUnits: 2, maxUnits: 2 } as const;
+const tableCapacity = { minUnits: 2, maxUnits: 16 } as const;
+const rankingCapacity = { minUnits: 2, maxUnits: 4 } as const;
 
 export const comparison: RelationModule<ComparisonSlots> = {
   slots: comparisonSlotsSchema,
   contract: comparisonContract,
   variants: {
-    split: { compose: composeSplit, capacity: twoSides },
-    stacked: { compose: composeStacked, capacity: twoSides },
+    duel: {
+      compose: (slots) => composeComparison(slots, { view: 'duel' }).tree,
+      capacity: twoByOne,
+    },
+    table: {
+      compose: (slots) =>
+        composeComparison(slots, { view: 'table', orientation: 'objects-rows' }).tree,
+      capacity: tableCapacity,
+    },
+    tableByCriteria: {
+      compose: (slots) =>
+        composeComparison(slots, { view: 'table', orientation: 'criteria-rows' }).tree,
+      capacity: tableCapacity,
+    },
+    bars: {
+      compose: (slots) =>
+        composeComparison(slots, { view: 'table', valueEncoding: 'bar' }).tree,
+      capacity: tableCapacity,
+    },
+    pairwise: {
+      compose: (slots) => composeComparison(slots, { view: 'pairwise' }).tree,
+      capacity: twoByOne,
+    },
+    ranking: {
+      compose: (slots) => composeComparison(slots, { view: 'ranking' }).tree,
+      capacity: rankingCapacity,
+    },
   },
 };

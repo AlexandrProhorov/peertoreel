@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { UI_THEMES } from '../themes.js';
 import { TYPE_SCALE } from '../typography.js';
-import { badgeStyle, cardStyle, layoutStyle, lineStyle, textStyle, TREE_STYLE } from './style.js';
+import {
+  badgeStyle,
+  barStyles,
+  cardStyle,
+  layoutStyle,
+  lineStyle,
+  textStyle,
+  TREE_STYLE,
+} from './style.js';
 
 const theme = UI_THEMES['studio-dark'];
 const copy = { type: 'text' as const, value: 'Текст', token: 'body' as const };
@@ -87,6 +95,16 @@ describe('element style', () => {
     expect(style.height).toBe('100%');
     expect(style.alignSelf).toBe('stretch');
     expect(style.background).toBe(theme.accent);
+  });
+
+  it('draws a proportional bar and its reference marker', () => {
+    const styles = barStyles({ type: 'bar', ratio: 0.4, referenceRatio: 0.2 }, theme);
+
+    expect(styles.track.background).toBe(theme.skeleton);
+    expect(styles.fill.width).toBe('40%');
+    expect(styles.fill.background).toBe(theme.accent);
+    expect(styles.marker?.left).toBe('20%');
+    expect(styles.marker?.transform).toBe('translateX(-50%)');
   });
 });
 

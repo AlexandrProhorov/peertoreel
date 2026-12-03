@@ -142,6 +142,14 @@ describe('node responsibilities', () => {
     expect(treeNodeSchema.safeParse({ type: 'line', axis: 'z' }).success).toBe(false);
   });
 
+  it('accepts a bar within 0..1 and rejects an out-of-range ratio', () => {
+    expect(treeNodeSchema.safeParse({ type: 'bar', ratio: 0.5 }).success).toBe(true);
+    expect(treeNodeSchema.safeParse({ type: 'bar', ratio: 1.5 }).success).toBe(false);
+    expect(treeNodeSchema.safeParse({ type: 'bar', ratio: 0.5, referenceRatio: 2 }).success).toBe(
+      false,
+    );
+  });
+
   it('accepts an emphasis marker on either card edge', () => {
     expect(treeNodeSchema.safeParse({ type: 'card', marker: 'start', children: [text()] }).success).toBe(
       true,

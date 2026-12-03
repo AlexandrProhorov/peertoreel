@@ -16,7 +16,17 @@ export interface CardFact {
   readonly width: string | undefined;
   readonly maxWidth: number | undefined;
   readonly side: Side | undefined;
-  readonly role: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | undefined;
+  readonly role:
+    | 'bubble'
+    | 'step'
+    | 'side'
+    | 'value'
+    | 'root'
+    | 'part'
+    | 'object'
+    | 'criterion'
+    | 'cell'
+    | undefined;
   readonly order: number | undefined;
   readonly emphasis: boolean | undefined;
   readonly texts: number;

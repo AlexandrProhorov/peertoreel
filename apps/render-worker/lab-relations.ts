@@ -81,7 +81,7 @@ const RELATION_LIST = `- dialogue — разговор двух сторон. sl
 - set — несколько равных фактов. slots: {"title": "...", "items": [{"title": "...", "note": "...", "icon": "<имя>"}]} — ровно 2, 4 или 6 пунктов.
   Имена иконок: owl, panda, ledger, candy, crystal-ball, framed-picture, airplane, envelope, coin, full-moon, red-heart.
 - sequence — шаги по порядку. slots: {"title": "...", "steps": [{"title": "...", "note": "..."}]} — 3–5 шагов.
-- comparison — две сопоставимые стороны. slots: {"title": "...", "left": {"label": "...", "value": "..."}, "right": {"label": "...", "value": "..."}, "accent": "left"|"right"} — ровно две стороны.
+- comparison — N объектов × M критериев. slots: {"title": "...", "objects": [{"id": "a", "label": "..."}, ...], "criteria": [{"id": "price", "label": "Цена", "kind": "quantitative", "unit": "₽", "direction": "lower"}, {"id": "support", "label": "Поддержка", "kind": "categorical", "categories": ["e-mail", "24/7"]}, ...], "cells": [{"objectId": "a", "criterionId": "price", "value": 490}, ...], "reference": [{"criterionId": "price", "objectId": "a"}]} — 2–4 объекта, 1–4 критерия. kinds: quantitative{unit,direction}, ordinal{levels,direction}, categorical{categories}, boolean, temporal{direction}. Каждая пара object×criterion обязательна.
 - quantity — один факт крупно. slots: {"title": "...", "value": "10 890 ₽", "label": "... "} — одно значение и подпись.
 - hierarchy — главное и то, что в него входит. slots: {"title": "...", "root": {"title": "...", "note": "..."}, "parts": [{"title": "...", "note": "..."}]} — 2–4 части.`;
 
@@ -100,7 +100,7 @@ ${RELATION_LIST}
 - dialogue — две стороны обмениваются репликами. Подходит, когда объяснение естественно идёт разговором. Заголовок — тема кадра, НЕ первая реплика.
 - set — 2, 4 или 6 равных пунктов одного рода (цены, факты, пункты списка); порядок не важен. НЕ используй для «что входит», для шагов и для «до/после».
 - sequence — 3–5 действий или состояний, которые идут друг за другом; каждый шаг — действие, а не факт.
-- comparison — ровно две сопоставимые вещи по одному признаку (цена, срок, тариф). НЕ используй, если сторон больше двух или они не сравнимы.
+- comparison — 2–4 объекта по общим критериям (цена, функции, поддержка). НЕ смешивай разные единицы в одном критерии и не ранжируй категории без направления.
 - quantity — один факт, который стоит показать крупно (одна цена, одна сумма). НЕ используй, если фактов два и больше.
 - hierarchy — главное и то, что в него входит («Pro включает Базовый»). НЕ используй для равных пунктов.
 

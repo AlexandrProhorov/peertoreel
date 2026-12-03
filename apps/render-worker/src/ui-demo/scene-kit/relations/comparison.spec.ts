@@ -1,84 +1,329 @@
 import { describe, expect, it } from 'vitest';
-import { card, row, stack, text } from '../frames/blocks.js';
-import { treeIssues } from '../tree/schema.js';
+import { treeIssues, type TreeBar, type TreeNode } from '../tree/schema.js';
 import {
-  comparison,
   comparisonContract,
   comparisonSlotsSchema,
-  composeSplit,
-  composeStacked,
+  composeComparison,
+  validateComparisonComposition,
   type ComparisonSlots,
 } from './comparison.js';
 
-const slots: ComparisonSlots = {
+const tariffs: ComparisonSlots = {
   title: 'Тарифы',
-  left: { label: 'Базовый', value: '490 ₽' },
-  right: { label: 'Pro', value: '990 ₽' },
-  accent: 'right',
+  objects: [
+    { id: 'base', label: 'Базовый' },
+    { id: 'pro', label: 'Pro' },
+  ],
+  criteria: [
+    { id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'lower' },
+    { id: 'features', label: 'Функции', kind: 'quantitative', unit: 'шт.', direction: 'higher' },
+    { id: 'support', label: 'Поддержка', kind: 'categorical', categories: ['e-mail', '24/7'] },
+    { id: 'storage', label: 'Хранение', kind: 'quantitative', unit: 'ГБ', direction: 'higher' },
+  ],
+  cells: [
+    { objectId: 'base', criterionId: 'price', value: 490 },
+    { objectId: 'pro', criterionId: 'price', value: 990 },
+    { objectId: 'base', criterionId: 'features', value: 10 },
+    { objectId: 'pro', criterionId: 'features', value: 50 },
+    { objectId: 'base', criterionId: 'support', value: 'e-mail' },
+    { objectId: 'pro', criterionId: 'support', value: '24/7' },
+    { objectId: 'base', criterionId: 'storage', value: 5 },
+    { objectId: 'pro', criterionId: 'storage', value: 100 },
+  ],
+  reference: [{ criterionId: 'price', objectId: 'base' }],
 };
 
-describe('comparison relation', () => {
-  it('declares two order-preserving variants', () => {
-    expect(Object.keys(comparison.variants)).toEqual(['split', 'stacked']);
-    for (const variant of Object.values(comparison.variants)) {
-      expect(variant.capacity).toEqual({ minUnits: 2, maxUnits: 2 });
-    }
+const prices: ComparisonSlots = {
+  title: 'Цены',
+  objects: [
+    { id: 'start', label: 'Старт' },
+    { id: 'base', label: 'Базовый' },
+    { id: 'pro', label: 'Pro' },
+    { id: 'team', label: 'Team' },
+  ],
+  criteria: [{ id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'lower' }],
+  cells: [
+    { objectId: 'start', criterionId: 'price', value: 0 },
+    { objectId: 'base', criterionId: 'price', value: 490 },
+    { objectId: 'pro', criterionId: 'price', value: 990 },
+    { objectId: 'team', criterionId: 'price', value: 1990 },
+  ],
+};
+
+const support: ComparisonSlots = {
+  objects: [
+    { id: 'base', label: 'Базовый' },
+    { id: 'pro', label: 'Pro' },
+  ],
+  criteria: [
+    { id: 'support', label: 'Поддержка', kind: 'categorical', categories: ['e-mail', '24/7'] },
+  ],
+  cells: [
+    { objectId: 'base', criterionId: 'support', value: 'e-mail' },
+    { objectId: 'pro', criterionId: 'support', value: '24/7' },
+  ],
+};
+
+const rating: ComparisonSlots = {
+  objects: [
+    { id: 'base', label: 'Базовый' },
+    { id: 'pro', label: 'Pro' },
+    { id: 'team', label: 'Team' },
+  ],
+  criteria: [
+    {
+      id: 'level',
+      label: 'Уровень',
+      kind: 'ordinal',
+      direction: 'higher',
+      levels: ['низкий', 'средний', 'высокий'],
+    },
+  ],
+  cells: [
+    { objectId: 'base', criterionId: 'level', value: 'низкий' },
+    { objectId: 'pro', criterionId: 'level', value: 'высокий' },
+    { objectId: 'team', criterionId: 'level', value: 'средний' },
+  ],
+};
+
+const dates: ComparisonSlots = {
+  objects: [
+    { id: 'now', label: 'Сейчас' },
+    { id: 'later', label: 'После' },
+  ],
+  criteria: [{ id: 'date', label: 'Дата', kind: 'temporal', direction: 'later' }],
+  cells: [
+    { objectId: 'now', criterionId: 'date', value: '2026-11-01' },
+    { objectId: 'later', criterionId: 'date', value: '2026-11-11' },
+  ],
+  reference: [{ criterionId: 'date', objectId: 'now' }],
+};
+
+function walk(node: TreeNode, visit: (node: TreeNode) => void): void {
+  visit(node);
+  if ('children' in node) {
+    for (const child of node.children) walk(child, visit);
+  }
+}
+
+function texts(tree: TreeNode): string[] {
+  const found: string[] = [];
+  walk(tree, (node) => {
+    if (node.type === 'text' || node.type === 'badge') found.push(node.value);
+  });
+  return found;
+}
+
+function bars(tree: TreeNode): TreeBar[] {
+  const found: TreeBar[] = [];
+  walk(tree, (node) => {
+    if (node.type === 'bar') found.push(node);
+  });
+  return found;
+}
+
+describe('comparison data model', () => {
+  it('accepts a complete N×M matrix with typed criteria', () => {
+    expect(comparisonSlotsSchema.safeParse(tariffs).success).toBe(true);
   });
 
-  it('satisfies its own contract in both variants and both accents', () => {
-    for (const [name, variant] of Object.entries(comparison.variants)) {
-      for (const accent of ['left', 'right'] as const) {
-        const tree = variant.compose({ ...slots, accent });
-
-        expect(treeIssues(tree), name).toEqual([]);
-        expect(comparisonContract(tree), `${name}/${accent}`).toEqual([]);
-      }
-    }
+  it('rejects a missing cell', () => {
+    const broken = { ...tariffs, cells: tariffs.cells.slice(1) };
+    expect(comparisonSlotsSchema.safeParse(broken).success).toBe(false);
   });
 
-  it('is deterministic per variant', () => {
-    expect(composeSplit(slots)).toEqual(composeSplit(slots));
-    expect(composeStacked(slots)).toEqual(composeStacked(slots));
-  });
-
-  it('rejects content the relation cannot hold', () => {
-    expect(
-      comparisonSlotsSchema.safeParse({
-        left: slots.left,
-        accent: 'left',
-      }).success,
-    ).toBe(false);
-  });
-
-  it('rejects a third side or a missing position', () => {
-    const side = (position: number | undefined) =>
-      card([text('Метка', 'body'), text('999 ₽', 'headline')], {
-        width: 'fill',
-        fill: 'surface',
-        role: 'side',
-        ...(position === undefined ? {} : { order: position }),
-      });
-
-    expect(
-      comparisonContract(
-        row([side(0), side(1), card([text('Третий', 'card')], { role: 'side', order: 2 })]),
-        {},
+  it('rejects a value that does not match the criterion kind', () => {
+    const broken = {
+      ...tariffs,
+      cells: tariffs.cells.map((cell) =>
+        cell.criterionId === 'price' && cell.objectId === 'base'
+          ? { ...cell, value: '490 ₽' }
+          : cell,
       ),
-    ).toContain('comparison needs exactly two sides, got 3');
-
-    expect(comparisonContract(row([side(0), side(undefined)]), {})).toContain(
-      'every side must declare its position',
-    );
+    };
+    expect(comparisonSlotsSchema.safeParse(broken).success).toBe(false);
   });
 
-  it('requires exactly one accented side', () => {
-    const plain = stack([
-      card([text('A', 'body'), text('1 ₽', 'headline')], { role: 'side', order: 0 }),
-      card([text('B', 'body'), text('2 ₽', 'headline')], { role: 'side', order: 1 }),
-    ]);
+  it('rejects an undeclared category', () => {
+    const broken = {
+      ...support,
+      cells: support.cells.map((cell) =>
+        cell.objectId === 'base' ? { ...cell, value: 'чат' } : cell,
+      ),
+    };
+    expect(comparisonSlotsSchema.safeParse(broken).success).toBe(false);
+  });
 
-    expect(comparisonContract(plain, {})).toContain(
-      'comparison needs exactly one accented side, got 0',
+  it('rejects a reference on a boolean criterion', () => {
+    const flags: ComparisonSlots = {
+      objects: [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+      ],
+      criteria: [{ id: 'flag', label: 'Флаг', kind: 'boolean' }],
+      cells: [
+        { objectId: 'a', criterionId: 'flag', value: true },
+        { objectId: 'b', criterionId: 'flag', value: false },
+      ],
+      reference: [{ criterionId: 'flag', objectId: 'a' }],
+    };
+    expect(comparisonSlotsSchema.safeParse(flags).success).toBe(false);
+  });
+});
+
+describe('comparison compositions', () => {
+  it('builds a table in both orientations', () => {
+    for (const orientation of ['objects-rows', 'criteria-rows'] as const) {
+      const { tree } = composeComparison(tariffs, { view: 'table', orientation });
+
+      expect(treeIssues(tree), orientation).toEqual([]);
+      expect(comparisonContract(tree), orientation).toEqual([]);
+    }
+  });
+
+  it('builds a duel and a pairwise relation', () => {
+    const price: ComparisonSlots = {
+      objects: prices.objects.slice(0, 2),
+      criteria: prices.criteria,
+      cells: prices.cells.slice(0, 2),
+    };
+
+    const duel = composeComparison(price, { view: 'duel' }).tree;
+    expect(comparisonContract(duel)).toEqual([]);
+
+    const pairwise = composeComparison(support, { view: 'pairwise' }).tree;
+    expect(comparisonContract(pairwise)).toEqual([]);
+    expect(texts(pairwise)).toContain('≠');
+  });
+
+  it('ranks by a quantitative criterion and respects direction', () => {
+    const normalized = (values: readonly string[]): string[] =>
+      values.map((value) => value.replace(/\s/gu, ' '));
+
+    const lower = composeComparison(prices, { view: 'ranking' }).tree;
+    const lowerTexts = normalized(texts(lower));
+    expect(lowerTexts.indexOf('0 ₽')).toBeLessThan(lowerTexts.indexOf('1 990 ₽'));
+
+    const higherData: ComparisonSlots = {
+      ...prices,
+      criteria: [{ id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'higher' }],
+    };
+    const higher = composeComparison(higherData, { view: 'ranking' }).tree;
+    const higherTexts = normalized(texts(higher));
+    expect(higherTexts.indexOf('1 990 ₽')).toBeLessThan(higherTexts.indexOf('0 ₽'));
+  });
+
+  it('ranks ordinal levels and keeps ties', () => {
+    const tied: ComparisonSlots = {
+      ...rating,
+      objects: [...rating.objects, { id: 'max', label: 'Max' }],
+      cells: [...rating.cells, { objectId: 'max', criterionId: 'level', value: 'высокий' }],
+    };
+    const tree = composeComparison(tied, { view: 'ranking' }).tree;
+    const badges = texts(tree).filter((value) => /^\d+$/u.test(value));
+
+    expect(badges).toEqual(['1', '1', '3', '4']);
+  });
+
+  it('renders a quantitative text delta against the reference', () => {
+    const tree = composeComparison(tariffs, { view: 'table' }).tree;
+    expect(texts(tree).some((value) => value.startsWith('+500'))).toBe(true);
+  });
+
+  it('renders a temporal delta in days', () => {
+    const tree = composeComparison(dates, { view: 'table' }).tree;
+    expect(texts(tree).some((value) => value.includes('10') && value.includes('дн.'))).toBe(true);
+  });
+
+  it('encodes quantitative cells as bars on a shared scale', () => {
+    const tree = composeComparison(tariffs, { view: 'table', valueEncoding: 'bar' }).tree;
+    const found = bars(tree);
+
+    expect(comparisonContract(tree)).toEqual([]);
+    expect(found).toHaveLength(6);
+    expect(found.map((entry) => entry.ratio)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(found[0]?.referenceRatio).toBe(0);
+    expect(found[3]?.referenceRatio).toBe(0);
+  });
+
+  it('ranks with proportional bars', () => {
+    const tree = composeComparison(prices, { view: 'ranking', valueEncoding: 'bar' }).tree;
+    const found = bars(tree);
+
+    expect(found).toHaveLength(4);
+    expect(found[0]?.ratio).toBe(0);
+    expect(found[3]?.ratio).toBe(1);
+  });
+
+  it('draws bars in a duel and marks the reference', () => {
+    const price: ComparisonSlots = {
+      objects: prices.objects.slice(0, 2),
+      criteria: prices.criteria,
+      cells: prices.cells.slice(0, 2),
+      reference: [{ criterionId: 'price', objectId: 'start' }],
+    };
+    const tree = composeComparison(price, { view: 'duel', valueEncoding: 'bar' }).tree;
+    const found = bars(tree);
+
+    expect(found.map((entry) => entry.ratio)).toEqual([0, 1]);
+    expect(found.every((entry) => entry.referenceRatio === 0)).toBe(true);
+  });
+});
+
+describe('comparison validation', () => {
+  it('rejects duel or pairwise without 2×1', () => {
+    expect(validateComparisonComposition(tariffs, { view: 'duel', orientation: 'objects-rows' })).toContainEqual({
+      code: 'capacity',
+      message: 'a duel needs exactly 2 objects × 1 criterion',
+    });
+  });
+
+  it('rejects ranking without a basis', () => {
+    expect(
+      validateComparisonComposition(support, { view: 'ranking', orientation: 'objects-rows' }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'criterion support cannot be ranked: kind categorical',
+    });
+  });
+
+  it('requires rankBy when there is more than one criterion', () => {
+    expect(
+      validateComparisonComposition(tariffs, { view: 'ranking', orientation: 'objects-rows' }),
+    ).toContainEqual({
+      code: 'missing',
+      message: 'ranking needs rankBy when there is more than one criterion',
+    });
+    expect(
+      validateComparisonComposition(tariffs, {
+        view: 'ranking',
+        orientation: 'objects-rows',
+        rankBy: 'features',
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects bar encoding without a quantitative criterion', () => {
+    expect(
+      validateComparisonComposition(support, { view: 'table', valueEncoding: 'bar' }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'bar encoding needs at least one quantitative criterion',
+    });
+  });
+
+  it('rejects bars for an ordinal ranking', () => {
+    expect(
+      validateComparisonComposition(rating, { view: 'ranking', valueEncoding: 'bar' }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'bars need a quantitative ranking basis',
+    });
+  });
+
+  it('is deterministic for the same slots and composition', () => {
+    expect(composeComparison(tariffs, { view: 'table' })).toEqual(
+      composeComparison(tariffs, { view: 'table' }),
     );
   });
 });

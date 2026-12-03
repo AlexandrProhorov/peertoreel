@@ -4,6 +4,7 @@ import { FONT_FAMILY, TYPE_SCALE } from '../typography.js';
 import type {
   LayoutNode,
   TreeBadge,
+  TreeBar,
   TreeCard,
   TreeColor,
   TreeIcon,
@@ -39,6 +40,11 @@ export const TREE_STYLE = {
     thickness: 2,
     radius: 2,
     color: 'muted',
+  },
+  bar: {
+    thickness: 8,
+    radius: 4,
+    color: 'accent',
   },
 } as const satisfies Record<string, Record<string, string | number>>;
 
@@ -217,6 +223,49 @@ export function lineStyle(node: TreeLine, theme: UiTheme): CSSProperties {
     background,
     borderRadius: TREE_STYLE.line.radius,
     flexShrink: 0,
+  };
+}
+
+export interface BarStyles {
+  readonly track: CSSProperties;
+  readonly fill: CSSProperties;
+  readonly marker?: CSSProperties;
+}
+
+/** A proportional bar: track, fill to `ratio`, optional reference marker. */
+export function barStyles(node: TreeBar, theme: UiTheme): BarStyles {
+  const thickness = node.thickness ?? TREE_STYLE.bar.thickness;
+  const radius = TREE_STYLE.bar.radius;
+
+  return {
+    track: {
+      position: 'relative',
+      width: '100%',
+      height: thickness,
+      background: theme.skeleton,
+      borderRadius: radius,
+      flexShrink: 0,
+    },
+    fill: {
+      width: `${String(node.ratio * 100)}%`,
+      height: '100%',
+      background: themeColor(theme, node.color, theme[TREE_STYLE.bar.color]),
+      borderRadius: radius,
+    },
+    ...(node.referenceRatio === undefined
+      ? {}
+      : {
+          marker: {
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: `${String(node.referenceRatio * 100)}%`,
+            width: 2,
+            background: theme.ink,
+            opacity: 0.9,
+            transform: 'translateX(-50%)',
+          },
+        }),
   };
 }
 

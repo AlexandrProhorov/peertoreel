@@ -38,7 +38,7 @@ export const TREE_TOKENS = ['display', 'headline', 'card', 'body', 'caption'] as
 
 /** The two kinds of node; a frame is a tree of both, never a third kind. */
 export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
-export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line'] as const;
+export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar'] as const;
 
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 export type ElementType = (typeof ELEMENT_TYPES)[number];
@@ -134,6 +134,20 @@ export interface TreeLine {
   readonly axis?: 'x' | 'y';
 }
 
+/**
+ * A proportional value on a shared scale. `ratio` is the position, 0..1;
+ * `referenceRatio` optionally marks a baseline. No coordinates: the renderer
+ * turns the ratio into a length inside the parent track.
+ */
+export interface TreeBar {
+  readonly type: 'bar';
+  /** Horizontal position on the shared scale, 0..1. */
+  readonly ratio: number;
+  readonly referenceRatio?: number;
+  readonly color?: TreeColor;
+  readonly thickness?: number;
+}
+
 /** A compact marked label. Formerly `pill`; the name says what it means. */
 export interface TreeBadge {
   readonly type: 'badge';
@@ -157,7 +171,7 @@ export interface TreeCard extends SizeProps {
   readonly fill?: TreeFill;
   readonly radius?: number;
   /** Frame semantics: a chat bubble, a step, a compared side, a value, a part. */
-  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
+  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | 'object' | 'criterion' | 'cell';
   /** Bubble side inside the frame; the bubble row derives its alignment from it. */
   readonly side?: 'start' | 'end';
   /** Position in an ordered relation; a set declares none. */
@@ -172,7 +186,7 @@ export interface TreeCard extends SizeProps {
   readonly children: readonly TreeNode[];
 }
 
-export type ElementNode = TreeCard | TreeText | TreeBadge | TreeIcon | TreeLine;
+export type ElementNode = TreeCard | TreeText | TreeBadge | TreeIcon | TreeLine | TreeBar;
 export type TreeNode = LayoutNode | ElementNode;
 
 export function isLayoutNode(node: TreeNode): node is LayoutNode {
@@ -181,8 +195,16 @@ export function isLayoutNode(node: TreeNode): node is LayoutNode {
   );
 }
 
-export function isLeafNode(node: TreeNode): node is TreeText | TreeIcon | TreeLine | TreeBadge {
-  return node.type === 'text' || node.type === 'icon' || node.type === 'line' || node.type === 'badge';
+export function isLeafNode(
+  node: TreeNode,
+): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar {
+  return (
+    node.type === 'text' ||
+    node.type === 'icon' ||
+    node.type === 'line' ||
+    node.type === 'badge' ||
+    node.type === 'bar'
+  );
 }
 
 /** A token owns how much copy fits its role; a longer line is a content error. */
@@ -235,6 +257,14 @@ const lineSchema: z.ZodType<TreeLine> = z.object({
   axis: z.enum(['x', 'y']).optional(),
 });
 
+const barSchema: z.ZodType<TreeBar> = z.object({
+  type: z.literal('bar'),
+  ratio: z.number().min(0).max(1),
+  referenceRatio: z.number().min(0).max(1).optional(),
+  color: color.optional(),
+  thickness: z.number().min(2).max(32).optional(),
+});
+
 const badgeShape = {
   value: z.string().min(1).max(40),
   tone: z.enum(['accent', 'surface']).optional(),
@@ -284,7 +314,9 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   maxWidth: maxWidth.optional(),
   fill: z.union([color, z.literal('none')]).optional(),
   radius: z.number().min(0).max(64).optional(),
-  role: z.enum(['bubble', 'step', 'side', 'value', 'root', 'part']).optional(),
+  role: z
+    .enum(['bubble', 'step', 'side', 'value', 'root', 'part', 'object', 'criterion', 'cell'])
+    .optional(),
   side: z.enum(['start', 'end']).optional(),
   order: z.number().int().min(0).max(20).optional(),
   emphasis: z.boolean().optional(),
@@ -303,6 +335,7 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     badgeSchema,
     iconSchema,
     lineSchema,
+    barSchema,
   ]),
 );
 

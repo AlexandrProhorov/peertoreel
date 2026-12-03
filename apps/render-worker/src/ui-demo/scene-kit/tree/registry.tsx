@@ -5,6 +5,7 @@ import type { UiTheme } from '../themes.js';
 import type {
   LayoutNode,
   TreeBadge,
+  TreeBar,
   TreeCard,
   TreeGrid,
   TreeIcon,
@@ -17,6 +18,7 @@ import type {
 } from './schema.js';
 import {
   badgeStyle,
+  barStyles,
   cardStyle,
   emojiStyle,
   iconStyle,
@@ -46,6 +48,7 @@ interface ElementRegistry {
   readonly badge: (node: TreeBadge, context: RenderContext) => ReactElement;
   readonly icon: (node: TreeIcon, context: RenderContext) => ReactElement;
   readonly line: (node: TreeLine, context: RenderContext) => ReactElement;
+  readonly bar: (node: TreeBar, context: RenderContext) => ReactElement;
 }
 
 interface LayoutRegistry {
@@ -122,6 +125,16 @@ const ELEMENTS: ElementRegistry = {
       <Img src={assetSrcByKey(node.name)} style={iconBox(node)} />
     ),
   line: (node, context) => <div style={lineStyle(node, context.theme)} />,
+  bar: (node, context) => {
+    const styles = barStyles(node, context.theme);
+
+    return (
+      <div data-tree-bar="" style={styles.track}>
+        <div style={styles.fill} />
+        {styles.marker === undefined ? null : <div style={styles.marker} />}
+      </div>
+    );
+  },
 };
 
 export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): ReactElement {
@@ -146,5 +159,7 @@ export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): React
       return ELEMENTS.icon(node, context);
     case 'line':
       return ELEMENTS.line(node, context);
+    case 'bar':
+      return ELEMENTS.bar(node, context);
   }
 }
