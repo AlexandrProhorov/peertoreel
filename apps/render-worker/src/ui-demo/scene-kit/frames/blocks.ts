@@ -82,8 +82,9 @@ export interface CardProps extends SpacingProps {
   readonly layout?: 'stack' | 'row';
   readonly fill?: TreeColor;
   readonly radius?: number;
-  readonly role?: 'bubble';
+  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
   readonly side?: 'start' | 'end';
+  readonly order?: number;
 }
 
 /** The only element that hosts children: a plate with an inner layout. */

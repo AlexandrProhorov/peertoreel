@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ASSET_KEYS } from '../../assets.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
+import {
+  composeBubbles,
+  dialogueSlotsSchema,
+  type DialogueSlots,
+} from '../relations/dialogue.js';
 import { card, icon, row, stack, text, title } from './blocks.js';
 
 /**
@@ -10,20 +15,14 @@ import { card, icon, row, stack, text, title } from './blocks.js';
  * scale breaks contracts it agreed to. A recipe keeps the model on content and
  * the code on structure: a new frame is a new recipe (slots + composition from
  * layout and element blocks), not a new TSX template.
+ *
+ * `chat` is the first frame ported to a relation (ADR-0018): the module lives in
+ * `relations/dialogue.ts`, and the frame id stays as an alias with one variant.
  */
 
-export const chatSlotsSchema = z.object({
-  title: z.string().min(1).max(40),
-  messages: z
-    .array(
-      z.object({
-        from: z.enum(['client', 'support']),
-        text: z.string().min(1).max(140),
-      }),
-    )
-    .min(2)
-    .max(5),
-});
+/** Alias kept for callers and lab artifacts written before ADR-0018. */
+export const chatSlotsSchema = dialogueSlotsSchema;
+export type ChatSlots = DialogueSlots;
 
 export const pushListSlotsSchema = z.object({
   title: z.string().min(1).max(40).optional(),
@@ -47,7 +46,6 @@ export const comparisonSlotsSchema = z.object({
   accent: z.enum(['left', 'right']).default('right'),
 });
 
-export type ChatSlots = z.infer<typeof chatSlotsSchema>;
 export type PushListSlots = z.infer<typeof pushListSlotsSchema>;
 export type ComparisonSlots = z.infer<typeof comparisonSlotsSchema>;
 
@@ -56,46 +54,7 @@ export interface FrameRecipe<S> {
   readonly compose: (slots: S, variation?: TreeVariation) => TreeNode;
 }
 
-const composeChat = (slots: ChatSlots, variation: TreeVariation = {}): TreeNode => {
-  const accentSide = variation.accentSide ?? 'right';
-  const titleAlign = variation.titleAlign ?? 'left';
-
-  const bubbles = slots.messages.map((message) => {
-    const side = message.from === 'client' ? 'start' : 'end';
-    const accented =
-      (side === 'start' && accentSide === 'left') || (side === 'end' && accentSide === 'right');
-
-    const inner: TreeNode[] = [];
-    if (variation.avatar === true && message.from === 'support') {
-      inner.push(icon('owl', 32));
-    }
-    inner.push(
-      text(message.text, 'body', {
-        color: accented ? 'accentInk' : 'ink',
-        maxLines: 4,
-      }),
-    );
-
-    const withAvatar = inner.length > 1;
-    const bubble = card(inner, {
-      layout: withAvatar ? 'row' : 'stack',
-      ...(withAvatar ? { gap: 8, align: 'center' as const } : {}),
-      fill: accented ? 'accent' : 'surface',
-      radius: 16,
-      padding: 12,
-      width: 'fit',
-      maxWidth: 75,
-      role: 'bubble',
-      side,
-    });
-
-    return row([bubble], { justify: side === 'end' ? 'end' : 'start' });
-  });
-
-  return stack([title(slots.title, titleAlign), ...bubbles], { grow: 1, padding: 24, gap: 12 });
-};
-
-const composePushList = (slots: PushListSlots): TreeNode => {
+export const composePushList = (slots: PushListSlots): TreeNode => {
   const accentIndex = slots.accentIndex ?? Math.min(slots.items.length - 1, 2);
 
   const cards = slots.items.map((item, index) => {
@@ -136,7 +95,7 @@ const composePushList = (slots: PushListSlots): TreeNode => {
   });
 };
 
-const composeComparison = (slots: ComparisonSlots): TreeNode => {
+export const composeComparison = (slots: ComparisonSlots): TreeNode => {
   const part = (
     side: 'left' | 'right',
     value: { readonly label: string; readonly value: string },
@@ -178,7 +137,7 @@ const composeComparison = (slots: ComparisonSlots): TreeNode => {
 
 /** The recipe registry: one entry per frame, all composed from the same blocks. */
 export const FRAME_RECIPES = {
-  chat: { slots: chatSlotsSchema, compose: composeChat } satisfies FrameRecipe<ChatSlots>,
+  chat: { slots: dialogueSlotsSchema, compose: composeBubbles } satisfies FrameRecipe<ChatSlots>,
   'push-list': { slots: pushListSlotsSchema, compose: composePushList } satisfies FrameRecipe<PushListSlots>,
   comparison: { slots: comparisonSlotsSchema, compose: composeComparison } satisfies FrameRecipe<ComparisonSlots>,
 } as const;

@@ -152,10 +152,12 @@ export interface TreeCard extends SizeProps {
   /** Theme role for the plate; `surface` by default. */
   readonly fill?: TreeColor;
   readonly radius?: number;
-  /** Frame semantics: a chat bubble rather than a plain panel. */
-  readonly role?: 'bubble';
+  /** Frame semantics: a chat bubble, a step, a compared side, a value, a part. */
+  readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
   /** Bubble side inside the frame; the bubble row derives its alignment from it. */
   readonly side?: 'start' | 'end';
+  /** Position in an ordered relation; a set declares none. */
+  readonly order?: number;
   readonly children: readonly TreeNode[];
 }
 
@@ -270,8 +272,9 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   maxWidth: maxWidth.optional(),
   fill: color.optional(),
   radius: z.number().min(0).max(64).optional(),
-  role: z.literal('bubble').optional(),
+  role: z.enum(['bubble', 'step', 'side', 'value', 'root', 'part']).optional(),
   side: z.enum(['start', 'end']).optional(),
+  order: z.number().int().min(0).max(20).optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
