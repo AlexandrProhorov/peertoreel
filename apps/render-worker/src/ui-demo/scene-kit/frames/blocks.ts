@@ -4,6 +4,7 @@ import type {
   TreeBadge,
   TreeCard,
   TreeColor,
+  TreeFill,
   TreeGrid,
   TreeIcon,
   TreeJustify,
@@ -49,7 +50,13 @@ export function icon(name: UiAssetKey, size: number): TreeIcon {
   return { type: 'icon', name, size };
 }
 
-export function line(props: { readonly color?: TreeColor; readonly thickness?: number } = {}): TreeLine {
+export function line(
+  props: {
+    readonly color?: TreeColor;
+    readonly thickness?: number;
+    readonly axis?: 'x' | 'y';
+  } = {},
+): TreeLine {
   return { type: 'line', ...props };
 }
 
@@ -80,12 +87,13 @@ export function grid(
 
 export interface CardProps extends SpacingProps {
   readonly layout?: 'stack' | 'row';
-  readonly fill?: TreeColor;
+  readonly fill?: TreeFill;
   readonly radius?: number;
   readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
   readonly side?: 'start' | 'end';
   readonly order?: number;
   readonly emphasis?: boolean;
+  readonly marker?: 'start' | 'end';
 }
 
 /** The only element that hosts children: a plate with an inner layout. */

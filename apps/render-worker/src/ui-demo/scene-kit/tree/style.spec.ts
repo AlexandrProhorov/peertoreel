@@ -21,6 +21,20 @@ describe('element style', () => {
     expect(style.background).toBe(theme.accent);
   });
 
+  it('drops the plate when the preset declares no fill', () => {
+    const style = cardStyle({ type: 'card', fill: 'none', children: [copy] }, theme);
+
+    expect(style.background).toBe('transparent');
+  });
+
+  it('draws the emphasis marker as a card edge, not a layout level', () => {
+    const start = cardStyle({ type: 'card', marker: 'start', children: [copy] }, theme);
+    const end = cardStyle({ type: 'card', marker: 'end', children: [copy] }, theme);
+
+    expect(start.borderLeft).toBe(`4px solid ${theme.accent}`);
+    expect(end.borderRight).toBe(`4px solid ${theme.accent}`);
+  });
+
   it('lays the card children out with the card inner layout', () => {
     const asRow = cardStyle({ type: 'card', layout: 'row', gap: 8, children: [copy] }, theme);
     const asStack = cardStyle({ type: 'card', children: [copy] }, theme);
@@ -64,6 +78,15 @@ describe('element style', () => {
 
     expect(style.height).toBe(TREE_STYLE.line.thickness);
     expect(style.background).toBe(theme.muted);
+  });
+
+  it('turns the line into a vertical rail on request', () => {
+    const style = lineStyle({ type: 'line', axis: 'y', thickness: 4, color: 'accent' }, theme);
+
+    expect(style.width).toBe(4);
+    expect(style.height).toBe('100%');
+    expect(style.alignSelf).toBe('stretch');
+    expect(style.background).toBe(theme.accent);
   });
 });
 

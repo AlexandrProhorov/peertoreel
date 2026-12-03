@@ -43,6 +43,8 @@ export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line'] as const;
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 export type ElementType = (typeof ELEMENT_TYPES)[number];
 export type TreeColor = (typeof TREE_COLORS)[number];
+/** A plate may also be explicitly absent (`none`), which keeps the layout and drops the fill. */
+export type TreeFill = TreeColor | 'none';
 export type TreeToken = (typeof TREE_TOKENS)[number];
 
 const color = z.enum(TREE_COLORS);
@@ -128,6 +130,8 @@ export interface TreeLine {
   readonly type: 'line';
   readonly color?: TreeColor;
   readonly thickness?: number;
+  /** `x` — horizontal (default), `y` — vertical. A vertical line stretches in a row. */
+  readonly axis?: 'x' | 'y';
 }
 
 /** A compact marked label. Formerly `pill`; the name says what it means. */
@@ -149,8 +153,8 @@ export interface TreeCard extends SizeProps {
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
-  /** Theme role for the plate; `surface` by default. */
-  readonly fill?: TreeColor;
+  /** Theme role for the plate; `surface` by default, `none` drops the plate. */
+  readonly fill?: TreeFill;
   readonly radius?: number;
   /** Frame semantics: a chat bubble, a step, a compared side, a value, a part. */
   readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part';
@@ -163,6 +167,8 @@ export interface TreeCard extends SizeProps {
    * How it looks (fill, weight, mark) is the preset's decision, not the tree's.
    */
   readonly emphasis?: boolean;
+  /** Presentation marker on the card edge; adds no layout level. */
+  readonly marker?: 'start' | 'end';
   readonly children: readonly TreeNode[];
 }
 
@@ -226,6 +232,7 @@ const lineSchema: z.ZodType<TreeLine> = z.object({
   type: z.literal('line'),
   color: color.optional(),
   thickness: z.number().min(1).max(8).optional(),
+  axis: z.enum(['x', 'y']).optional(),
 });
 
 const badgeShape = {
@@ -275,12 +282,13 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   grow: z.number().min(1).max(10).optional(),
   width: width.optional(),
   maxWidth: maxWidth.optional(),
-  fill: color.optional(),
+  fill: z.union([color, z.literal('none')]).optional(),
   radius: z.number().min(0).max(64).optional(),
   role: z.enum(['bubble', 'step', 'side', 'value', 'root', 'part']).optional(),
   side: z.enum(['start', 'end']).optional(),
   order: z.number().int().min(0).max(20).optional(),
   emphasis: z.boolean().optional(),
+  marker: z.enum(['start', 'end']).optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
@@ -311,8 +319,13 @@ export const treeVariationSchema = z.object({
 
 export type TreeVariation = z.infer<typeof treeVariationSchema>;
 
-/** A frame is a small tree: deeper nesting reads as a box inside a box inside a box. */
-export const TREE_MAX_DEPTH = 5;
+/**
+ * A frame is a small tree: deeper nesting reads as a box inside a box inside a box.
+ * A grouped sequence inside a connector rail reaches seven levels because layout
+ * wrappers (root, rail row, body stack, distribution row) are counted together
+ * with the two visual plates (group, reply).
+ */
+export const TREE_MAX_DEPTH = 7;
 
 /** Structural rules the schema cannot express with a single node. */
 export function treeIssues(node: TreeNode, depth = 1): string[] {

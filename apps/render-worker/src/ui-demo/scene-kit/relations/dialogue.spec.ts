@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { card, row, stack, text, title } from '../frames/blocks.js';
+import { card, line, row, stack, text, title } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import { treeIssues, type TreeNode } from '../tree/schema.js';
 import {
@@ -7,9 +7,11 @@ import {
   composeGrouped,
   composeTimeline,
   dialogue,
+  dialogueCapacityIssues,
   dialogueContract,
   dialogueSlotsSchema,
   groupAdjacent,
+  speakerLabel,
   type DialogueSlots,
 } from './dialogue.js';
 
@@ -71,7 +73,7 @@ describe('dialogue relation', () => {
     expect(dialogue.variants.grouped?.compose).toBe(composeGrouped);
 
     for (const variant of Object.values(dialogue.variants)) {
-      expect(variant.capacity).toEqual({ minUnits: 2, maxUnits: 5 });
+      expect(variant.capacity).toEqual({ minUnits: 2, maxUnits: 8 });
     }
   });
 
@@ -266,5 +268,66 @@ describe('merge operation', () => {
     expect(dialogueContract(wrongGroup)).toContain(
       'dialogue must read in the declared order 0..n-1, got 0, 2, 1',
     );
+  });
+});
+
+describe('engine affordances', () => {
+  it('limits a horizontal dialogue by static capacity', () => {
+    expect(dialogueCapacityIssues(3, 'horizontal')).toEqual([]);
+    expect(dialogueCapacityIssues(4, 'horizontal')).toEqual([
+      'a horizontal dialogue holds 2–3 replies, got 4',
+    ]);
+    expect(dialogueCapacityIssues(8, 'vertical')).toEqual([]);
+    expect(dialogueCapacityIssues(9, 'vertical')).toEqual([
+      'a vertical dialogue holds 2–8 replies, got 9',
+    ]);
+  });
+
+  it('provides a speaker label for plain frames', () => {
+    const labelled: TreeNode = stack([
+      title('Чат', 'left'),
+      row(
+        [
+          card([speakerLabel('client'), text('Да', 'body')], {
+            role: 'bubble',
+            side: 'start',
+            order: 0,
+          }),
+        ],
+        { justify: 'start' },
+      ),
+      row(
+        [
+          card([speakerLabel('support'), text('Нет', 'body')], {
+            role: 'bubble',
+            side: 'end',
+            order: 1,
+          }),
+        ],
+        { justify: 'end' },
+      ),
+    ]);
+
+    expect(speakerLabel('client')).toMatchObject({
+      type: 'badge',
+      value: 'Клиент',
+      tone: 'surface',
+    });
+    expect(dialogueContract(labelled)).toEqual([]);
+  });
+
+  it('accepts a vertical rail as a connection between replies', () => {
+    const railed: TreeNode = stack([
+      title('Чат', 'left'),
+      row(
+        [
+          line({ axis: 'y', color: 'muted' }),
+          stack([bubble(0, 'start', 'Да'), bubble(1, 'end', 'Нет')], { gap: 8, grow: 1 }),
+        ],
+        { gap: 8, align: 'stretch' },
+      ),
+    ]);
+
+    expect(dialogueContract(railed)).toEqual([]);
   });
 });

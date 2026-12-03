@@ -147,8 +147,13 @@ export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
     ...flowStyle({ ...node, layout: node.layout ?? 'stack' }),
     gap: node.gap ?? TREE_STYLE.card.gap,
     padding: node.padding ?? TREE_STYLE.card.padding,
-    background: themeColor(theme, node.fill, theme[TREE_STYLE.card.fill]),
+    background:
+      node.fill === 'none'
+        ? 'transparent'
+        : themeColor(theme, node.fill, theme[TREE_STYLE.card.fill]),
     borderRadius: node.radius ?? TREE_STYLE.card.radius,
+    ...(node.marker === 'start' ? { borderLeft: `4px solid ${theme.accent}` } : {}),
+    ...(node.marker === 'end' ? { borderRight: `4px solid ${theme.accent}` } : {}),
   };
 }
 
@@ -192,10 +197,24 @@ export function emojiStyle(node: TreeIcon): CSSProperties {
 }
 
 export function lineStyle(node: TreeLine, theme: UiTheme): CSSProperties {
+  const thickness = node.thickness ?? TREE_STYLE.line.thickness;
+  const background = themeColor(theme, node.color, theme[TREE_STYLE.line.color]);
+
+  if (node.axis === 'y') {
+    return {
+      width: thickness,
+      height: '100%',
+      alignSelf: 'stretch',
+      background,
+      borderRadius: TREE_STYLE.line.radius,
+      flexShrink: 0,
+    };
+  }
+
   return {
-    height: node.thickness ?? TREE_STYLE.line.thickness,
+    height: thickness,
     width: '100%',
-    background: themeColor(theme, node.color, theme[TREE_STYLE.line.color]),
+    background,
     borderRadius: TREE_STYLE.line.radius,
     flexShrink: 0,
   };
@@ -237,3 +256,60 @@ export function sizingStyle(
 
   return style;
 }
+
+/** Capabilities a preset provides; a composition may not ask for more than this. */
+export type SideAffordance = 'position' | 'label';
+export type SpeakerAffordance = 'fill' | 'marker';
+
+export interface TreePreset {
+  readonly id: string;
+  /** `true` paints a plate; `false` keeps the layout and drops the fill. */
+  readonly plate: boolean;
+  readonly radius: number;
+  readonly padding: number;
+  readonly gap: number;
+  readonly density: 'compact' | 'comfortable';
+  readonly sideAffordances: readonly SideAffordance[];
+  /** How the preset shows the highlighted participant; authorship is not emphasis. */
+  readonly speakerAffordances: readonly SpeakerAffordance[];
+}
+
+/**
+ * Named presets: style is data. A preset may change how a marker looks, never
+ * whether the marker exists. The composition validator checks capabilities
+ * before anything is built.
+ */
+export const TREE_PRESETS = {
+  bubble: {
+    id: 'bubble',
+    plate: true,
+    radius: 16,
+    padding: 12,
+    gap: 8,
+    density: 'comfortable',
+    sideAffordances: ['position', 'label'],
+    speakerAffordances: ['fill'],
+  },
+  plain: {
+    id: 'plain',
+    plate: false,
+    radius: 0,
+    padding: 4,
+    gap: 8,
+    density: 'comfortable',
+    sideAffordances: ['label', 'position'],
+    speakerAffordances: ['marker'],
+  },
+  card: {
+    id: 'card',
+    plate: true,
+    radius: 8,
+    padding: 16,
+    gap: 8,
+    density: 'compact',
+    sideAffordances: ['label', 'position'],
+    speakerAffordances: ['fill'],
+  },
+} as const satisfies Record<string, TreePreset>;
+
+export type TreePresetId = keyof typeof TREE_PRESETS;

@@ -136,6 +136,20 @@ describe('node responsibilities', () => {
   it('rejects a badge without copy', () => {
     expect(treeNodeSchema.safeParse({ type: 'badge', value: '' }).success).toBe(false);
   });
+
+  it('accepts a vertical line and rejects an unknown axis', () => {
+    expect(treeNodeSchema.safeParse({ type: 'line', axis: 'y' }).success).toBe(true);
+    expect(treeNodeSchema.safeParse({ type: 'line', axis: 'z' }).success).toBe(false);
+  });
+
+  it('accepts an emphasis marker on either card edge', () => {
+    expect(treeNodeSchema.safeParse({ type: 'card', marker: 'start', children: [text()] }).success).toBe(
+      true,
+    );
+    expect(treeNodeSchema.safeParse({ type: 'card', marker: 'middle', children: [text()] }).success).toBe(
+      false,
+    );
+  });
 });
 
 const bubble = (side: 'start' | 'end', order: number): TreeNode => ({
@@ -363,6 +377,6 @@ describe('frame contracts', () => {
     const issues = frameIssues(legacy, 'chat');
 
     expect(issues).toContain('chat needs a title outside the bubbles');
-    expect(issues).toContain('chat needs 2–5 bubbles, got 0');
+    expect(issues).toContain('chat needs 2–8 bubbles, got 0');
   });
 });
