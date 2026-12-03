@@ -51,8 +51,17 @@ Derived facts — order, delta, rank, winner — are computed, never stored.
 - Ranking bars align only with a fixed object column (25%); otherwise tracks start at different
   x positions and the lengths are not comparable.
 
-Level 3 (two axes, coordinates, trade-off maps) is outside the MVP; the tree still has no
-coordinates.
+### Level 3 (implemented 2026-12-03)
+
+- `TreePlot` is a semantic trade-off element: two quantitative axes (`label`, `min`, `max`, `unit`),
+  2–6 labelled points with raw `x`/`y`, and optional quadrant thresholds.
+- Normalised coordinates live **inside the plot only**. Cards still have no `x`/`y`; the plot is not
+  a layout escape, it is a data-driven element that knows how to map two axes.
+- The `tradeoff` view needs two quantitative criteria; `xBy`/`yBy` are required when more than two
+  quantitative criteria exist. `quadrants: 'mid'` draws mid-range thresholds.
+- The contract checks one plot, 2–6 unique labelled points and axis labels; the N×M cell contract
+  does not apply to a plot tree.
+- Point insets keep min/max points off the frame edge; labels flip above/below near the edges.
 
 ### Tree semantics
 
@@ -87,5 +96,6 @@ and criteria. The slots schema owns completeness, typing and references.
    and tests.
 2. **Level 2 (done 2026-12-03):** `TreeBar`, shared per-criterion scale, reference marker, ranking
    bars; 9 demo frames, `ui:lint` 0.
-3. **Level 3:** two quantitative axes and coordinates; separate ADR if it breaks the coordinate-free
-   tree.
+3. **Level 3 (done 2026-12-03):** `TreePlot`, trade-off view, two quantitative axes and mid-range
+   quadrants; normalised coordinates stay inside the plot, cards remain coordinate-free. 10 demo
+   frames, `ui:lint` 0.

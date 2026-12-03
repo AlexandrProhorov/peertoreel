@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-03 | Comparison Level 3: карта компромисса, две оси, квадранты, координаты только внутри plot | [2026-12-03-06](docs/sessions/2026-12/2026-12-03-06-comparison-level3.md) |
 | 2026-12-03 | Comparison Level 2: бары, общая шкала, reference-маркер, рейтинг с барами; 9 демо-кадров | [2026-12-03-05](docs/sessions/2026-12/2026-12-03-05-comparison-level2.md) |
 | 2026-12-03 | Comparison Level 1: N×M, типы значений, reference, дуэль/таблица/парное/рейтинг/дельта; 7 демо-кадров | [2026-12-03-04](docs/sessions/2026-12/2026-12-03-04-comparison-level1.md) |
 | 2026-12-03 | R2-ревизия: авторство / фокус участника / emphasis разведены; богатый диалог 8 реплик, три структурных семейства | [2026-12-03-03](docs/sessions/2026-12/2026-12-03-03-r2-authorship.md) |
