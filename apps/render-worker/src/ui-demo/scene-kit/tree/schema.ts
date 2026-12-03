@@ -38,7 +38,7 @@ export const TREE_TOKENS = ['display', 'headline', 'card', 'body', 'caption'] as
 
 /** The two kinds of node; a frame is a tree of both, never a third kind. */
 export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
-export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar'] as const;
+export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar', 'plot'] as const;
 
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 export type ElementType = (typeof ELEMENT_TYPES)[number];
@@ -148,6 +148,33 @@ export interface TreeBar {
   readonly thickness?: number;
 }
 
+export interface TreeAxis {
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly unit?: string;
+}
+
+export interface TreePlotPoint {
+  readonly id: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * A two-axis trade-off map. Normalised coordinates live inside this element
+ * only; tree cards still have no x/y.
+ */
+export interface TreePlot {
+  readonly type: 'plot';
+  readonly x: TreeAxis;
+  readonly y: TreeAxis;
+  readonly points: readonly TreePlotPoint[];
+  /** Optional threshold lines, as 0..1 positions; 0.5/0.5 is the midpoint. */
+  readonly quadrants?: { readonly x: number; readonly y: number };
+}
+
 /** A compact marked label. Formerly `pill`; the name says what it means. */
 export interface TreeBadge {
   readonly type: 'badge';
@@ -186,7 +213,14 @@ export interface TreeCard extends SizeProps {
   readonly children: readonly TreeNode[];
 }
 
-export type ElementNode = TreeCard | TreeText | TreeBadge | TreeIcon | TreeLine | TreeBar;
+export type ElementNode =
+  | TreeCard
+  | TreeText
+  | TreeBadge
+  | TreeIcon
+  | TreeLine
+  | TreeBar
+  | TreePlot;
 export type TreeNode = LayoutNode | ElementNode;
 
 export function isLayoutNode(node: TreeNode): node is LayoutNode {
@@ -197,13 +231,14 @@ export function isLayoutNode(node: TreeNode): node is LayoutNode {
 
 export function isLeafNode(
   node: TreeNode,
-): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar {
+): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar | TreePlot {
   return (
     node.type === 'text' ||
     node.type === 'icon' ||
     node.type === 'line' ||
     node.type === 'badge' ||
-    node.type === 'bar'
+    node.type === 'bar' ||
+    node.type === 'plot'
   );
 }
 
@@ -263,6 +298,36 @@ const barSchema: z.ZodType<TreeBar> = z.object({
   referenceRatio: z.number().min(0).max(1).optional(),
   color: color.optional(),
   thickness: z.number().min(2).max(32).optional(),
+});
+
+const axisSchema = z.object({
+  label: z.string().min(1).max(24),
+  min: z.number().finite(),
+  max: z.number().finite(),
+  unit: z.string().min(1).max(12).optional(),
+});
+
+const plotSchema: z.ZodType<TreePlot> = z.object({
+  type: z.literal('plot'),
+  x: axisSchema,
+  y: axisSchema,
+  points: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(24),
+        label: z.string().min(1).max(24),
+        x: z.number().finite(),
+        y: z.number().finite(),
+      }),
+    )
+    .min(2)
+    .max(6),
+  quadrants: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+    })
+    .optional(),
 });
 
 const badgeShape = {
@@ -336,6 +401,7 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     iconSchema,
     lineSchema,
     barSchema,
+    plotSchema,
   ]),
 );
 

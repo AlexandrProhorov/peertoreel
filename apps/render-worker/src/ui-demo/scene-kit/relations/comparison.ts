@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { badge, bar, card, row, stack, text, title } from '../frames/blocks.js';
+import { badge, bar, card, plot, row, stack, text, title } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
-import type { TreeCard, TreeVariation, TreeNode } from '../tree/schema.js';
+import type { TreeCard, TreePlot, TreeVariation, TreeNode } from '../tree/schema.js';
 import type { RelationModule } from './relation.js';
 
 /**
@@ -270,7 +270,7 @@ export type ComparisonObject = ComparisonSlots['objects'][number];
 export type ComparisonCriterion = ComparisonSlots['criteria'][number];
 export type ComparisonCell = ComparisonSlots['cells'][number];
 
-export const COMPARISON_VIEWS = ['duel', 'table', 'pairwise', 'ranking'] as const;
+export const COMPARISON_VIEWS = ['duel', 'table', 'pairwise', 'ranking', 'tradeoff'] as const;
 export const COMPARISON_ORIENTATIONS = ['objects-rows', 'criteria-rows'] as const;
 
 export const comparisonCompositionSchema = z.object({
@@ -280,6 +280,11 @@ export const comparisonCompositionSchema = z.object({
   valueEncoding: z.enum(['text', 'bar']).default('text'),
   /** Ranking basis; required when more than one criterion is present. */
   rankBy: z.string().min(1).max(24).optional(),
+  /** Trade-off axes; both are required when more than two quantitative criteria exist. */
+  xBy: z.string().min(1).max(24).optional(),
+  yBy: z.string().min(1).max(24).optional(),
+  /** `mid` draws threshold lines at the middle of both ranges. */
+  quadrants: z.enum(['none', 'mid']).default('none'),
 });
 
 export type ComparisonComposition = z.infer<typeof comparisonCompositionSchema>;
@@ -303,6 +308,14 @@ type RankableCriterion = Extract<
   ComparisonCriterion,
   { kind: 'quantitative' | 'ordinal' | 'temporal' }
 >;
+
+type QuantitativeCriterion = Extract<ComparisonCriterion, { kind: 'quantitative' }>;
+
+function quantitativeCriteria(slots: ComparisonSlots): QuantitativeCriterion[] {
+  return slots.criteria.filter(
+    (criterion): criterion is QuantitativeCriterion => criterion.kind === 'quantitative',
+  );
+}
 
 function isRankable(criterion: ComparisonCriterion): criterion is RankableCriterion {
   return (
@@ -356,12 +369,48 @@ export function validateComparisonComposition(
   }
 
   if (composition.valueEncoding === 'bar') {
-    const quantitative = slots.criteria.filter((criterion) => criterion.kind === 'quantitative');
+    const quantitative = quantitativeCriteria(slots);
     if (quantitative.length === 0) {
       issues.push({
         code: 'incompatible',
         message: 'bar encoding needs at least one quantitative criterion',
       });
+    }
+  }
+
+  if (composition.view === 'tradeoff') {
+    const quantitative = quantitativeCriteria(slots);
+    const hasX = composition.xBy !== undefined;
+    const hasY = composition.yBy !== undefined;
+
+    if (quantitative.length < 2) {
+      issues.push({
+        code: 'incompatible',
+        message: 'a trade-off map needs two quantitative criteria',
+      });
+    } else if (hasX !== hasY) {
+      issues.push({
+        code: 'missing',
+        message: 'tradeoff needs both xBy and yBy',
+      });
+    } else if (!hasX && !hasY && quantitative.length > 2) {
+      issues.push({
+        code: 'missing',
+        message: 'tradeoff needs xBy and yBy when there are more than two quantitative criteria',
+      });
+    } else if (hasX && hasY) {
+      const x = slots.criteria.find((criterion) => criterion.id === composition.xBy);
+      const y = slots.criteria.find((criterion) => criterion.id === composition.yBy);
+
+      if (x === undefined || x.kind !== 'quantitative') {
+        issues.push({ code: 'incompatible', message: 'tradeoff xBy needs a quantitative criterion' });
+      }
+      if (y === undefined || y.kind !== 'quantitative') {
+        issues.push({ code: 'incompatible', message: 'tradeoff yBy needs a quantitative criterion' });
+      }
+      if (x !== undefined && y !== undefined && x.id === y.id) {
+        issues.push({ code: 'incompatible', message: 'tradeoff axes must be different criteria' });
+      }
     }
   }
 
@@ -798,6 +847,58 @@ function composeRanking(
   );
 }
 
+function resolveTradeoffAxes(
+  slots: ComparisonSlots,
+  composition: ComparisonComposition,
+): { readonly x: QuantitativeCriterion; readonly y: QuantitativeCriterion } {
+  const quantitative = quantitativeCriteria(slots);
+  const x =
+    composition.xBy === undefined
+      ? quantitative[0]
+      : slots.criteria.find((criterion) => criterion.id === composition.xBy);
+  const y =
+    composition.yBy === undefined
+      ? quantitative[1]
+      : slots.criteria.find((criterion) => criterion.id === composition.yBy);
+
+  if (
+    x === undefined ||
+    y === undefined ||
+    x.kind !== 'quantitative' ||
+    y.kind !== 'quantitative' ||
+    x.id === y.id
+  ) {
+    throw new Error('tradeoff needs two different quantitative criteria');
+  }
+
+  return { x, y };
+}
+
+function composeTradeoff(slots: ComparisonSlots, composition: ComparisonComposition): TreeNode {
+  const { x, y } = resolveTradeoffAxes(slots, composition);
+  const xRange = quantitativeRange(slots, x);
+  const yRange = quantitativeRange(slots, y);
+  const points = slots.objects.map((object) => ({
+    id: object.id,
+    label: object.label,
+    x: cellOf(slots, object.id, x.id) as number,
+    y: cellOf(slots, object.id, y.id) as number,
+  }));
+
+  return stack(
+    [
+      ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
+      plot({
+        x: { label: x.label, min: xRange.min, max: xRange.max, unit: x.unit },
+        y: { label: y.label, min: yRange.min, max: yRange.max, unit: y.unit },
+        points,
+        ...(composition.quadrants === 'mid' ? { quadrants: { x: 0.5, y: 0.5 } } : {}),
+      }),
+    ],
+    { grow: 1, padding: 24, gap: 16 },
+  );
+}
+
 export interface BuiltComparison {
   readonly tree: TreeNode;
   readonly composition: ComparisonComposition;
@@ -818,12 +919,47 @@ export function composeComparison(
         ? composePairwise(slots, composition.valueEncoding)
         : composition.view === 'ranking'
           ? composeRanking(slots, composition.rankBy, composition.valueEncoding)
-          : composeTable(slots, composition.orientation, composition.valueEncoding);
+          : composition.view === 'tradeoff'
+            ? composeTradeoff(slots, composition)
+            : composeTable(slots, composition.orientation, composition.valueEncoding);
 
   return { tree, composition };
 }
 
+function collectPlots(node: TreeNode, found: TreePlot[]): void {
+  if (node.type === 'plot') {
+    found.push(node);
+    return;
+  }
+  if ('children' in node) {
+    for (const child of node.children) collectPlots(child, found);
+  }
+}
+
 export function comparisonContract(tree: TreeNode, _variation: TreeVariation = {}): string[] {
+  const plots: TreePlot[] = [];
+  collectPlots(tree, plots);
+  if (plots.length > 0) {
+    const issues: string[] = [];
+    if (plots.length !== 1) issues.push(`comparison needs one plot, got ${String(plots.length)}`);
+    const plot = plots[0];
+    if (plot !== undefined) {
+      if (plot.points.length < 2 || plot.points.length > 6) {
+        issues.push(`a trade-off plot needs 2–6 points, got ${String(plot.points.length)}`);
+      }
+      if (new Set(plot.points.map((point) => point.id)).size !== plot.points.length) {
+        issues.push('trade-off points need unique ids');
+      }
+      for (const point of plot.points) {
+        if (point.label.length === 0) issues.push('every trade-off point needs a label');
+      }
+      if (plot.x.label.length === 0 || plot.y.label.length === 0) {
+        issues.push('trade-off axes need labels');
+      }
+    }
+    return issues;
+  }
+
   const facts = factsOf(tree);
   const issues: string[] = [];
   const objects = facts.cards.filter((entry) => entry.role === 'object');
@@ -896,6 +1032,10 @@ export const comparison: RelationModule<ComparisonSlots> = {
     },
     ranking: {
       compose: (slots) => composeComparison(slots, { view: 'ranking' }).tree,
+      capacity: rankingCapacity,
+    },
+    tradeoff: {
+      compose: (slots) => composeComparison(slots, { view: 'tradeoff' }).tree,
       capacity: rankingCapacity,
     },
   },

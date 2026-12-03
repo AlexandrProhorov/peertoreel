@@ -7,6 +7,7 @@ import {
   cardStyle,
   layoutStyle,
   lineStyle,
+  plotStyles,
   textStyle,
   TREE_STYLE,
 } from './style.js';
@@ -105,6 +106,15 @@ describe('element style', () => {
     expect(styles.fill.background).toBe(theme.accent);
     expect(styles.marker?.left).toBe('20%');
     expect(styles.marker?.transform).toBe('translateX(-50%)');
+  });
+
+  it('gives the trade-off plot a relative frame and accent points', () => {
+    const styles = plotStyles(theme);
+
+    expect(styles.frame.position).toBe('relative');
+    expect(styles.frame.aspectRatio).toBe('1 / 1');
+    expect(styles.point.background).toBe(theme.accent);
+    expect(styles.axisLabel.color).toBe(theme.muted);
   });
 });
 

@@ -15,6 +15,7 @@ describe('comparison demo', () => {
       'bars-ranking',
       'ranking-ordinal',
       'temporal',
+      'tradeoff',
     ]);
   });
 

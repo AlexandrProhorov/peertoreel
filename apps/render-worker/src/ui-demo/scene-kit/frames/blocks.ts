@@ -7,9 +7,12 @@ import type {
   TreeColor,
   TreeFill,
   TreeGrid,
+  TreeAxis,
   TreeIcon,
   TreeJustify,
   TreeLine,
+  TreePlot,
+  TreePlotPoint,
   TreeRow,
   TreeStack,
   TreeText,
@@ -68,6 +71,15 @@ export function bar(props: {
   readonly thickness?: number;
 }): TreeBar {
   return { type: 'bar', ...props };
+}
+
+export function plot(props: {
+  readonly x: TreeAxis;
+  readonly y: TreeAxis;
+  readonly points: readonly TreePlotPoint[];
+  readonly quadrants?: { readonly x: number; readonly y: number };
+}): TreePlot {
+  return { type: 'plot', ...props };
 }
 
 export interface SpacingProps {

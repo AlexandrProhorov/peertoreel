@@ -105,6 +105,30 @@ const LEVELS: ComparisonSlots = {
   ],
 };
 
+const TRADEOFF: ComparisonSlots = {
+  title: 'Цена и функции',
+  objects: [
+    { id: 'start', label: 'Старт' },
+    { id: 'base', label: 'Базовый' },
+    { id: 'pro', label: 'Pro' },
+    { id: 'team', label: 'Team' },
+  ],
+  criteria: [
+    { id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'lower' },
+    { id: 'features', label: 'Функции', kind: 'quantitative', unit: 'шт.', direction: 'higher' },
+  ],
+  cells: [
+    { objectId: 'start', criterionId: 'price', value: 0 },
+    { objectId: 'base', criterionId: 'price', value: 490 },
+    { objectId: 'pro', criterionId: 'price', value: 990 },
+    { objectId: 'team', criterionId: 'price', value: 1990 },
+    { objectId: 'start', criterionId: 'features', value: 3 },
+    { objectId: 'base', criterionId: 'features', value: 10 },
+    { objectId: 'pro', criterionId: 'features', value: 50 },
+    { objectId: 'team', criterionId: 'features', value: 100 },
+  ],
+};
+
 const DATES: ComparisonSlots = {
   title: 'Срок',
   objects: [
@@ -187,6 +211,12 @@ const CASES: ReadonlyArray<{
     label: 'temporal delta',
     slots: DATES,
     composition: { view: 'table' },
+  },
+  {
+    id: 'tradeoff',
+    label: 'карта компромисса',
+    slots: TRADEOFF,
+    composition: { view: 'tradeoff', quadrants: 'mid' },
   },
 ];
 

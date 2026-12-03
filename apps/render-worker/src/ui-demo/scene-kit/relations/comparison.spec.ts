@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { treeIssues, type TreeBar, type TreeNode } from '../tree/schema.js';
+import { treeIssues, type TreeBar, type TreePlot, type TreeNode } from '../tree/schema.js';
 import {
   comparisonContract,
   comparisonSlotsSchema,
@@ -118,6 +118,14 @@ function bars(tree: TreeNode): TreeBar[] {
   const found: TreeBar[] = [];
   walk(tree, (node) => {
     if (node.type === 'bar') found.push(node);
+  });
+  return found;
+}
+
+function plots(tree: TreeNode): TreePlot[] {
+  const found: TreePlot[] = [];
+  walk(tree, (node) => {
+    if (node.type === 'plot') found.push(node);
   });
   return found;
 }
@@ -255,6 +263,23 @@ describe('comparison compositions', () => {
     expect(found[3]?.ratio).toBe(1);
   });
 
+  it('builds a trade-off map with two axes and quadrants', () => {
+    const tree = composeComparison(tariffs, {
+      view: 'tradeoff',
+      xBy: 'price',
+      yBy: 'features',
+      quadrants: 'mid',
+    }).tree;
+    const found = plots(tree);
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.points).toHaveLength(2);
+    expect(found[0]?.x).toMatchObject({ label: 'Цена', min: 490, max: 990 });
+    expect(found[0]?.y).toMatchObject({ label: 'Функции', min: 10, max: 50 });
+    expect(found[0]?.quadrants).toEqual({ x: 0.5, y: 0.5 });
+    expect(comparisonContract(tree)).toEqual([]);
+  });
+
   it('draws bars in a duel and marks the reference', () => {
     const price: ComparisonSlots = {
       objects: prices.objects.slice(0, 2),
@@ -309,6 +334,48 @@ describe('comparison validation', () => {
     ).toContainEqual({
       code: 'incompatible',
       message: 'bar encoding needs at least one quantitative criterion',
+    });
+  });
+
+  it('requires explicit axes for three quantitative criteria', () => {
+    expect(
+      validateComparisonComposition(tariffs, { view: 'tradeoff' }),
+    ).toContainEqual({
+      code: 'missing',
+      message: 'tradeoff needs xBy and yBy when there are more than two quantitative criteria',
+    });
+  });
+
+  it('rejects non-quantitative or duplicate trade-off axes', () => {
+    expect(
+      validateComparisonComposition(tariffs, {
+        view: 'tradeoff',
+        xBy: 'price',
+        yBy: 'support',
+      }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'tradeoff yBy needs a quantitative criterion',
+    });
+
+    expect(
+      validateComparisonComposition(tariffs, {
+        view: 'tradeoff',
+        xBy: 'price',
+        yBy: 'price',
+      }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'tradeoff axes must be different criteria',
+    });
+  });
+
+  it('rejects a trade-off without two quantitative criteria', () => {
+    expect(
+      validateComparisonComposition(support, { view: 'tradeoff' }),
+    ).toContainEqual({
+      code: 'incompatible',
+      message: 'a trade-off map needs two quantitative criteria',
     });
   });
 

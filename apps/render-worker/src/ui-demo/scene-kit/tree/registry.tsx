@@ -11,6 +11,7 @@ import type {
   TreeIcon,
   TreeLine,
   TreeOverlay,
+  TreePlot,
   TreeRow,
   TreeStack,
   TreeText,
@@ -24,6 +25,7 @@ import {
   iconStyle,
   layoutStyle,
   lineStyle,
+  plotStyles,
   sizingStyle,
   textStyle,
 } from './style.js';
@@ -49,6 +51,7 @@ interface ElementRegistry {
   readonly icon: (node: TreeIcon, context: RenderContext) => ReactElement;
   readonly line: (node: TreeLine, context: RenderContext) => ReactElement;
   readonly bar: (node: TreeBar, context: RenderContext) => ReactElement;
+  readonly plot: (node: TreePlot, context: RenderContext) => ReactElement;
 }
 
 interface LayoutRegistry {
@@ -135,6 +138,89 @@ const ELEMENTS: ElementRegistry = {
       </div>
     );
   },
+  plot: (node, context) => {
+    const styles = plotStyles(context.theme);
+    const inset = styles.inset;
+    const span = 100 - inset * 2;
+    const ratio = (value: number, min: number, max: number): number =>
+      max === min ? 0.5 : Math.min(1, Math.max(0, (value - min) / (max - min)));
+    const position = (value: number, min: number, max: number, invert = false): number => {
+      const normalised = ratio(value, min, max);
+
+      return inset + (invert ? 1 - normalised : normalised) * span;
+    };
+    const format = (value: number, unit: string | undefined): string =>
+      `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 10 }).format(value)}${
+        unit === undefined ? '' : ` ${unit}`
+      }`;
+
+    return (
+      <div data-tree-plot="" style={styles.frame}>
+        {node.quadrants === undefined ? null : (
+          <>
+            <div
+              style={{
+                ...styles.vertical,
+                left: `${String(position(node.quadrants.x, 0, 1))}%`,
+              }}
+            />
+            <div
+              style={{
+                ...styles.horizontal,
+                top: `${String(position(node.quadrants.y, 0, 1, true))}%`,
+              }}
+            />
+          </>
+        )}
+        {node.points.map((point, index) => {
+          const leftPercent = position(point.x, node.x.min, node.x.max);
+          const topPercent = position(point.y, node.y.min, node.y.max, true);
+          const left = `${String(leftPercent)}%`;
+          const top = `${String(topPercent)}%`;
+          const nearTop = topPercent < inset + 15;
+          const nearBottom = topPercent > 100 - inset - 15;
+          const below = nearTop ? true : nearBottom ? false : index % 2 === 0;
+
+          return (
+            <Fragment key={point.id}>
+              <div style={{ ...styles.point, left, top }} />
+              <div
+                style={{
+                  ...styles.label,
+                  left,
+                  top: below ? `calc(${top} + 12px)` : `calc(${top} - 12px)`,
+                  ...(below ? {} : { transform: 'translate(-50%, -100%)' }),
+                }}
+              >
+                {point.label}
+              </div>
+            </Fragment>
+          );
+        })}
+        <div
+          style={{
+            ...styles.axisLabel,
+            bottom: 8,
+            left: '50%',
+            transform: 'translateX(-50%)',
+          }}
+        >
+          {node.x.label}
+          {node.x.unit === undefined ? '' : `, ${node.x.unit}`}
+        </div>
+        <div style={{ ...styles.axisLabel, top: 8, left: 8 }}>
+          {node.y.label}
+          {node.y.unit === undefined ? '' : `, ${node.y.unit}`}
+        </div>
+        <div style={{ ...styles.axisLabel, bottom: 8, left: 8 }}>
+          {format(node.x.min, node.x.unit)}
+        </div>
+        <div style={{ ...styles.axisLabel, bottom: 8, right: 8 }}>
+          {format(node.x.max, node.x.unit)}
+        </div>
+      </div>
+    );
+  },
 };
 
 export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): ReactElement {
@@ -161,5 +247,7 @@ export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): React
       return ELEMENTS.line(node, context);
     case 'bar':
       return ELEMENTS.bar(node, context);
+    case 'plot':
+      return ELEMENTS.plot(node, context);
   }
 }

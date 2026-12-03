@@ -46,6 +46,13 @@ export const TREE_STYLE = {
     radius: 4,
     color: 'accent',
   },
+  plot: {
+    radius: 20,
+    point: 18,
+    labelSize: 18,
+    axisSize: 18,
+    inset: 8,
+  },
 } as const satisfies Record<string, Record<string, string | number>>;
 
 const JUSTIFY: Record<TreeJustify, CSSProperties['justifyContent']> = {
@@ -266,6 +273,82 @@ export function barStyles(node: TreeBar, theme: UiTheme): BarStyles {
             transform: 'translateX(-50%)',
           },
         }),
+  };
+}
+
+export interface PlotStyles {
+  readonly frame: CSSProperties;
+  readonly axisLabel: CSSProperties;
+  readonly point: CSSProperties;
+  readonly label: CSSProperties;
+  readonly vertical: CSSProperties;
+  readonly horizontal: CSSProperties;
+  /** Percent inset so points at min/max are not clipped by the frame. */
+  readonly inset: number;
+}
+
+/** A two-axis plot frame; point positions are computed from the data ratios. */
+export function plotStyles(theme: UiTheme): PlotStyles {
+  const { radius, point, labelSize, axisSize, inset } = TREE_STYLE.plot;
+
+  return {
+    inset,
+    frame: {
+      position: 'relative',
+      width: '100%',
+      aspectRatio: '1 / 1',
+      background: theme.surface,
+      border: `1px solid ${theme.border}`,
+      borderRadius: radius,
+      overflow: 'hidden',
+      boxSizing: 'border-box',
+    },
+    axisLabel: {
+      position: 'absolute',
+      color: theme.muted,
+      fontSize: axisSize,
+      fontFamily: FONT_FAMILY,
+      fontWeight: 500,
+      background: theme.background,
+      padding: '2px 6px',
+      borderRadius: 6,
+    },
+    point: {
+      position: 'absolute',
+      width: point,
+      height: point,
+      borderRadius: 999,
+      background: theme.accent,
+      transform: 'translate(-50%, -50%)',
+      zIndex: 2,
+    },
+    label: {
+      position: 'absolute',
+      color: theme.ink,
+      fontSize: labelSize,
+      fontFamily: FONT_FAMILY,
+      fontWeight: 500,
+      background: theme.background,
+      padding: '2px 6px',
+      borderRadius: 6,
+      whiteSpace: 'nowrap',
+      transform: 'translateX(-50%)',
+      zIndex: 3,
+    },
+    vertical: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 1,
+      background: theme.border,
+    },
+    horizontal: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: 1,
+      background: theme.border,
+    },
   };
 }
 

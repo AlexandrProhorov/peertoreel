@@ -142,6 +142,23 @@ describe('node responsibilities', () => {
     expect(treeNodeSchema.safeParse({ type: 'line', axis: 'z' }).success).toBe(false);
   });
 
+  it('accepts a trade-off plot and rejects an invalid point count', () => {
+    const plot = {
+      type: 'plot' as const,
+      x: { label: 'Цена', min: 0, max: 100 },
+      y: { label: 'Функции', min: 0, max: 100 },
+      points: [
+        { id: 'a', label: 'A', x: 10, y: 90 },
+        { id: 'b', label: 'B', x: 90, y: 10 },
+      ],
+      quadrants: { x: 0.5, y: 0.5 },
+    };
+
+    expect(treeNodeSchema.safeParse(plot).success).toBe(true);
+    expect(treeNodeSchema.safeParse({ ...plot, points: [plot.points[0]] }).success).toBe(false);
+    expect(treeNodeSchema.safeParse({ ...plot, quadrants: { x: 1.5, y: 0.5 } }).success).toBe(false);
+  });
+
   it('accepts a bar within 0..1 and rejects an out-of-range ratio', () => {
     expect(treeNodeSchema.safeParse({ type: 'bar', ratio: 0.5 }).success).toBe(true);
     expect(treeNodeSchema.safeParse({ type: 'bar', ratio: 1.5 }).success).toBe(false);
