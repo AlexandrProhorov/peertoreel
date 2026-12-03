@@ -1,12 +1,12 @@
 # Состояние проекта
 
 Обновлено: 2026-12-03 · Milestone: M3 (Animated Factory) + пилот UI-demo
-База: `main` @ `c4e5b05`. Ветка: `feat/r2-dialogue-constructor` (от `refactor/scene-kit-base`
-@ `2d9302c`) — R2: композиционный язык диалога. Сделаны S0–S7 и ревизия R2: авторство
-(`side`), фокус участника (`speakerHighlight`) и содержательный акцент (`emphasis`) разведены;
-богатый диалог 8 реплик даёт три структурных семейства. Следующий шаг — **R3** (сигнатура +
-seeded shuffle-bag), затем R5 (fit) и R6 (директор).
-См. `docs/adr/0018-frame-relations-constructor.md` и M3.8 в `ROADMAP.md`.
+База: `main` @ `c4e5b05`. Ветка: `r2-comparison-constructor` (от `feat/r2-dialogue-constructor`
+@ `2e9c3fe`) — Comparison Level 1+2: N объектов × M критериев, типы значений, reference, бары,
+общая шкала, reference-маркер, дуэль, таблица, парное и рейтинг. Следующий шаг — **Level 3**
+(две количественные оси/координаты) или лабораторный/директорский прогон comparison. R2 закрыт;
+R3/R5/R6 — после comparison. См. `docs/adr/0019-comparison-data-model.md`, ADR-0018 и M3.8
+в `ROADMAP.md`.
 
 ## Роли веток
 
@@ -26,6 +26,21 @@ seeded shuffle-bag), затем R5 (fit) и R6 (директор).
 где возможны конфликты.
 
 ## Активная работа
+
+**Comparison Level 1+2 (2026-12-03).** Отношение перестроено с «две стороны × одно значение» на
+**N объектов × M критериев**. Тип задаётся критерием: quantitative (unit, direction), ordinal
+(levels, direction), categorical (categories), boolean, temporal (direction). Ячейки полные, без
+пропусков; reference — на критерий, только для quantitative/temporal. Дельта и ранг — производные,
+не хранятся. Представления: `duel`, `table` (objects-rows/criteria-rows), `pairwise`, `ranking`
+(только при direction/ordinal) и текстовая дельта. Tree roles: `object`/`criterion`/`cell`.
+
+**Level 2:** `TreeBar` (`ratio` 0..1 + `referenceRatio`) — семантическая длина, не координата;
+`valueEncoding: text|bar`; шкала общая внутри критерия (min/max + reference), подпись в шапке;
+reference-маркер на дорожке; рейтинг с барами выравнивается фиксированной колонкой объекта 25%.
+Бары только quantitative; ordinal/categorical — текст. Демо: 9 кадров, контракты зелёные,
+`ui:lint` 0; тесты — **580**. Известно: таблица 2×4 по объектам даёт 5 колонок и ломает заголовки —
+ориентация по критериям читается лучше; низ кадра пустой (R5). Level 3 (координаты) — следующий
+уровень. См. ADR-0019.
 
 **R2 переоткрыт (2026-12-03).** Прежняя проверка была круговой: два наших варианта проходили наш
 же контракт, независимой композиции не было; правило порядка — эвристика по типу контейнера, в

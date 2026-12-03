@@ -6,6 +6,8 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-03 | Comparison Level 2: бары, общая шкала, reference-маркер, рейтинг с барами; 9 демо-кадров | [2026-12-03-05](docs/sessions/2026-12/2026-12-03-05-comparison-level2.md) |
+| 2026-12-03 | Comparison Level 1: N×M, типы значений, reference, дуэль/таблица/парное/рейтинг/дельта; 7 демо-кадров | [2026-12-03-04](docs/sessions/2026-12/2026-12-03-04-comparison-level1.md) |
 | 2026-12-03 | R2-ревизия: авторство / фокус участника / emphasis разведены; богатый диалог 8 реплик, три структурных семейства | [2026-12-03-03](docs/sessions/2026-12/2026-12-03-03-r2-authorship.md) |
 | 2026-12-03 | R2 заново: композиция как данные, лаборатория с `{composition, preset}`, C без нового кода; 6/6, контракт 3/3, разнообразие 2/6 | [2026-12-03-02](docs/sessions/2026-12/2026-12-03-02-r2-composition.md) |
 | 2026-12-03 | `quantity` и `hierarchy`; директор не укладывается в правила за 3 попытки (1 тема из 3) | [2026-12-03-01](docs/sessions/2026-12/2026-12-03-01-quantity-hierarchy.md) |
