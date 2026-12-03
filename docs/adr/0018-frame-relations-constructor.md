@@ -25,6 +25,13 @@ Two measured facts bound the solution:
 - The 2026-11-28 split made a contract independent of a concrete layout, so several layouts can
   satisfy the same semantic contract for the first time.
 
+R2 (2026-12-02) then exposed the limit of that claim. Three compositions of the same dialogue
+passed the structural contract, but the two-column split destroyed the reply order: the viewer
+could no longer tell which message follows which. So **composition variety** (the same meaning
+arranged differently) and **semantic variety** (different ways to express information) are not
+the same property. R2 proved the first and revealed that a relation needs a reading-order
+invariant, otherwise a composition can pass every check and still lose the meaning.
+
 One failure mode has to be closed by design: **silent loss**. Earlier slices already produced
 "degraded" frames by quietly shrinking or dropping content. Structure may be repaired; meaning
 may not change without a decision at a higher level.
@@ -53,6 +60,17 @@ Each relation lives in its own module and owns:
 Capacity is declared next to the variant, not guessed. `pick()` filters variants by capacity
 before the seed chooses among the rest, so the planner never selects a layout the content does
 not fit. The contract re-checks the count on the built tree.
+
+A relation also declares **how its units are read**. For `dialogue` the invariant is semantic,
+not layout-specific: replies form one sequence, the visual order is the reply order, and the
+sequence is not split into independent groups. Any composition that preserves that reading is a
+legal variant; a two-column split is not, even if all counts and sides match.
+
+Order is a first-class field, not a guess. An ordered relation marks its units
+(`role: 'step'`) and declares `order` 0..n−1; the contract verifies that the reading order equals
+the declared order. A `set` asserts the opposite: its tiles declare neither a role nor an order,
+and the contract rejects both. That is what distinguishes relations semantically rather than
+visually.
 
 Content units are **typed**, not strings with meaning implied by position:
 
@@ -204,15 +222,28 @@ of "what we have already shown" may appear inside the renderer.
 
 ## Slices (tracked as M3.8 in `ROADMAP.md`)
 
+Execution order (accepted 2026-12-02): **R1 → R2 → R4 → R5 → R3 → R6 → R7**. Semantic variety is
+proven before layout quality is industrialised: a perfectly measured frame that expresses the
+wrong relation is still a bad frame.
+
 - **R1** — `relations/dialogue.ts`: slots, contract, one variant (`bubbles`, the current
   `buildChat`); frame ids as aliases. Picture identical, tests green.
-- **R2** — `columns` and `feed` variants; the contract runs over all variants; capacity declared.
-- **R3** — signature + seeded shuffle-bag selection with a no-repeat window.
-- **R4** — relations `set` and `sequence` (grid/list/rail variants), typed number units;
-  `fact-grid` dissolves into a `set` variant.
+- **R2** — an order-preserving second variant (`timeline`) and the reading-order invariant: a
+  composition that splits the sequence into parallel groups is rejected. The split compositions
+  stay outside `dialogue`; no new relation is named until a real frame needs it.
+- **R4a** (done 2026-12-02) — `set` and `sequence`. `set` asserts equality: counts 2/4/6 pick
+  row / 2×2 / 3×2, tiles declare neither role nor order. `sequence` asserts order: every step
+  declares `role: 'step'` and `order`, and the contract rejects a missing, duplicated or
+  displaced order. `order` becomes a first-class semantic field; `grid` renders a real frame.
+- **R4b** — `comparison` as a relation, and the evaluation of `set`/`sequence`/`dialogue` on
+  content that fits each relation: semantic correctness (the frame shows the declared relation),
+  structural correctness (the tree passes the contract without edits or deletions), visual
+  distinction (the relations read as different ways to present information), content preservation
+  (every unit survives, numbers and facts unchanged).
 - **R5** — measure-bake with the `resolved` layer (its key covers tree, preset, viewport, font and
   measure engine; `metrics[]`/`geometry[]` separated) and the `needs-replan` path; zero
   `tree-overflow` on 20 scenes without content changes.
+- **R3** — signature + seeded shuffle-bag selection with a no-repeat window.
 - **R6** — director schema on relations + typed units; series evaluation on 20–30 scenes
   (attempts, cost, distinct signatures, zero violations).
 - **R7** — composition history in the DB and the metrics for steering (research; may become a

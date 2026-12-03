@@ -6,6 +6,14 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-03 | `quantity` и `hierarchy`; директор не укладывается в правила за 3 попытки (1 тема из 3) | [2026-12-03-01](docs/sessions/2026-12/2026-12-03-01-quantity-hierarchy.md) |
+| 2026-12-02 | Правила директора: факты по кадрам, 3 отношения, без повторов; `set` остаётся слабым местом | [2026-12-02-08](docs/sessions/2026-12/2026-12-02-08-director-rules.md) |
+| 2026-12-02 | R4b: `comparison`, серия 3 темы / 9 кадров; линт и смысловые ошибки директора | [2026-12-02-07](docs/sessions/2026-12/2026-12-02-07-comparison-series.md) |
+| 2026-12-02 | Лаборатория отношений: модель выбирает отношение сама; смысловые ошибки контракт не ловит | [2026-12-02-06](docs/sessions/2026-12/2026-12-02-06-lab-relations.md) |
+| 2026-12-02 | R4a: отношения `set` и `sequence`, порядок как семантическое поле, grid в кадре | [2026-12-02-05](docs/sessions/2026-12/2026-12-02-05-set-sequence-relations.md) |
+| 2026-12-02 | R2: порядок чтения в `dialogue`, варианты `bubbles`/`timeline`, разбор ценности R2 | [2026-12-02-04](docs/sessions/2026-12/2026-12-02-04-dialogue-reading-order.md) |
+| 2026-12-02 | R2: три варианта `dialogue` (bubbles/columns/grouped), ёмкость и контракт по всем | [2026-12-02-03](docs/sessions/2026-12/2026-12-02-03-dialogue-variants.md) |
+| 2026-12-02 | R1: `chat` вынесен в отношение `dialogue` (слоты + контракт + вариант `bubbles`) | [2026-12-02-02](docs/sessions/2026-12/2026-12-02-02-dialogue-relation.md) |
 | 2026-12-02 | Направление: отношения кадров и конструктор вместо каталога (ADR-0018, M3.8) | [2026-12-02-01](docs/sessions/2026-12/2026-12-02-01-frame-relations-roadmap.md) |
 | 2026-12-01 | Закрытие долга дерева: снят `pill`-алиас и фолбэк, эпизоды перегенерированы | [2026-12-01-01](docs/sessions/2026-12/2026-12-01-01-tree-cleanup.md) |
 | 2026-11-28 | Дерево по ответственности: layout/element, `badge`, стиль в пресет, кадры-рецепты | [2026-11-28-01](docs/sessions/2026-11/2026-11-28-01-scene-separation.md) |
