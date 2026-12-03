@@ -46,7 +46,7 @@ describe('sequence relation', () => {
     const swapped = stack([step(1, 'Второй'), step(0, 'Первый'), step(2, 'Третий')]);
 
     expect(sequenceContract(swapped, {})).toContain(
-      'sequence steps must be ordered 0..n-1, got 1, 0, 2',
+      'sequence must read in the declared order 0..n-1, got 1, 0, 2',
     );
   });
 
@@ -60,14 +60,23 @@ describe('sequence relation', () => {
     expect(sequenceContract(tree, {})).toContain('sequence cards must all be steps');
   });
 
-  it('rejects a split across parallel groups', () => {
+  it('rejects a split that reorders the steps across parallel groups', () => {
     const split = stack([
       title('Шаги', 'left'),
-      row([stack([step(0, 'Первый'), step(1, 'Второй')]), stack([step(2, 'Третий')])]),
+      row([stack([step(0, 'Первый'), step(2, 'Третий')]), stack([step(1, 'Второй')])]),
     ]);
 
     expect(sequenceContract(split, {})).toContain(
-      'sequence must read as one sequence: units are split across parallel groups (row)',
+      'sequence must read in the declared order 0..n-1, got 0, 2, 1',
     );
+  });
+
+  it('accepts a horizontal row in the declared order', () => {
+    const rowOfSteps = stack([
+      title('Шаги', 'left'),
+      row([step(0, 'Первый'), step(1, 'Второй'), step(2, 'Третий')], { gap: 12 }),
+    ]);
+
+    expect(sequenceContract(rowOfSteps, {})).toEqual([]);
   });
 });

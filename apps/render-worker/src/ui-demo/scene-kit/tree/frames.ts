@@ -14,8 +14,9 @@ import type { TreeVariation, TreeNode } from './schema.js';
  * `chat` is ported to the `dialogue` relation (ADR-0018) and keeps its id as an
  * alias; `push-list` and `comparison` still live here until their relations land.
  *
- * `variation` is the model's own choice within the contract: the accent side,
- * a bubble avatar, the title alignment. The contract verifies consistency.
+ * `variation` is the model's own choice within the contract: which reply is
+ * accented (`accent`, or the legacy `accentSide`), a bubble avatar, the title
+ * alignment. Emphasis is a semantic marker; how it looks is the preset's job.
  */
 
 export type TreeFrame = 'chat' | 'push-list' | 'comparison';

@@ -18,6 +18,7 @@ export interface CardFact {
   readonly side: Side | undefined;
   readonly role: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | undefined;
   readonly order: number | undefined;
+  readonly emphasis: boolean | undefined;
   readonly texts: number;
   readonly icons: number;
 }
@@ -62,6 +63,7 @@ function collect(
       side: node.side,
       role: node.role,
       order: node.order,
+      emphasis: node.emphasis,
       texts: countTexts(node),
       icons: countIcons(node),
     });

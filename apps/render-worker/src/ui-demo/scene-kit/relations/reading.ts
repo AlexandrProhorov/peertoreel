@@ -1,31 +1,49 @@
 import { isLeafNode, type TreeNode } from '../tree/schema.js';
 
 /**
- * Reading-order checks shared by every ordered relation.
+ * Reading-order check shared by every ordered relation.
  *
- * The tree has no ordered-list node yet, so the contract verifies the property
- * that matters: units marked as bubbles/steps must not be split across parallel
- * containers. A split asks the viewer to read groups side by side, and the
- * sequence is lost.
+ * The invariant is semantic and layout-agnostic: units declare their position
+ * in the sequence, and the tree must present them in that same order. The
+ * container type no longer matters — a stack, a row, a grid or a group card are
+ * only ways to place the same sequence. A composition that reorders the units
+ * (for example, groups all replies of one speaker side by side) is rejected.
  */
 
-export function containsSequenced(node: TreeNode): boolean {
-  if (node.type === 'card' && (node.role === 'bubble' || node.role === 'step')) return true;
-  if (isLeafNode(node)) return false;
-  return node.children.some(containsSequenced);
+interface OrderedUnit {
+  readonly role: 'bubble' | 'step';
+  readonly order: number | undefined;
 }
 
-export function sequenceIssues(node: TreeNode, label: string): string[] {
-  if (isLeafNode(node)) return [];
+function collectUnits(node: TreeNode, units: OrderedUnit[]): void {
+  if (isLeafNode(node)) return;
 
-  const issues: string[] = [];
-  if (node.type !== 'stack' && node.children.filter(containsSequenced).length > 1) {
-    issues.push(
-      `${label} must read as one sequence: units are split across parallel groups (${node.type})`,
-    );
+  if (node.type === 'card' && (node.role === 'bubble' || node.role === 'step')) {
+    units.push({ role: node.role, order: node.order });
   }
-  for (const child of node.children) {
-    issues.push(...sequenceIssues(child, label));
+
+  // A unit may sit inside a group card; keep walking instead of stopping at it.
+  for (const child of node.children) collectUnits(child, units);
+}
+
+/** Units are ordered 0..n-1 in the order a viewer walks the tree. */
+export function readingIssues(node: TreeNode, label: string): string[] {
+  const units: OrderedUnit[] = [];
+  collectUnits(node, units);
+
+  if (units.length === 0) return [];
+
+  const orders = units.map((unit) => unit.order);
+  if (orders.some((order) => order === undefined)) {
+    return [`${label} units must declare their order`];
   }
-  return issues;
+
+  const positions = orders.map((order) => order ?? -1);
+  if (positions.some((order, index) => order !== index)) {
+    return [
+      `${label} must read in the declared order 0..n-1, got ${positions.map(String).join(', ')}`,
+    ];
+  }
+
+  return [];
 }

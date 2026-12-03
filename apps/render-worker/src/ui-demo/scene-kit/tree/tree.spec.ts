@@ -138,7 +138,7 @@ describe('node responsibilities', () => {
   });
 });
 
-const bubble = (side: 'start' | 'end'): TreeNode => ({
+const bubble = (side: 'start' | 'end', order: number): TreeNode => ({
   type: 'row',
   justify: side === 'end' ? 'end' : 'start',
   children: [
@@ -148,6 +148,7 @@ const bubble = (side: 'start' | 'end'): TreeNode => ({
       maxWidth: 75,
       role: 'bubble',
       side,
+      order,
       children: [text('Сообщение')],
     },
   ],
@@ -155,7 +156,7 @@ const bubble = (side: 'start' | 'end'): TreeNode => ({
 
 const chatTree = (): TreeNode => ({
   type: 'stack',
-  children: [title(), bubble('end'), bubble('start')],
+  children: [title(), bubble('end', 0), bubble('start', 1)],
 });
 
 describe('frame contracts', () => {
@@ -164,11 +165,11 @@ describe('frame contracts', () => {
   });
 
   it('requires a chat title outside the bubbles', () => {
-    const tree: TreeNode = { type: 'stack', children: [bubble('end'), bubble('start')] };
+    const tree: TreeNode = { type: 'stack', children: [bubble('end', 0), bubble('start', 1)] };
     expect(frameIssues(tree, 'chat')).toContain('chat needs a title outside the bubbles');
   });
 
-  it('requires a chat bubble width cap', () => {
+  it('does not require a width cap: width belongs to the preset and fit', () => {
     const tree: TreeNode = {
       type: 'stack',
       children: [
@@ -181,15 +182,16 @@ describe('frame contracts', () => {
               type: 'card',
               role: 'bubble',
               side: 'end',
+              order: 0,
               children: [text('Сообщение')],
             },
           ],
         },
-        bubble('start'),
+        bubble('start', 1),
       ],
     };
 
-    expect(frameIssues(tree, 'chat')).toContain('a chat bubble must declare maxWidth ≤ 75');
+    expect(frameIssues(tree, 'chat')).toEqual([]);
   });
 
   it('requires the bubble side to be declared', () => {
@@ -205,18 +207,19 @@ describe('frame contracts', () => {
               width: 'fit',
               maxWidth: 75,
               role: 'bubble',
+              order: 0,
               children: [text('Сообщение')],
             },
           ],
         },
-        bubble('end'),
+        bubble('end', 1),
       ],
     };
 
     expect(frameIssues(tree, 'chat')).toContain('a chat bubble must declare its side');
   });
 
-  it('reads the declared side, not the row alignment', () => {
+  it('reads the declared side and emphasis, not the row alignment', () => {
     const tree: TreeNode = {
       type: 'stack',
       children: [
@@ -229,20 +232,21 @@ describe('frame contracts', () => {
               type: 'card',
               width: 'fit',
               maxWidth: 75,
-              fill: 'accent',
+              emphasis: true,
               role: 'bubble',
               side: 'end',
+              order: 0,
               children: [text('Справа')],
             },
           ],
         },
-        bubble('start'),
+        bubble('start', 1),
       ],
     };
 
     expect(frameIssues(tree, 'chat', { accentSide: 'right' })).toEqual([]);
     expect(frameIssues(tree, 'chat', { accentSide: 'left' })).toContain(
-      'accent bubbles must be on the left',
+      'the emphasised reply must be on the left',
     );
   });
 
@@ -288,9 +292,10 @@ describe('frame contracts', () => {
               type: 'card',
               width: 'fit',
               maxWidth: 75,
-              fill: 'accent',
+              emphasis: true,
               role: 'bubble',
               side: side === 'right' ? 'end' : 'start',
+              order: 0,
               children: [text('Да')],
             },
           ],
@@ -305,6 +310,7 @@ describe('frame contracts', () => {
               maxWidth: 75,
               role: 'bubble',
               side: side === 'right' ? 'start' : 'end',
+              order: 1,
               children: [text('Ок')],
             },
           ],
@@ -314,7 +320,7 @@ describe('frame contracts', () => {
 
     expect(frameIssues(withAccent('right'), 'chat', { accentSide: 'right' })).toEqual([]);
     expect(frameIssues(withAccent('right'), 'chat', { accentSide: 'left' })).toContain(
-      'accent bubbles must be on the left',
+      'the emphasised reply must be on the left',
     );
   });
 
@@ -327,7 +333,7 @@ describe('frame contracts', () => {
   it('enforces the chosen title alignment', () => {
     const tree: TreeNode = {
       type: 'stack',
-      children: [title('Чат', 'center'), bubble('end'), bubble('start')],
+      children: [title('Чат', 'center'), bubble('end', 0), bubble('start', 1)],
     };
 
     expect(frameIssues(tree, 'chat', { titleAlign: 'center' })).toEqual([]);

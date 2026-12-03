@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { badge, card, stack, text, title } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
-import { sequenceIssues } from './reading.js';
+import { readingIssues } from './reading.js';
 import type { RelationModule } from './relation.js';
 
 /**
@@ -30,7 +30,7 @@ export type SequenceSlots = z.infer<typeof sequenceSlotsSchema>;
 
 export function sequenceContract(tree: TreeNode, _variation: TreeVariation = {}): string[] {
   const facts = factsOf(tree);
-  const issues: string[] = [...sequenceIssues(tree, 'sequence')];
+  const issues: string[] = [...readingIssues(tree, 'sequence')];
 
   const steps = facts.cards.filter((card) => card.role === 'step');
   if (steps.length < 3 || steps.length > 5) {
@@ -41,14 +41,6 @@ export function sequenceContract(tree: TreeNode, _variation: TreeVariation = {})
   }
   for (const step of steps) {
     if (step.texts === 0) issues.push('every step needs text');
-    if (step.order === undefined) issues.push('every step must declare its order');
-  }
-
-  const orders = steps.map((step) => step.order);
-  if (orders.some((order) => order === undefined)) {
-    issues.push(`sequence steps must be ordered 0..n-1, got ${orders.map(String).join(', ')}`);
-  } else if (orders.some((order, index) => order !== index)) {
-    issues.push(`sequence steps must be ordered 0..n-1, got ${orders.map(String).join(', ')}`);
   }
 
   return issues;

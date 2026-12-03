@@ -158,6 +158,11 @@ export interface TreeCard extends SizeProps {
   readonly side?: 'start' | 'end';
   /** Position in an ordered relation; a set declares none. */
   readonly order?: number;
+  /**
+   * Semantic emphasis: a contract may allow at most one emphasised unit.
+   * How it looks (fill, weight, mark) is the preset's decision, not the tree's.
+   */
+  readonly emphasis?: boolean;
   readonly children: readonly TreeNode[];
 }
 
@@ -275,6 +280,7 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   role: z.enum(['bubble', 'step', 'side', 'value', 'root', 'part']).optional(),
   side: z.enum(['start', 'end']).optional(),
   order: z.number().int().min(0).max(20).optional(),
+  emphasis: z.boolean().optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
@@ -294,6 +300,10 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
 
 /** Optional axes a frame may vary on without losing its contract. */
 export const treeVariationSchema = z.object({
+  /**
+   * Legacy film knob: a stand-in for content emphasis that picks the last reply
+   * on that side. Content emphasis itself lives on the message, not here.
+   */
   accentSide: z.enum(['left', 'right']).optional(),
   avatar: z.boolean().optional(),
   titleAlign: z.enum(['left', 'center']).optional(),

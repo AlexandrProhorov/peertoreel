@@ -15,10 +15,13 @@ const chatSlots = {
 interface CardFact {
   readonly role: string | undefined;
   readonly side: string | undefined;
+  readonly emphasis: boolean | undefined;
 }
 
 function cards(node: TreeNode, found: CardFact[] = []): CardFact[] {
-  if (node.type === 'card') found.push({ role: node.role, side: node.side });
+  if (node.type === 'card') {
+    found.push({ role: node.role, side: node.side, emphasis: node.emphasis });
+  }
   if ('children' in node) {
     for (const child of node.children) cards(child, found);
   }
@@ -47,6 +50,7 @@ describe('frame builders', () => {
       expect(bubble.role).toBe('bubble');
       expect(bubble.side).toBe(chatSlots.messages[index]?.from === 'client' ? 'start' : 'end');
     }
+    expect(bubbles.filter((bubble) => bubble.emphasis === true)).toHaveLength(1);
   });
 
   it('marks the chat title by meaning', () => {
