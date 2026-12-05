@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-05 | Comparison C0: модель выбирает объекты/критерии/ячейки; 12/12, $0.0042; lint 9 — длинные подписи (C2.3) | [2026-12-05-01](docs/sessions/2026-12/2026-12-05-01-comparison-content.md) |
 | 2026-12-03 | Comparison max tests: матрица 70/36, 6 эпизодов lint 0; модель 32/32, $0.0036; view зависит от фикстуры | [2026-12-03-07](docs/sessions/2026-12/2026-12-03-07-comparison-max-tests.md) |
 | 2026-12-03 | Comparison Level 3: карта компромисса, две оси, квадранты, координаты только внутри plot | [2026-12-03-06](docs/sessions/2026-12/2026-12-03-06-comparison-level3.md) |
 | 2026-12-03 | Comparison Level 2: бары, общая шкала, reference-маркер, рейтинг с барами; 9 демо-кадров | [2026-12-03-05](docs/sessions/2026-12/2026-12-03-05-comparison-level2.md) |
