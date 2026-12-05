@@ -595,7 +595,7 @@ function criterionCard(
       text(
         `${formatNumber(visual.range.min, criterion.unit)} – ${formatNumber(visual.range.max, criterion.unit)}`,
         'caption',
-        { color: 'muted', maxLines: 1 },
+        { color: 'muted', maxLines: 2 },
       ),
     );
   }
