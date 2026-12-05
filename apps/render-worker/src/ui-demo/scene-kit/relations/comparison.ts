@@ -3,6 +3,11 @@ import { badge, bar, card, plot, row, stack, text, title } from '../frames/block
 import { factsOf } from '../tree/facts.js';
 import type { TreeCard, TreePlot, TreeVariation, TreeNode } from '../tree/schema.js';
 import type { RelationModule } from './relation.js';
+import {
+  COMPARISON_PRESETS,
+  type ComparisonPreset,
+  type ComparisonPresetId,
+} from './style.js';
 
 /**
  * `comparison` — N objects × M criteria.
@@ -565,6 +570,7 @@ function relationBetween(
 function objectCard(
   object: ComparisonObject,
   order: number,
+  preset: ComparisonPreset,
   width: 'fit' | 'fill' = 'fill',
   maxWidth?: number,
 ): TreeCard {
@@ -578,15 +584,16 @@ function objectCard(
     order,
     width,
     ...(maxWidth === undefined ? {} : { maxWidth }),
-    fill: 'none',
-    padding: 4,
-    gap: 4,
+    fill: preset.headerPlate ? 'surface' : 'none',
+    padding: preset.objectPadding,
+    gap: preset.objectGap,
   });
 }
 
 function criterionCard(
   criterion: ComparisonCriterion,
   order: number,
+  preset: ComparisonPreset,
   visual?: ValueVisual,
 ): TreeCard {
   const children: TreeNode[] = [text(criterion.label, 'caption', { color: 'muted', maxLines: 2 })];
@@ -604,17 +611,17 @@ function criterionCard(
     role: 'criterion',
     order,
     width: 'fill',
-    fill: 'none',
-    padding: 4,
-    gap: 4,
+    fill: preset.headerPlate ? 'surface' : 'none',
+    padding: preset.objectPadding,
+    gap: preset.objectGap,
   });
 }
 
-function cornerCell(label: string): TreeCard {
+function cornerCell(label: string, preset: ComparisonPreset): TreeCard {
   return card([text(label, 'caption', { color: 'muted', maxLines: 1 })], {
     width: 'fill',
-    fill: 'none',
-    padding: 4,
+    fill: preset.headerPlate ? 'surface' : 'none',
+    padding: preset.objectPadding,
   });
 }
 
@@ -623,6 +630,7 @@ function cellCard(
   value: number | string | boolean,
   delta: string | null,
   visual: ValueVisual,
+  preset: ComparisonPreset,
 ): TreeCard {
   const children: TreeNode[] = [text(formatValue(criterion, value), 'card', { maxLines: 2 })];
   if (visual.encoding === 'bar' && visual.range !== undefined && criterion.kind === 'quantitative') {
@@ -642,21 +650,22 @@ function cellCard(
   return card(children, {
     role: 'cell',
     width: 'fill',
-    fill: 'surface',
-    padding: 8,
-    radius: 8,
-    gap: 4,
+    fill: preset.plate ? 'surface' : 'none',
+    padding: preset.cellPadding,
+    radius: preset.cellRadius,
+    gap: preset.cellGap,
   });
 }
 
-function tableRow(children: readonly TreeNode[]): TreeNode {
-  return row([...children], { gap: 8, align: 'stretch' });
+function tableRow(children: readonly TreeNode[], preset: ComparisonPreset): TreeNode {
+  return row([...children], { gap: preset.rowGap, align: 'stretch' });
 }
 
 function composeTable(
   slots: ComparisonSlots,
   orientation: (typeof COMPARISON_ORIENTATIONS)[number],
   encoding: 'text' | 'bar',
+  preset: ComparisonPreset,
 ): TreeNode {
   const visuals = new Map(
     slots.criteria.map((criterion) => [criterion.id, visualFor(slots, criterion, encoding)]),
@@ -666,53 +675,71 @@ function composeTable(
 
   const header =
     orientation === 'objects-rows'
-      ? tableRow([
-          cornerCell('Критерий'),
-          ...slots.criteria.map((criterion, index) =>
-            criterionCard(criterion, index, visualOf(criterion)),
-          ),
-        ])
-      : tableRow([
-          cornerCell('Объект'),
-          ...slots.objects.map((object, index) => objectCard(object, index)),
-        ]);
+      ? tableRow(
+          [
+            cornerCell('Критерий', preset),
+            ...slots.criteria.map((criterion, index) =>
+              criterionCard(criterion, index, preset, visualOf(criterion)),
+            ),
+          ],
+          preset,
+        )
+      : tableRow(
+          [
+            cornerCell('Объект', preset),
+            ...slots.objects.map((object, index) => objectCard(object, index, preset)),
+          ],
+          preset,
+        );
 
   const rows =
     orientation === 'objects-rows'
       ? slots.objects.map((object, index) =>
-          tableRow([
-            objectCard(object, index),
-            ...slots.criteria.map((criterion) =>
-              cellCard(
-                criterion,
-                cellOf(slots, object.id, criterion.id),
-                deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
-                visualOf(criterion),
+          tableRow(
+            [
+              objectCard(object, index, preset),
+              ...slots.criteria.map((criterion) =>
+                cellCard(
+                  criterion,
+                  cellOf(slots, object.id, criterion.id),
+                  deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+                  visualOf(criterion),
+                  preset,
+                ),
               ),
-            ),
-          ]),
+            ],
+            preset,
+          ),
         )
       : slots.criteria.map((criterion, index) =>
-          tableRow([
-            criterionCard(criterion, index, visualOf(criterion)),
-            ...slots.objects.map((object) =>
-              cellCard(
-                criterion,
-                cellOf(slots, object.id, criterion.id),
-                deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
-                visualOf(criterion),
+          tableRow(
+            [
+              criterionCard(criterion, index, preset, visualOf(criterion)),
+              ...slots.objects.map((object) =>
+                cellCard(
+                  criterion,
+                  cellOf(slots, object.id, criterion.id),
+                  deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
+                  visualOf(criterion),
+                  preset,
+                ),
               ),
-            ),
-          ]),
+            ],
+            preset,
+          ),
         );
 
   return stack(
     slots.title === undefined ? [header, ...rows] : [title(slots.title, 'left'), header, ...rows],
-    { grow: 1, padding: 24, gap: 8 },
+    { grow: 1, padding: preset.framePadding, gap: preset.rowGap },
   );
 }
 
-function composeDuel(slots: ComparisonSlots, encoding: 'text' | 'bar'): TreeNode {
+function composeDuel(
+  slots: ComparisonSlots,
+  encoding: 'text' | 'bar',
+  preset: ComparisonPreset,
+): TreeNode {
   const criterion = slots.criteria[0];
   if (criterion === undefined) throw new Error('duel needs a criterion');
   const visual = visualFor(slots, criterion, encoding);
@@ -720,29 +747,34 @@ function composeDuel(slots: ComparisonSlots, encoding: 'text' | 'bar'): TreeNode
   const columns = slots.objects.map((object, index) =>
     stack(
       [
-        objectCard(object, index),
+        objectCard(object, index, preset),
         cellCard(
           criterion,
           cellOf(slots, object.id, criterion.id),
           deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
           visual,
+          preset,
         ),
       ],
-      { gap: 8, grow: 1 },
+      { gap: preset.rowGap, grow: 1 },
     ),
   );
 
   return stack(
     [
       ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
-      criterionCard(criterion, 0, visual),
-      row(columns, { gap: 16, align: 'stretch' }),
+      criterionCard(criterion, 0, preset, visual),
+      row(columns, { gap: preset.splitGap, align: 'stretch' }),
     ],
-    { grow: 1, padding: 24, gap: 12 },
+    { grow: 1, padding: preset.framePadding, gap: preset.groupGap },
   );
 }
 
-function composePairwise(slots: ComparisonSlots, encoding: 'text' | 'bar'): TreeNode {
+function composePairwise(
+  slots: ComparisonSlots,
+  encoding: 'text' | 'bar',
+  preset: ComparisonPreset,
+): TreeNode {
   const criterion = slots.criteria[0];
   if (criterion === undefined) throw new Error('pairwise needs a criterion');
 
@@ -754,21 +786,22 @@ function composePairwise(slots: ComparisonSlots, encoding: 'text' | 'bar'): Tree
   const column = (object: ComparisonObject, index: number): TreeNode =>
     stack(
       [
-        objectCard(object, index),
+        objectCard(object, index, preset),
         cellCard(
           criterion,
           cellOf(slots, object.id, criterion.id),
           deltaFor(slots, criterion, cellOf(slots, object.id, criterion.id)),
           visual,
+          preset,
         ),
       ],
-      { gap: 8, grow: 1 },
+      { gap: preset.rowGap, grow: 1 },
     );
 
   return stack(
     [
       ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
-      criterionCard(criterion, 0, visual),
+      criterionCard(criterion, 0, preset, visual),
       row(
         [
           column(first, 0),
@@ -782,10 +815,10 @@ function composePairwise(slots: ComparisonSlots, encoding: 'text' | 'bar'): Tree
           ),
           column(second, 1),
         ],
-        { gap: 12, align: 'center' },
+        { gap: preset.groupGap, align: 'center' },
       ),
     ],
-    { grow: 1, padding: 24, gap: 12 },
+    { grow: 1, padding: preset.framePadding, gap: preset.groupGap },
   );
 }
 
@@ -793,6 +826,7 @@ function composeRanking(
   slots: ComparisonSlots,
   rankBy: string | undefined,
   encoding: 'text' | 'bar',
+  preset: ComparisonPreset,
 ): TreeNode {
   const criterion =
     rankBy === undefined
@@ -830,20 +864,23 @@ function composeRanking(
     if (previous === undefined || entry.rankValue !== previous) rank = index + 1;
     previous = entry.rankValue;
 
-    return tableRow([
-      badge(String(rank), 'accent'),
-      objectCard(entry.object, index, 'fill', 25),
-      cellCard(criterion, entry.value, deltaFor(slots, criterion, entry.value), visual),
-    ]);
+    return tableRow(
+      [
+        badge(String(rank), 'accent'),
+        objectCard(entry.object, index, preset, 'fill', 25),
+        cellCard(criterion, entry.value, deltaFor(slots, criterion, entry.value), visual, preset),
+      ],
+      preset,
+    );
   });
 
   return stack(
     [
       ...(slots.title === undefined ? [] : [title(slots.title, 'left')]),
-      criterionCard(criterion, 0, visual),
+      criterionCard(criterion, 0, preset, visual),
       ...rows,
     ],
-    { grow: 1, padding: 24, gap: 8 },
+    { grow: 1, padding: preset.framePadding, gap: preset.rowGap },
   );
 }
 
@@ -874,7 +911,11 @@ function resolveTradeoffAxes(
   return { x, y };
 }
 
-function composeTradeoff(slots: ComparisonSlots, composition: ComparisonComposition): TreeNode {
+function composeTradeoff(
+  slots: ComparisonSlots,
+  composition: ComparisonComposition,
+  preset: ComparisonPreset,
+): TreeNode {
   const { x, y } = resolveTradeoffAxes(slots, composition);
   const xRange = quantitativeRange(slots, x);
   const yRange = quantitativeRange(slots, y);
@@ -895,35 +936,39 @@ function composeTradeoff(slots: ComparisonSlots, composition: ComparisonComposit
         ...(composition.quadrants === 'mid' ? { quadrants: { x: 0.5, y: 0.5 } } : {}),
       }),
     ],
-    { grow: 1, padding: 24, gap: 16 },
+    { grow: 1, padding: preset.framePadding, gap: preset.splitGap },
   );
 }
 
 export interface BuiltComparison {
   readonly tree: TreeNode;
   readonly composition: ComparisonComposition;
+  readonly preset: ComparisonPresetId;
 }
 
 export function composeComparison(
   slots: ComparisonSlots,
   input: Partial<ComparisonComposition> = {},
+  presetId: ComparisonPresetId = 'plate',
 ): BuiltComparison {
   const composition = comparisonCompositionSchema.parse(input);
   const issues = validateComparisonComposition(slots, composition);
   if (issues.length > 0) throw new ComparisonCompositionError(issues);
 
+  const preset = COMPARISON_PRESETS[presetId];
+
   const tree =
     composition.view === 'duel'
-      ? composeDuel(slots, composition.valueEncoding)
+      ? composeDuel(slots, composition.valueEncoding, preset)
       : composition.view === 'pairwise'
-        ? composePairwise(slots, composition.valueEncoding)
+        ? composePairwise(slots, composition.valueEncoding, preset)
         : composition.view === 'ranking'
-          ? composeRanking(slots, composition.rankBy, composition.valueEncoding)
+          ? composeRanking(slots, composition.rankBy, composition.valueEncoding, preset)
           : composition.view === 'tradeoff'
-            ? composeTradeoff(slots, composition)
-            : composeTable(slots, composition.orientation, composition.valueEncoding);
+            ? composeTradeoff(slots, composition, preset)
+            : composeTable(slots, composition.orientation, composition.valueEncoding, preset);
 
-  return { tree, composition };
+  return { tree, composition, preset: presetId };
 }
 
 function collectPlots(node: TreeNode, found: TreePlot[]): void {

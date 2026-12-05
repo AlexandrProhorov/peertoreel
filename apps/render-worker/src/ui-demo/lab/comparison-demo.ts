@@ -4,6 +4,7 @@ import {
   type ComparisonComposition,
   type ComparisonSlots,
 } from '../scene-kit/relations/comparison.js';
+import type { ComparisonPresetId } from '../scene-kit/relations/style.js';
 import { treeIssues, treeNodeSchema, type TreeNode } from '../scene-kit/tree/schema.js';
 
 /**
@@ -220,9 +221,9 @@ const CASES: ReadonlyArray<{
   },
 ];
 
-export function buildComparisonDemo(): ComparisonDemoCase[] {
+export function buildComparisonDemo(preset: ComparisonPresetId = 'plate'): ComparisonDemoCase[] {
   return CASES.map((entry) => {
-    const { tree } = composeComparison(entry.slots, entry.composition);
+    const { tree } = composeComparison(entry.slots, entry.composition, preset);
     const issues = [...treeIssues(tree), ...comparisonContract(tree)];
 
     if (!treeNodeSchema.safeParse(tree).success) {
