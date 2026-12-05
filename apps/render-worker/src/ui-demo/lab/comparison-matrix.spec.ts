@@ -13,7 +13,18 @@ describe('comparison deterministic matrix', () => {
     expect(views).toEqual(new Set(['duel', 'table', 'pairwise', 'ranking', 'tradeoff']));
     expect(encodings).toEqual(new Set(['text', 'bar']));
     expect(fixtures).toEqual(
-      new Set(['mixed', 'three-quant', 'prices', 'levels', 'dates', 'flags', 'sizes', 'tradeoff']),
+      new Set([
+        'mixed',
+        'three-quant',
+        'prices',
+        'levels',
+        'dates',
+        'flags',
+        'sizes',
+        'tradeoff',
+        'six',
+        'long',
+      ]),
     );
   });
 
@@ -31,6 +42,16 @@ describe('comparison deterministic matrix', () => {
     for (const entry of matrix.invalid) {
       expect(entry.reasons.length, `${entry.fixture}/${entry.key}`).toBeGreaterThan(0);
     }
+  });
+
+  it('rejects a wide table with a typed capacity reason', () => {
+    const wide = matrix.invalid.find(
+      (entry) => entry.fixture === 'mixed' && entry.key.startsWith('table/objects-rows'),
+    );
+
+    expect(wide?.reasons).toContain(
+      'capacity: table supports at most 3 value columns, got 4; switch orientation or drop a criterion',
+    );
   });
 
   it('includes bars, quadrants and both table orientations', () => {

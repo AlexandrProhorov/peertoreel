@@ -33,6 +33,12 @@ const tariffs: ComparisonSlots = {
   reference: [{ criterionId: 'price', objectId: 'base' }],
 };
 
+const threeCriteria: ComparisonSlots = {
+  ...tariffs,
+  criteria: tariffs.criteria.slice(0, 3),
+  cells: tariffs.cells.filter((cell) => ['price', 'features', 'support'].includes(cell.criterionId)),
+};
+
 const prices: ComparisonSlots = {
   title: 'Цены',
   objects: [
@@ -182,7 +188,7 @@ describe('comparison data model', () => {
 describe('comparison compositions', () => {
   it('builds a table in both orientations', () => {
     for (const orientation of ['objects-rows', 'criteria-rows'] as const) {
-      const { tree } = composeComparison(tariffs, { view: 'table', orientation });
+      const { tree } = composeComparison(threeCriteria, { view: 'table', orientation });
 
       expect(treeIssues(tree), orientation).toEqual([]);
       expect(comparisonContract(tree), orientation).toEqual([]);
@@ -234,7 +240,7 @@ describe('comparison compositions', () => {
   });
 
   it('renders a quantitative text delta against the reference', () => {
-    const tree = composeComparison(tariffs, { view: 'table' }).tree;
+    const tree = composeComparison(tariffs, { view: 'table', orientation: 'criteria-rows' }).tree;
     expect(texts(tree).some((value) => value.startsWith('+500'))).toBe(true);
   });
 
@@ -244,14 +250,19 @@ describe('comparison compositions', () => {
   });
 
   it('encodes quantitative cells as bars on a shared scale', () => {
-    const tree = composeComparison(tariffs, { view: 'table', valueEncoding: 'bar' }).tree;
+    const tree = composeComparison(tariffs, {
+      view: 'table',
+      orientation: 'criteria-rows',
+      valueEncoding: 'bar',
+    }).tree;
     const found = bars(tree);
 
     expect(comparisonContract(tree)).toEqual([]);
     expect(found).toHaveLength(6);
-    expect(found.map((entry) => entry.ratio)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(found.map((entry) => entry.ratio)).toEqual([0, 1, 0, 1, 0, 1]);
     expect(found[0]?.referenceRatio).toBe(0);
-    expect(found[3]?.referenceRatio).toBe(0);
+    expect(found[1]?.referenceRatio).toBe(0);
+    expect(found[2]?.referenceRatio).toBeUndefined();
   });
 
   it('ranks with proportional bars', () => {
@@ -389,8 +400,102 @@ describe('comparison validation', () => {
   });
 
   it('is deterministic for the same slots and composition', () => {
-    expect(composeComparison(tariffs, { view: 'table' })).toEqual(
-      composeComparison(tariffs, { view: 'table' }),
+    expect(composeComparison(tariffs, { view: 'table', orientation: 'criteria-rows' })).toEqual(
+      composeComparison(tariffs, { view: 'table', orientation: 'criteria-rows' }),
     );
+  });
+});
+
+describe('comparison capacity', () => {
+  const six: ComparisonSlots = {
+    title: 'Шесть',
+    objects: [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+      { id: 'd', label: 'D' },
+      { id: 'e', label: 'E' },
+      { id: 'f', label: 'F' },
+    ],
+    criteria: [
+      { id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'lower' },
+      { id: 'features', label: 'Функции', kind: 'quantitative', unit: 'шт.', direction: 'higher' },
+    ],
+    cells: [
+      { objectId: 'a', criterionId: 'price', value: 0 },
+      { objectId: 'b', criterionId: 'price', value: 490 },
+      { objectId: 'c', criterionId: 'price', value: 990 },
+      { objectId: 'd', criterionId: 'price', value: 1990 },
+      { objectId: 'e', criterionId: 'price', value: 3990 },
+      { objectId: 'f', criterionId: 'price', value: 7990 },
+      { objectId: 'a', criterionId: 'features', value: 3 },
+      { objectId: 'b', criterionId: 'features', value: 10 },
+      { objectId: 'c', criterionId: 'features', value: 50 },
+      { objectId: 'd', criterionId: 'features', value: 100 },
+      { objectId: 'e', criterionId: 'features', value: 200 },
+      { objectId: 'f', criterionId: 'features', value: 400 },
+    ],
+  };
+
+  it('rejects a table with more than three value columns', () => {
+    expect(
+      validateComparisonComposition(tariffs, { view: 'table', orientation: 'objects-rows' }),
+    ).toContainEqual({
+      code: 'capacity',
+      message:
+        'table supports at most 3 value columns, got 4; switch orientation or drop a criterion',
+    });
+    expect(
+      validateComparisonComposition(tariffs, { view: 'table', orientation: 'criteria-rows' }),
+    ).toEqual([]);
+  });
+
+  it('rejects a ranking longer than four rows', () => {
+    expect(validateComparisonComposition(six, { view: 'ranking', rankBy: 'price' })).toContainEqual({
+      code: 'capacity',
+      message: 'ranking supports at most 4 objects, got 6',
+    });
+  });
+
+  it('allows six trade-off points', () => {
+    const built = composeComparison(six, { view: 'tradeoff', xBy: 'price', yBy: 'features' });
+    const found = plots(built.tree);
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.points).toHaveLength(6);
+    expect(comparisonContract(built.tree)).toEqual([]);
+  });
+
+  it('gives long values room for three lines', () => {
+    const long: ComparisonSlots = {
+      ...prices,
+      objects: [
+        { id: 'group', label: 'Групповой формат' },
+        { id: 'solo', label: 'Индивидуальный формат' },
+        { id: 'team', label: 'Team' },
+      ],
+      criteria: [
+        {
+          id: 'passport',
+          label: 'Документ',
+          kind: 'categorical',
+          categories: ['внутренний паспорт', 'загранпаспорт'],
+        },
+      ],
+      cells: [
+        { objectId: 'group', criterionId: 'passport', value: 'внутренний паспорт' },
+        { objectId: 'solo', criterionId: 'passport', value: 'внутренний паспорт' },
+        { objectId: 'team', criterionId: 'passport', value: 'загранпаспорт' },
+      ],
+      reference: [],
+    };
+
+    const tree = composeComparison(long, { view: 'table', orientation: 'criteria-rows' }).tree;
+    const limited: number[] = [];
+    walk(tree, (node) => {
+      if (node.type === 'text' && node.maxLines !== undefined) limited.push(node.maxLines);
+    });
+
+    expect(Math.max(...limited)).toBe(3);
   });
 });

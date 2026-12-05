@@ -133,9 +133,9 @@ function valueIssue(
 export const comparisonSlotsSchema = z
   .object({
     title: z.string().min(1).max(40).optional(),
-    objects: z.array(comparisonObjectSchema).min(2).max(4),
+    objects: z.array(comparisonObjectSchema).min(2).max(6),
     criteria: z.array(comparisonCriterionSchema).min(1).max(4),
-    cells: z.array(comparisonCellSchema).min(1).max(16),
+    cells: z.array(comparisonCellSchema).min(1).max(24),
     /** One base per criterion for text deltas. */
     reference: z.array(comparisonReferenceSchema).max(4).optional(),
   })
@@ -278,6 +278,17 @@ export type ComparisonCell = ComparisonSlots['cells'][number];
 export const COMPARISON_VIEWS = ['duel', 'table', 'pairwise', 'ranking', 'tradeoff'] as const;
 export const COMPARISON_ORIENTATIONS = ['objects-rows', 'criteria-rows'] as const;
 
+/**
+ * Declared capacities: a table keeps a readable header at four columns total
+ * (label + three value columns); a ranking row stays one line for four objects;
+ * a trade-off plot stays legible with six points.
+ */
+export const COMPARISON_CAPACITY = {
+  tableValueColumns: 3,
+  rankingObjects: 4,
+  tradeoffPoints: 6,
+} as const;
+
 export const comparisonCompositionSchema = z.object({
   view: z.enum(COMPARISON_VIEWS).default('table'),
   orientation: z.enum(COMPARISON_ORIENTATIONS).default('objects-rows'),
@@ -345,6 +356,24 @@ export function validateComparisonComposition(
         message: `a ${composition.view} needs exactly 2 objects × 1 criterion`,
       });
     }
+  }
+
+  if (composition.view === 'table') {
+    const columns =
+      composition.orientation === 'objects-rows' ? slots.criteria.length : slots.objects.length;
+    if (columns > COMPARISON_CAPACITY.tableValueColumns) {
+      issues.push({
+        code: 'capacity',
+        message: `table supports at most ${String(COMPARISON_CAPACITY.tableValueColumns)} value columns, got ${String(columns)}; switch orientation or drop a criterion`,
+      });
+    }
+  }
+
+  if (composition.view === 'ranking' && slots.objects.length > COMPARISON_CAPACITY.rankingObjects) {
+    issues.push({
+      code: 'capacity',
+      message: `ranking supports at most ${String(COMPARISON_CAPACITY.rankingObjects)} objects, got ${String(slots.objects.length)}`,
+    });
   }
 
   if (composition.view === 'ranking') {
@@ -574,7 +603,7 @@ function objectCard(
   width: 'fit' | 'fill' = 'fill',
   maxWidth?: number,
 ): TreeCard {
-  const children: TreeNode[] = [text(object.label, 'body', { maxLines: 2 })];
+  const children: TreeNode[] = [text(object.label, 'body', { maxLines: 3 })];
   if (object.note !== undefined) {
     children.push(text(object.note, 'caption', { color: 'muted', maxLines: 1 }));
   }
@@ -632,7 +661,7 @@ function cellCard(
   visual: ValueVisual,
   preset: ComparisonPreset,
 ): TreeCard {
-  const children: TreeNode[] = [text(formatValue(criterion, value), 'card', { maxLines: 2 })];
+  const children: TreeNode[] = [text(formatValue(criterion, value), 'card', { maxLines: 3 })];
   if (visual.encoding === 'bar' && visual.range !== undefined && criterion.kind === 'quantitative') {
     children.push(
       bar({
@@ -989,8 +1018,13 @@ export function comparisonContract(tree: TreeNode, _variation: TreeVariation = {
     if (plots.length !== 1) issues.push(`comparison needs one plot, got ${String(plots.length)}`);
     const plot = plots[0];
     if (plot !== undefined) {
-      if (plot.points.length < 2 || plot.points.length > 6) {
-        issues.push(`a trade-off plot needs 2–6 points, got ${String(plot.points.length)}`);
+      if (
+        plot.points.length < 2 ||
+        plot.points.length > COMPARISON_CAPACITY.tradeoffPoints
+      ) {
+        issues.push(
+          `a trade-off plot needs 2–${String(COMPARISON_CAPACITY.tradeoffPoints)} points, got ${String(plot.points.length)}`,
+        );
       }
       if (new Set(plot.points.map((point) => point.id)).size !== plot.points.length) {
         issues.push('trade-off points need unique ids');
@@ -1045,7 +1079,7 @@ export function comparisonContract(tree: TreeNode, _variation: TreeVariation = {
 }
 
 const twoByOne = { minUnits: 2, maxUnits: 2 } as const;
-const tableCapacity = { minUnits: 2, maxUnits: 16 } as const;
+const tableCapacity = { minUnits: 2, maxUnits: 12 } as const;
 const rankingCapacity = { minUnits: 2, maxUnits: 4 } as const;
 
 export const comparison: RelationModule<ComparisonSlots> = {
@@ -1068,7 +1102,8 @@ export const comparison: RelationModule<ComparisonSlots> = {
     },
     bars: {
       compose: (slots) =>
-        composeComparison(slots, { view: 'table', valueEncoding: 'bar' }).tree,
+        composeComparison(slots, { view: 'table', orientation: 'criteria-rows', valueEncoding: 'bar' })
+          .tree,
       capacity: tableCapacity,
     },
     pairwise: {

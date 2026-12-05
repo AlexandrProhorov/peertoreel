@@ -180,6 +180,70 @@ const TRADEOFF: ComparisonSlots = {
   ],
 };
 
+const SIX: ComparisonSlots = {
+  title: 'Шесть тарифов',
+  objects: [
+    { id: 'a', label: 'Старт' },
+    { id: 'b', label: 'Базовый' },
+    { id: 'c', label: 'Pro' },
+    { id: 'd', label: 'Team' },
+    { id: 'e', label: 'Бизнес' },
+    { id: 'f', label: 'Максимум' },
+  ],
+  criteria: [
+    { id: 'price', label: 'Цена', kind: 'quantitative', unit: '₽', direction: 'lower' },
+    { id: 'features', label: 'Функции', kind: 'quantitative', unit: 'шт.', direction: 'higher' },
+  ],
+  cells: [
+    { objectId: 'a', criterionId: 'price', value: 0 },
+    { objectId: 'b', criterionId: 'price', value: 490 },
+    { objectId: 'c', criterionId: 'price', value: 990 },
+    { objectId: 'd', criterionId: 'price', value: 1990 },
+    { objectId: 'e', criterionId: 'price', value: 3990 },
+    { objectId: 'f', criterionId: 'price', value: 7990 },
+    { objectId: 'a', criterionId: 'features', value: 3 },
+    { objectId: 'b', criterionId: 'features', value: 10 },
+    { objectId: 'c', criterionId: 'features', value: 50 },
+    { objectId: 'd', criterionId: 'features', value: 100 },
+    { objectId: 'e', criterionId: 'features', value: 200 },
+    { objectId: 'f', criterionId: 'features', value: 400 },
+  ],
+  reference: [{ criterionId: 'price', objectId: 'b' }],
+};
+
+const LONG: ComparisonSlots = {
+  title: 'Форматы курсов',
+  objects: [
+    { id: 'group', label: 'Групповой формат' },
+    { id: 'solo', label: 'Индивидуальный формат' },
+    { id: 'intense', label: 'Интенсив' },
+  ],
+  criteria: [
+    {
+      id: 'price',
+      label: 'Стоимость в месяц',
+      kind: 'quantitative',
+      unit: '₽',
+      direction: 'lower',
+    },
+    {
+      id: 'passport',
+      label: 'Документ для въезда',
+      kind: 'categorical',
+      categories: ['внутренний паспорт', 'загранпаспорт'],
+    },
+  ],
+  cells: [
+    { objectId: 'group', criterionId: 'price', value: 6900 },
+    { objectId: 'solo', criterionId: 'price', value: 14500 },
+    { objectId: 'intense', criterionId: 'price', value: 9800 },
+    { objectId: 'group', criterionId: 'passport', value: 'внутренний паспорт' },
+    { objectId: 'solo', criterionId: 'passport', value: 'внутренний паспорт' },
+    { objectId: 'intense', criterionId: 'passport', value: 'загранпаспорт' },
+  ],
+  reference: [{ criterionId: 'price', objectId: 'group' }],
+};
+
 const FIXTURES: readonly Fixture[] = [
   { id: 'mixed', slots: MIXED },
   { id: 'three-quant', slots: THREE_QUANT },
@@ -189,6 +253,8 @@ const FIXTURES: readonly Fixture[] = [
   { id: 'flags', slots: FLAGS },
   { id: 'sizes', slots: SIZES },
   { id: 'tradeoff', slots: TRADEOFF },
+  { id: 'six', slots: SIX },
+  { id: 'long', slots: LONG },
 ];
 
 export interface MatrixCase {
@@ -338,6 +404,13 @@ export function buildComparisonMatrix(): Matrix {
     quadrants: 'mid',
   });
   markStill('levels', { view: 'ranking', rankBy: 'level', valueEncoding: 'text' });
+  markStill('six', {
+    view: 'tradeoff',
+    xBy: 'price',
+    yBy: 'features',
+    quadrants: 'mid',
+  });
+  markStill('long', { view: 'table', orientation: 'criteria-rows', valueEncoding: 'text' });
 
   const scenes = cases.map((entry) => ({
     id: `c-${String(entry.index)}`,

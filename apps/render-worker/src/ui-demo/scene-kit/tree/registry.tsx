@@ -29,6 +29,13 @@ import {
   sizingStyle,
   textStyle,
 } from './style.js';
+import {
+  PLOT_LABEL_GAP,
+  PLOT_LABEL_LANE_STEP,
+  planPlotLabels,
+  plotLabelAnchor,
+  type PlotPointInFrame,
+} from './plot-labels.js';
 
 /**
  * Two registries and one walk.
@@ -154,6 +161,12 @@ const ELEMENTS: ElementRegistry = {
         unit === undefined ? '' : ` ${unit}`
       }`;
 
+    const inFrame: PlotPointInFrame[] = node.points.map((point) => ({
+      x: position(point.x, node.x.min, node.x.max),
+      y: position(point.y, node.y.min, node.y.max, true),
+    }));
+    const labelPlan = planPlotLabels(inFrame, inset);
+
     return (
       <div data-tree-plot="" style={styles.frame}>
         {node.quadrants === undefined ? null : (
@@ -173,13 +186,16 @@ const ELEMENTS: ElementRegistry = {
           </>
         )}
         {node.points.map((point, index) => {
-          const leftPercent = position(point.x, node.x.min, node.x.max);
-          const topPercent = position(point.y, node.y.min, node.y.max, true);
+          const frame = inFrame[index] ?? { x: 50, y: 50 };
+          const leftPercent = frame.x;
+          const topPercent = frame.y;
           const left = `${String(leftPercent)}%`;
           const top = `${String(topPercent)}%`;
-          const nearTop = topPercent < inset + 15;
-          const nearBottom = topPercent > 100 - inset - 15;
-          const below = nearTop ? true : nearBottom ? false : index % 2 === 0;
+          const placement = labelPlan[index] ?? { side: 'below', lane: 0 };
+          const below = placement.side === 'below';
+          const offset = PLOT_LABEL_GAP + placement.lane * PLOT_LABEL_LANE_STEP;
+          const anchor = plotLabelAnchor(leftPercent);
+          const transformX = anchor === 'left' ? '0%' : anchor === 'right' ? '-100%' : '-50%';
 
           return (
             <Fragment key={point.id}>
@@ -188,8 +204,10 @@ const ELEMENTS: ElementRegistry = {
                 style={{
                   ...styles.label,
                   left,
-                  top: below ? `calc(${top} + 12px)` : `calc(${top} - 12px)`,
-                  ...(below ? {} : { transform: 'translate(-50%, -100%)' }),
+                  top: below ? `calc(${top} + ${String(offset)}px)` : `calc(${top} - ${String(offset)}px)`,
+                  transform: below
+                    ? `translateX(${transformX})`
+                    : `translate(${transformX}, -100%)`,
                 }}
               >
                 {point.label}

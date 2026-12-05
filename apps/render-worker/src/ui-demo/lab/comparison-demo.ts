@@ -37,6 +37,17 @@ export const COMPARISON_TARIFFS: ComparisonSlots = {
   reference: [{ criterionId: 'price', objectId: 'base' }],
 };
 
+/** Three columns stay readable in `objects-rows`: label + three value columns. */
+const TABLE_THREE: ComparisonSlots = {
+  title: COMPARISON_TARIFFS.title,
+  objects: COMPARISON_TARIFFS.objects,
+  criteria: COMPARISON_TARIFFS.criteria.slice(0, 3),
+  cells: COMPARISON_TARIFFS.cells.filter((cell) =>
+    ['price', 'features', 'support'].includes(cell.criterionId),
+  ),
+  reference: COMPARISON_TARIFFS.reference,
+};
+
 const PRICE: ComparisonSlots = {
   title: 'Сравнение цен',
   objects: [
@@ -162,7 +173,7 @@ const CASES: ReadonlyArray<{
   {
     id: 'table',
     label: 'таблица по объектам',
-    slots: COMPARISON_TARIFFS,
+    slots: TABLE_THREE,
     composition: { view: 'table', orientation: 'objects-rows' },
   },
   {
