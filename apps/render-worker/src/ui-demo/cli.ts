@@ -111,6 +111,7 @@ function treeText(node: TreeNode): string {
     case 'line':
     case 'bar':
     case 'plot':
+    case 'spacer':
       return '';
     default:
       return node.children.map((child) => treeText(child)).join(' ');

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
 import { portal, stack, text } from '../scene-kit/frames/blocks.js';
+import { zoneGrid } from '../scene-kit/tree/zones.js';
 import type { FrameAnchor } from '../scene-kit/tree/anchor.js';
 import type { FrameAlign, FrameScale } from '../scene-kit/tree/placement.js';
 import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
@@ -62,9 +63,7 @@ const FORM_CASES: ReadonlyArray<Placement & { readonly id: string; readonly labe
   { id: 'feed-middle', label: 'лента по центру', anchor: 'middle', scale: 'full', align: 'start' },
   { id: 'feed-bottom', label: 'лента снизу', anchor: 'bottom', scale: 'full', align: 'start' },
   { id: 'feed-half-center', label: 'лента, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
-  { id: 'feed-half-start', label: 'лента, половина слева', anchor: 'middle', scale: 'half', align: 'start' },
   { id: 'feed-third-bottom', label: 'объект в нижней трети', anchor: 'bottom', scale: 'third', align: 'center' },
-  { id: 'split-half', label: 'сплит, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
   { id: 'receipt-half', label: 'чек, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
   { id: 'grid-half', label: 'сетка, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
 ];
@@ -117,6 +116,54 @@ function portalCases(): Case[] {
         ],
         { grow: 1, justify: 'between', gap: 16 },
       ),
+    },
+    {
+      id: 'zone-portal-caption',
+      label: 'зона: портал по центру, подпись снизу',
+      anchor: 'auto',
+      scale: 'full',
+      align: 'start',
+      key: 'zone/portal+caption',
+      tree: zoneGrid({
+        'middle-center': stack(
+          [
+            portal([text('1 568 ₽', 'headline', { align: 'center' })], {
+              label: 'portal',
+            }),
+          ],
+          { justify: 'center', align: 'center' },
+        ),
+        'bottom-center': stack(
+          [text('Списание за месяц', 'caption', { color: 'muted', align: 'center' })],
+          { justify: 'end' },
+        ),
+      }, { padding: 24 }),
+    },
+    {
+      id: 'zone-portal-corner',
+      label: 'зона: портал слева сверху, подпись справа снизу',
+      anchor: 'auto',
+      scale: 'full',
+      align: 'start',
+      key: 'zone/portal+corner',
+      tree: zoneGrid({
+        'top-start': stack(
+          [
+            portal(
+              [
+                text('Проверка', 'body'),
+                text('за минуту', 'caption', { color: 'muted' }),
+              ],
+              { label: 'portal' },
+            ),
+          ],
+          { justify: 'start' },
+        ),
+        'bottom-end': stack(
+          [text('Два подхода к отчёту', 'caption', { color: 'muted', align: 'end' })],
+          { justify: 'end' },
+        ),
+      }, { padding: 24 }),
     },
   ];
 }

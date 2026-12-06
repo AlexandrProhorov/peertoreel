@@ -93,6 +93,8 @@ export interface TreeGrid extends LayoutProps {
   readonly type: 'grid';
   /** Equal columns; the content is a list of peers, not a document. */
   readonly columns?: number;
+  /** Equal rows; used by the frame zone grid so cells keep thirds. */
+  readonly rows?: number;
 }
 
 export interface TreeOverlay extends LayoutProps {
@@ -182,6 +184,11 @@ export interface TreeBadge {
   readonly tone?: 'accent' | 'surface';
 }
 
+/** An empty cell in a zone grid: it holds a place, not content. */
+export interface TreeSpacer {
+  readonly type: 'spacer';
+}
+
 /**
  * A portal is a frame region that hosts one content block and presents it as an
  * object: a border, an optional label, and an optional shrink that behaves like
@@ -233,6 +240,7 @@ export interface TreeCard extends SizeProps {
 export type ElementNode =
   | TreeCard
   | TreePortal
+  | TreeSpacer
   | TreeText
   | TreeBadge
   | TreeIcon
@@ -249,14 +257,15 @@ export function isLayoutNode(node: TreeNode): node is LayoutNode {
 
 export function isLeafNode(
   node: TreeNode,
-): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar | TreePlot {
+): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar | TreePlot | TreeSpacer {
   return (
     node.type === 'text' ||
     node.type === 'icon' ||
     node.type === 'line' ||
     node.type === 'badge' ||
     node.type === 'bar' ||
-    node.type === 'plot'
+    node.type === 'plot' ||
+    node.type === 'spacer'
   );
 }
 
@@ -377,6 +386,7 @@ const gridSchema: z.ZodType<TreeGrid> = z.object({
   type: z.literal('grid'),
   ...layoutShape,
   columns: z.number().int().min(1).max(4).optional(),
+  rows: z.number().int().min(1).max(4).optional(),
 });
 
 const overlaySchema: z.ZodType<TreeOverlay> = z.object({
@@ -407,6 +417,8 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
+const spacerSchema: z.ZodType<TreeSpacer> = z.object({ type: z.literal('spacer') });
+
 const portalSchema: z.ZodType<TreePortal> = z.object({
   type: z.literal('portal'),
   label: z.string().min(1).max(24).optional(),
@@ -427,6 +439,7 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     overlaySchema,
     cardSchema,
     portalSchema,
+    spacerSchema,
     textSchema,
     badgeSchema,
     iconSchema,

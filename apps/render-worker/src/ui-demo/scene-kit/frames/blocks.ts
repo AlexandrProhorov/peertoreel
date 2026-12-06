@@ -15,6 +15,7 @@ import type {
   TreePlotPoint,
   TreePortal,
   TreeRow,
+  TreeSpacer,
   TreeStack,
   TreeText,
   TreeToken,
@@ -103,9 +104,14 @@ export function row(children: readonly TreeNode[], props: SpacingProps = {}): Tr
 
 export function grid(
   children: readonly TreeNode[],
-  props: SpacingProps & { readonly columns?: number } = {},
+  props: SpacingProps & { readonly columns?: number; readonly rows?: number } = {},
 ): TreeGrid {
   return { type: 'grid', children, ...props };
+}
+
+/** An empty grid cell; it holds a place, not content. */
+export function spacer(): TreeSpacer {
+  return { type: 'spacer' };
 }
 
 export interface CardProps extends SpacingProps {

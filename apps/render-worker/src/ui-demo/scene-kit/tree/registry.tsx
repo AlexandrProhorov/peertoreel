@@ -14,6 +14,7 @@ import type {
   TreePlot,
   TreePortal,
   TreeRow,
+  TreeSpacer,
   TreeStack,
   TreeText,
   TreeNode,
@@ -56,6 +57,7 @@ interface RenderContext {
 interface ElementRegistry {
   readonly card: (node: TreeCard, context: RenderContext) => ReactElement;
   readonly portal: (node: TreePortal, context: RenderContext) => ReactElement;
+  readonly spacer: (node: TreeSpacer, context: RenderContext) => ReactElement;
   readonly text: (node: TreeText, context: RenderContext) => ReactElement;
   readonly badge: (node: TreeBadge, context: RenderContext) => ReactElement;
   readonly icon: (node: TreeIcon, context: RenderContext) => ReactElement;
@@ -133,6 +135,7 @@ const ELEMENTS: ElementRegistry = {
       </div>
     );
   },
+  spacer: () => <div data-tree-spacer="" style={{ minWidth: 0, minHeight: 0 }} />,
   text: (node, context) => (
     <div
       data-tree-text=""
@@ -279,6 +282,8 @@ export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): React
       return ELEMENTS.card(node, context);
     case 'portal':
       return ELEMENTS.portal(node, context);
+    case 'spacer':
+      return ELEMENTS.spacer(node, context);
     case 'text':
       return ELEMENTS.text(node, context);
     case 'badge':

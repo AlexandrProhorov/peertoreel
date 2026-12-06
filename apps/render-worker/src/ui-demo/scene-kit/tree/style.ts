@@ -156,6 +156,9 @@ export function layoutStyle(node: LayoutNode): CSSProperties {
       ...base,
       display: 'grid',
       gridTemplateColumns: `repeat(${String(node.columns ?? 2)}, minmax(0, 1fr))`,
+      ...(node.rows === undefined
+        ? {}
+        : { gridTemplateRows: `repeat(${String(node.rows)}, minmax(0, 1fr))` }),
       alignItems: ALIGN[node.align ?? 'stretch'],
     };
   }
