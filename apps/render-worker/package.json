@@ -33,6 +33,7 @@
     "ui:lab-forms": "tsx src/ui-demo/lab/forms-cli.ts",
     "ui:lab-forms-experiment": "tsx src/ui-demo/lab/forms-experiment-cli.ts",
     "ui:lab-frames-experiment": "tsx src/ui-demo/lab/frames-experiment-cli.ts",
+    "ui:lab-series": "tsx src/ui-demo/lab/series-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
     
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",
