@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-06 | Кадр: масштаб `full/half/third` и выравнивание поверх формы; 10 кейсов, lint 0 | [2026-12-06-04](docs/sessions/2026-12/2026-12-06-04-frame-placement.md) |
 | 2026-12-06 | Forms experiment: модель пишет спеку; 23/24, 6 пар (бриф, форма), $0.0025; на каждом содержании сходится к одному скелету | [2026-12-06-03](docs/sessions/2026-12/2026-12-06-03-forms-experiment.md) |
 | 2026-12-06 | Frame engine: спека формы + компилятор; feed/split/receipt/grid как фикстуры; lint 0; 650 тестов | [2026-12-06-02](docs/sessions/2026-12/2026-12-06-02-frame-engine-forms.md) |
 | 2026-12-06 | Кадр: якорь `top/middle/bottom` поверх тех же relations; relations заморожены | [2026-12-06-01](docs/sessions/2026-12/2026-12-06-01-frame-anchor.md) |

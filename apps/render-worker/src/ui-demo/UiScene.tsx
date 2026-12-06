@@ -53,7 +53,15 @@ function Device({
     case 'spec':
       return <SpecRenderer scene={scene} theme={theme} />;
     case 'tree':
-      return <TreeScene tree={scene.tree} theme={theme} anchor={scene.anchor} />;
+      return (
+        <TreeScene
+          tree={scene.tree}
+          theme={theme}
+          anchor={scene.anchor}
+          scale={scene.scale}
+          align={scene.align}
+        />
+      );
   }
 }
 
