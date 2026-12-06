@@ -13,6 +13,7 @@ import type {
   TreeLine,
   TreePlot,
   TreePlotPoint,
+  TreePortal,
   TreeRow,
   TreeStack,
   TreeText,
@@ -121,4 +122,19 @@ export interface CardProps extends SpacingProps {
 /** The only element that hosts children: a plate with an inner layout. */
 export function card(children: readonly TreeNode[], props: CardProps = {}): TreeCard {
   return { type: 'card', children, ...props };
+}
+
+export interface PortalProps {
+  readonly label?: string;
+  readonly shrink?: number;
+  readonly padding?: number;
+  readonly gap?: number;
+  readonly grow?: number;
+  readonly width?: TreeWidth;
+  readonly maxWidth?: number;
+}
+
+/** A frame region that presents its content as an object, not as a reading. */
+export function portal(children: readonly TreeNode[], props: PortalProps = {}): TreePortal {
+  return { type: 'portal', children, ...props };
 }

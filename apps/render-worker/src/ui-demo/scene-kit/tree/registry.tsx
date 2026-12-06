@@ -12,6 +12,7 @@ import type {
   TreeLine,
   TreeOverlay,
   TreePlot,
+  TreePortal,
   TreeRow,
   TreeStack,
   TreeText,
@@ -26,6 +27,7 @@ import {
   layoutStyle,
   lineStyle,
   plotStyles,
+  portalStyle,
   sizingStyle,
   textStyle,
 } from './style.js';
@@ -53,6 +55,7 @@ interface RenderContext {
 
 interface ElementRegistry {
   readonly card: (node: TreeCard, context: RenderContext) => ReactElement;
+  readonly portal: (node: TreePortal, context: RenderContext) => ReactElement;
   readonly text: (node: TreeText, context: RenderContext) => ReactElement;
   readonly badge: (node: TreeBadge, context: RenderContext) => ReactElement;
   readonly icon: (node: TreeIcon, context: RenderContext) => ReactElement;
@@ -111,6 +114,25 @@ const ELEMENTS: ElementRegistry = {
       {renderChildren(node, context, node.layout === 'row')}
     </div>
   ),
+  portal: (node, context) => {
+    const styles = portalStyle(node, context.theme);
+    const content: CSSProperties = {
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      ...(node.shrink === undefined ? {} : { zoom: node.shrink }),
+    };
+
+    return (
+      <div
+        data-tree-box="portal"
+        style={{ ...styles.frame, ...sizingStyle(node, context.inRow) }}
+      >
+        {node.label === undefined ? null : <div style={styles.label}>{node.label}</div>}
+        <div style={content}>{renderChildren(node, context, false)}</div>
+      </div>
+    );
+  },
   text: (node, context) => (
     <div
       data-tree-text=""
@@ -255,6 +277,8 @@ export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): React
       return LAYOUTS.overlay(node, context);
     case 'card':
       return ELEMENTS.card(node, context);
+    case 'portal':
+      return ELEMENTS.portal(node, context);
     case 'text':
       return ELEMENTS.text(node, context);
     case 'badge':

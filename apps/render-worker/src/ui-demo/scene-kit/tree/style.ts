@@ -11,6 +11,7 @@ import type {
   TreeJustify,
   TreeLine,
   TreeText,
+  TreePortal,
 } from './schema.js';
 
 /**
@@ -52,6 +53,13 @@ export const TREE_STYLE = {
     labelSize: 18,
     axisSize: 18,
     inset: 8,
+  },
+  portal: {
+    radius: 16,
+    border: 1,
+    padding: 16,
+    gap: 8,
+    labelSize: 14,
   },
 } as const satisfies Record<string, Record<string, string | number>>;
 
@@ -167,6 +175,39 @@ export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
     borderRadius: node.radius ?? TREE_STYLE.card.radius,
     ...(node.marker === 'start' ? { borderLeft: `4px solid ${theme.accent}` } : {}),
     ...(node.marker === 'end' ? { borderRight: `4px solid ${theme.accent}` } : {}),
+  };
+}
+
+export interface PortalStyles {
+  readonly frame: CSSProperties;
+  readonly label: CSSProperties;
+}
+
+/** A placeholder chrome: dashed border, small label, content inside. */
+export function portalStyle(node: TreePortal, theme: UiTheme): PortalStyles {
+  const { radius, border, padding, gap, labelSize } = TREE_STYLE.portal;
+
+  return {
+    frame: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: node.gap ?? gap,
+      padding: node.padding ?? padding,
+      outline: `${String(border)}px dashed ${theme.accent}`,
+      borderRadius: radius,
+      boxSizing: 'border-box',
+      minWidth: 0,
+      overflow: 'hidden',
+    },
+    label: {
+      fontSize: labelSize,
+      lineHeight: 1.2,
+      fontFamily: FONT_FAMILY,
+      fontWeight: 600,
+      letterSpacing: '0.08em',
+      textTransform: 'uppercase',
+      color: theme.accent,
+    },
   };
 }
 

@@ -12,6 +12,9 @@ import {
  * are ready and layout has settled, then prints one JSON line that the CLI reads
  * from `onBrowserLog`. Rules live on the Node side and stay unit-testable.
  */
+
+/** Line-height rounding is not a visible spill; the rules document 4px. */
+const OVERFLOW_TOLERANCE = 4;
 /**
  * Layout rect: the element's untransformed box relative to the scene root.
  * `getBoundingClientRect` inflates boxes for rotated/scaled elements, which
@@ -57,11 +60,11 @@ function clippingOf(element: HTMLElement): { x: boolean; y: boolean } {
     const clipsX = style.overflowX !== 'visible';
     const clipsY = style.overflowY !== 'visible';
 
-    if (clipsX && node.scrollWidth > node.clientWidth + 1) {
+    if (clipsX && node.scrollWidth > node.clientWidth + OVERFLOW_TOLERANCE) {
       x = true;
     }
 
-    if (clipsY && node.scrollHeight > node.clientHeight + 1) {
+    if (clipsY && node.scrollHeight > node.clientHeight + OVERFLOW_TOLERANCE) {
       y = true;
     }
 
@@ -199,8 +202,8 @@ function measureDocument(): SceneMeasurement[] {
         kind: 'surface',
         name: 'tree-root',
         rect: rectOf(tree, root),
-        overflowX: tree.scrollWidth > tree.clientWidth + 1,
-        overflowY: tree.scrollHeight > tree.clientHeight + 1,
+        overflowX: tree.scrollWidth > tree.clientWidth + OVERFLOW_TOLERANCE,
+        overflowY: tree.scrollHeight > tree.clientHeight + OVERFLOW_TOLERANCE,
         contentHeight: tree.scrollHeight,
         boxHeight: tree.clientHeight,
         contentWidth: tree.scrollWidth,
@@ -213,8 +216,8 @@ function measureDocument(): SceneMeasurement[] {
         kind: 'surface',
         name: 'tree-box',
         rect: rectOf(box, root),
-        overflowX: box.scrollWidth > box.clientWidth + 1,
-        overflowY: box.scrollHeight > box.clientHeight + 1,
+        overflowX: box.scrollWidth > box.clientWidth + OVERFLOW_TOLERANCE,
+        overflowY: box.scrollHeight > box.clientHeight + OVERFLOW_TOLERANCE,
         contentHeight: box.scrollHeight,
         boxHeight: box.clientHeight,
         contentWidth: box.scrollWidth,

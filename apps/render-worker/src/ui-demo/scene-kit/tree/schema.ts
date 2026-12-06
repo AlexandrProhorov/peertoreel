@@ -183,6 +183,23 @@ export interface TreeBadge {
 }
 
 /**
+ * A portal is a frame region that hosts one content block and presents it as an
+ * object: a border, an optional label, and an optional shrink that behaves like
+ * a screenshot. It is a container, not a reading: its content may be a form, a
+ * relation snippet, text or an image.
+ */
+export interface TreePortal extends SizeProps {
+  readonly type: 'portal';
+  /** Placeholder chrome label; a real device frame is a later preset. */
+  readonly label?: string;
+  /** 0.5–1: scales the content like CSS `zoom`, layout included. */
+  readonly shrink?: number;
+  readonly padding?: number;
+  readonly gap?: number;
+  readonly children: readonly TreeNode[];
+}
+
+/**
  * A card is an element that hosts an inner layout. Its look (background,
  * radius, padding) comes from `style.ts`; it only names a theme role.
  */
@@ -215,6 +232,7 @@ export interface TreeCard extends SizeProps {
 
 export type ElementNode =
   | TreeCard
+  | TreePortal
   | TreeText
   | TreeBadge
   | TreeIcon
@@ -389,6 +407,18 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
+const portalSchema: z.ZodType<TreePortal> = z.object({
+  type: z.literal('portal'),
+  label: z.string().min(1).max(24).optional(),
+  shrink: z.number().min(0.5).max(1).optional(),
+  padding: spacingSchema.optional(),
+  gap: spacingSchema.optional(),
+  grow: z.number().min(1).max(10).optional(),
+  width: width.optional(),
+  maxWidth: maxWidth.optional(),
+  children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(3),
+});
+
 export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
   z.union([
     stackSchema,
@@ -396,6 +426,7 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     gridSchema,
     overlaySchema,
     cardSchema,
+    portalSchema,
     textSchema,
     badgeSchema,
     iconSchema,

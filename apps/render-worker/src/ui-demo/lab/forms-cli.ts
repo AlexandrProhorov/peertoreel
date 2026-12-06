@@ -1,14 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
+import { portal, stack, text } from '../scene-kit/frames/blocks.js';
 import type { FrameAnchor } from '../scene-kit/tree/anchor.js';
 import type { FrameAlign, FrameScale } from '../scene-kit/tree/placement.js';
-import { treeIssues } from '../scene-kit/tree/schema.js';
+import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
 import { compileForm } from '../scene-kit/forms/compile.js';
-import {
-  FEED_FORM,
-  GRID_FORM,
-  RECEIPT_FORM,
-} from '../scene-kit/forms/fixtures.js';
+import { FEED_FORM, GRID_FORM, RECEIPT_FORM } from '../scene-kit/forms/fixtures.js';
 import { formSpecSchema } from '../scene-kit/forms/spec.js';
 
 const OUT = 'out/lab-forms';
@@ -47,33 +44,85 @@ const SHORT_SPLIT = formSpecSchema.parse({
   },
 });
 
-interface PlacementCase {
-  readonly id: string;
-  readonly label: string;
+interface Placement {
   readonly anchor: FrameAnchor;
   readonly scale: FrameScale;
   readonly align: FrameAlign;
-  readonly spec: typeof FEED_FORM;
 }
 
-const CASES: readonly PlacementCase[] = [
-  { id: 'feed-top', label: 'лента сверху', anchor: 'top', scale: 'full', align: 'start', spec: FEED_FORM },
-  { id: 'feed-middle', label: 'лента по центру', anchor: 'middle', scale: 'full', align: 'start', spec: FEED_FORM },
-  { id: 'feed-bottom', label: 'лента снизу', anchor: 'bottom', scale: 'full', align: 'start', spec: FEED_FORM },
-  { id: 'feed-half-center', label: 'лента, половина по центру', anchor: 'middle', scale: 'half', align: 'center', spec: FEED_FORM },
-  { id: 'feed-half-start', label: 'лента, половина слева', anchor: 'middle', scale: 'half', align: 'start', spec: FEED_FORM },
-  { id: 'feed-half-end', label: 'лента, половина справа', anchor: 'middle', scale: 'half', align: 'end', spec: FEED_FORM },
-  { id: 'feed-third-bottom', label: 'объект в нижней трети', anchor: 'bottom', scale: 'third', align: 'center', spec: SHORT_FEED },
-  { id: 'split-half', label: 'сплит, половина по центру', anchor: 'middle', scale: 'half', align: 'center', spec: SHORT_SPLIT },
-  { id: 'receipt-half', label: 'чек, половина по центру', anchor: 'middle', scale: 'half', align: 'center', spec: RECEIPT_FORM },
-  { id: 'grid-half', label: 'сетка, половина по центру', anchor: 'middle', scale: 'half', align: 'center', spec: GRID_FORM },
+interface Case extends Placement {
+  readonly id: string;
+  readonly label: string;
+  readonly key: string;
+  readonly tree: TreeNode;
+}
+
+const FORM_CASES: ReadonlyArray<Placement & { readonly id: string; readonly label: string }> = [
+  { id: 'feed-top', label: 'лента сверху', anchor: 'top', scale: 'full', align: 'start' },
+  { id: 'feed-middle', label: 'лента по центру', anchor: 'middle', scale: 'full', align: 'start' },
+  { id: 'feed-bottom', label: 'лента снизу', anchor: 'bottom', scale: 'full', align: 'start' },
+  { id: 'feed-half-center', label: 'лента, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
+  { id: 'feed-half-start', label: 'лента, половина слева', anchor: 'middle', scale: 'half', align: 'start' },
+  { id: 'feed-third-bottom', label: 'объект в нижней трети', anchor: 'bottom', scale: 'third', align: 'center' },
+  { id: 'split-half', label: 'сплит, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
+  { id: 'receipt-half', label: 'чек, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
+  { id: 'grid-half', label: 'сетка, половина по центру', anchor: 'middle', scale: 'half', align: 'center' },
 ];
 
+function formSpecOf(id: string): typeof FEED_FORM {
+  switch (id) {
+    case 'split-half':
+      return SHORT_SPLIT;
+    case 'receipt-half':
+      return RECEIPT_FORM;
+    case 'grid-half':
+      return GRID_FORM;
+    case 'feed-third-bottom':
+      return SHORT_FEED;
+    default:
+      return FEED_FORM;
+  }
+}
+
+function formCases(): Case[] {
+  return FORM_CASES.map((entry) => {
+    const built = compileForm(formSpecOf(entry.id));
+
+    return { ...entry, key: built.key, tree: built.tree };
+  });
+}
+
+function portalCases(): Case[] {
+  const receipt = compileForm(RECEIPT_FORM).tree;
+  const shortSplit = compileForm(SHORT_SPLIT).tree;
+  const placement: Placement = { anchor: 'middle', scale: 'half', align: 'center' };
+
+  return [
+    {
+      id: 'portal-receipt',
+      label: 'портал: чек',
+      ...placement,
+      key: 'portal/receipt/reflow',
+      tree: portal([receipt], { label: 'portal' }),
+    },
+    {
+      id: 'portal-caption',
+      label: 'портал: сплит и подпись',
+      ...placement,
+      key: 'portal/split/caption',
+      tree: stack(
+        [
+          portal([shortSplit], { label: 'portal' }),
+          text('Два подхода к отчёту', 'caption', { color: 'muted' }),
+        ],
+        { grow: 1, justify: 'between', gap: 16 },
+      ),
+    },
+  ];
+}
+
 async function main(): Promise<void> {
-  const cases = CASES.map((entry) => ({
-    ...entry,
-    built: compileForm(entry.spec),
-  }));
+  const cases = [...formCases(), ...portalCases()];
   await mkdir(OUT, { recursive: true });
 
   const scenes = cases.map((entry) => ({
@@ -86,14 +135,14 @@ async function main(): Promise<void> {
     revealSec: 0.4,
     narration: entry.label,
     themeId: 'studio-dark',
-    tree: entry.built.tree,
+    tree: entry.tree,
   }));
 
   const stills = cases.map(
     (_, index) => index * SCENE_FRAMES + Math.round(SCENE_FRAMES * 0.75),
   );
   const broken = cases.flatMap((entry) =>
-    treeIssues(entry.built.tree).map((issue) => `${entry.id}: ${issue}`),
+    treeIssues(entry.tree).map((issue) => `${entry.id}: ${issue}`),
   );
 
   await writeFile(
@@ -112,11 +161,11 @@ async function main(): Promise<void> {
       {
         cases: cases.map((entry) => ({
           id: entry.id,
-          key: entry.built.key,
+          key: entry.key,
           anchor: entry.anchor,
           scale: entry.scale,
           align: entry.align,
-          issues: treeIssues(entry.built.tree),
+          issues: treeIssues(entry.tree),
         })),
         stills,
       },
