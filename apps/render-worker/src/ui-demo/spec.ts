@@ -2,6 +2,7 @@ import { derivedWordSchema } from '@peertoreel/contracts';
 import { z } from 'zod';
 import { ASSET_KEYS, resolveAsset } from './assets.js';
 import { compositionSpecSchema, parseComposition } from './scene-kit/composition.js';
+import { FRAME_ANCHORS } from './scene-kit/tree/anchor.js';
 import { frameIssues } from './scene-kit/tree/frames.js';
 import { treeIssues, treeNodeSchema, treeVariationSchema } from './scene-kit/tree/schema.js';
 import { lintQuality } from './scene-kit/quality.js';
@@ -285,6 +286,8 @@ export const treeSceneSchema = z
   .object({
     ...sceneBaseShape,
     device: z.literal('tree'),
+    /** Where the block sits inside the frame; `auto` keeps the relation's choice. */
+    anchor: z.enum(FRAME_ANCHORS).default('auto'),
     /** An optional frame contract the tree must satisfy. */
     frame: z.enum(['chat', 'push-list', 'comparison']).optional(),
     /** The model's choices inside the contract: accent side, avatar, title align. */

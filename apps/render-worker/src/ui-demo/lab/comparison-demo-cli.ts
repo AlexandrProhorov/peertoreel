@@ -30,6 +30,7 @@ async function main(): Promise<void> {
   const scenes = demo.map((entry) => ({
     id: entry.id,
     device: 'tree',
+    anchor: entry.anchor,
     durationSec: DURATION_SEC,
     revealSec: 0.4,
     narration: entry.label,

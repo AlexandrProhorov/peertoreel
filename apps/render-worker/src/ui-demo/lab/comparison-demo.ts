@@ -5,6 +5,7 @@ import {
   type ComparisonSlots,
 } from '../scene-kit/relations/comparison.js';
 import type { ComparisonPresetId } from '../scene-kit/relations/style.js';
+import type { FrameAnchor } from '../scene-kit/tree/anchor.js';
 import { treeIssues, treeNodeSchema, type TreeNode } from '../scene-kit/tree/schema.js';
 
 /**
@@ -159,6 +160,7 @@ export interface ComparisonDemoCase {
   readonly id: string;
   readonly label: string;
   readonly view: ComparisonComposition['view'];
+  readonly anchor: FrameAnchor;
   readonly slots: ComparisonSlots;
   readonly tree: TreeNode;
   readonly issues: string[];
@@ -167,66 +169,77 @@ export interface ComparisonDemoCase {
 const CASES: ReadonlyArray<{
   id: string;
   label: string;
+  anchor: FrameAnchor;
   slots: ComparisonSlots;
   composition: Partial<ComparisonComposition>;
 }> = [
   {
     id: 'table',
     label: 'таблица по объектам',
+    anchor: 'top',
     slots: TABLE_THREE,
     composition: { view: 'table', orientation: 'objects-rows' },
   },
   {
     id: 'table-transposed',
     label: 'таблица по критериям',
+    anchor: 'middle',
     slots: COMPARISON_TARIFFS,
     composition: { view: 'table', orientation: 'criteria-rows' },
   },
   {
     id: 'bars',
     label: 'таблица с барами',
+    anchor: 'bottom',
     slots: COMPARISON_TARIFFS,
     composition: { view: 'table', orientation: 'criteria-rows', valueEncoding: 'bar' },
   },
   {
     id: 'duel',
     label: 'дуэль',
+    anchor: 'middle',
     slots: PRICE,
     composition: { view: 'duel' },
   },
   {
     id: 'pairwise',
     label: 'парное',
+    anchor: 'top',
     slots: SUPPORT,
     composition: { view: 'pairwise' },
   },
   {
     id: 'ranking',
     label: 'рейтинг 4×1',
+    anchor: 'middle',
     slots: PRICES,
     composition: { view: 'ranking' },
   },
   {
     id: 'bars-ranking',
     label: 'рейтинг с барами',
+    anchor: 'bottom',
     slots: PRICES,
     composition: { view: 'ranking', valueEncoding: 'bar' },
   },
   {
     id: 'ranking-ordinal',
     label: 'рейтинг ordinal',
+    anchor: 'top',
     slots: LEVELS,
     composition: { view: 'ranking' },
   },
   {
     id: 'temporal',
     label: 'temporal delta',
+    anchor: 'middle',
     slots: DATES,
     composition: { view: 'table' },
   },
   {
     id: 'tradeoff',
     label: 'карта компромисса',
+    anchor: 'bottom',
     slots: TRADEOFF,
     composition: { view: 'tradeoff', quadrants: 'mid' },
   },
@@ -245,6 +258,7 @@ export function buildComparisonDemo(preset: ComparisonPresetId = 'plate'): Compa
       id: entry.id,
       label: entry.label,
       view: entry.composition.view ?? 'table',
+      anchor: entry.anchor,
       slots: entry.slots,
       tree,
       issues,
