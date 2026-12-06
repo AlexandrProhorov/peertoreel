@@ -78,7 +78,7 @@ function entryCard(item: FormItem, preset: TreePreset): TreeNode {
 }
 
 function entryRow(item: FormItem): TreeNode {
-  const children: TreeNode[] = [text(item.label, 'body', { maxLines: 1 })];
+  const children: TreeNode[] = [text(item.label, 'body', { maxLines: 2 })];
   if (item.value !== undefined) {
     children.push(text(item.value, 'card', { maxLines: 1 }));
   }
@@ -114,10 +114,7 @@ function frame(spec: FormSpec, flow: TreeNode): TreeNode {
   });
 }
 
-export function compileForm(spec: FormSpec): BuiltForm {
-  const issues = formIssues(spec);
-  if (issues.length > 0) throw new FormSpecError(issues);
-
+function buildBody(spec: FormSpec): BuiltForm {
   const units: CompositionUnit[] = spec.slots.items.map((item) => ({
     node: renderEntry(item, spec.composition),
   }));
@@ -131,8 +128,29 @@ export function compileForm(spec: FormSpec): BuiltForm {
   });
 
   return {
-    tree: frame(spec, flow),
+    tree: flow,
     composition: spec.composition,
     key: formKey(spec.composition),
+  };
+}
+
+/** The form without its frame: what a portal hosts as an object. */
+export function compileFormBody(spec: FormSpec): BuiltForm {
+  const issues = formIssues(spec);
+  if (issues.length > 0) throw new FormSpecError(issues);
+
+  return buildBody(spec);
+}
+
+export function compileForm(spec: FormSpec): BuiltForm {
+  const issues = formIssues(spec);
+  if (issues.length > 0) throw new FormSpecError(issues);
+
+  const body = buildBody(spec);
+
+  return {
+    tree: frame(spec, body.tree),
+    composition: body.composition,
+    key: body.key,
   };
 }

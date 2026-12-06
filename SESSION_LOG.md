@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-07 | Спека кадра: full/portal + зоны; модель 20/24, 7 кадров, $0.0041; lint 0 | [2026-12-07-03](docs/sessions/2026-12/2026-12-07-03-frame-spec.md) |
 | 2026-12-07 | Зоны 3×3: портал и текст в клетках, пустые клетки — spacer; lint 0; 665 тестов | [2026-12-07-02](docs/sessions/2026-12/2026-12-07-02-frame-zones.md) |
 | 2026-12-07 | Портал: контейнер объекта в кадре (рамка + label), чек и сплит внутри; lint 0; shrink экспериментальный | [2026-12-07-01](docs/sessions/2026-12/2026-12-07-01-portal-element.md) |
 | 2026-12-06 | Кадр: масштаб `full/half/third` и выравнивание поверх формы; 10 кейсов, lint 0 | [2026-12-06-04](docs/sessions/2026-12/2026-12-06-04-frame-placement.md) |
