@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-07 | FrameRoot: невидимый родитель, fill/object, роли focus/support/anchor; lint 0; 699 тестов | [2026-12-07-10](docs/sessions/2026-12/2026-12-07-10-frame-root.md) |
 | 2026-12-07 | Иерархия шрифтов: poster 120 → headline 64 → card 48 → body 38 → caption 30; lint 0 | [2026-12-07-09](docs/sessions/2026-12/2026-12-07-09-type-hierarchy.md) |
 | 2026-12-07 | Эталонные кадры по правилам: якорь, колонка истории, объект с подписью; lint 0 | [2026-12-07-08](docs/sessions/2026-12/2026-12-07-08-reference-rules.md) |
 | 2026-12-07 | Эталонные кадры: 11 штук, 1–3 блока в строках, 27 положений; lint 0; 690 тестов | [2026-12-07-07](docs/sessions/2026-12/2026-12-07-07-reference-frames.md) |

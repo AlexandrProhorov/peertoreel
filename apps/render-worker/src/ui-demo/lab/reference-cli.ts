@@ -4,6 +4,7 @@ import { emojiIcon, frameTitle, portal, stack, text } from '../scene-kit/frames/
 import { composeComparison, type ComparisonSlots } from '../scene-kit/relations/comparison.js';
 import { composeBubbles, type DialogueSlots } from '../scene-kit/relations/dialogue.js';
 import { compileForm, compileFormBody } from '../scene-kit/forms/compile.js';
+import { composeFrameRoot } from '../scene-kit/forms/frame-root.js';
 import { formSpecSchema } from '../scene-kit/forms/spec.js';
 import { FEED_FORM, GRID_FORM, RECEIPT_FORM } from '../scene-kit/forms/fixtures.js';
 import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
@@ -88,6 +89,13 @@ const receiptPortal = portal([compileFormBody(RECEIPT_TWO).tree], { label: 'port
 const receiptFourBody = compileFormBody(RECEIPT_FORM).tree;
 const comparisonPlot = composeComparison(COMPARISON_PAIR, { view: 'tradeoff' }).tree;
 
+const frame = (
+  space: 'fill' | 'object',
+  children: Array<{ node: TreeNode; role: 'focus' | 'support' | 'anchor' }>,
+  padding = 24,
+  gap = 16,
+): TreeNode => composeFrameRoot({ space, children, padding, gap }).tree;
+
 interface ReferenceCase {
   readonly id: string;
   readonly themeId: UiThemeId;
@@ -95,99 +103,126 @@ interface ReferenceCase {
 }
 
 const CASES: readonly ReferenceCase[] = [
-  { id: 'full-feed', themeId: 'studio-dark', tree: feed },
-  { id: 'full-grid', themeId: 'studio-dark', tree: grid },
-  { id: 'full-comparison', themeId: 'studio-dark', tree: comparisonTable },
+  { id: 'full-feed', themeId: 'studio-dark', tree: frame('fill', [{ node: feed, role: 'focus' }], 0, 0) },
+  { id: 'full-grid', themeId: 'studio-dark', tree: frame('fill', [{ node: grid, role: 'focus' }], 0, 0) },
+  {
+    id: 'full-comparison',
+    themeId: 'studio-dark',
+    tree: frame('fill', [{ node: comparisonTable, role: 'focus' }], 0, 0),
+  },
   {
     id: 'anchored-middle',
     themeId: 'studio-dark',
-    tree: stack(
-      [
-        frameTitle('Списание за списанием!!!', 'left'),
-        stack([portal([receiptFourBody], { label: 'portal' })], { grow: 1, justify: 'center' }),
-      ],
-      { grow: 1, padding: 24, gap: 16 },
-    ),
+    tree: frame('object', [
+      { node: frameTitle('Списание за списанием!!!', 'left'), role: 'anchor' },
+      { node: portal([receiptFourBody], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
+    ]),
   },
   {
     id: 'explained-block',
     themeId: 'studio-dark',
-    tree: stack(
-      [
-        frameTitle('Списание за списанием!!!', 'left'),
-        stack(
-          [
-            portal([receiptFourBody], { label: 'portal' }),
-            text('каждый платёж — отдельная строка', 'caption', { color: 'muted' }),
-          ],
-          { grow: 1, justify: 'center', gap: 16 },
-        ),
-      ],
-      { grow: 1, padding: 24, gap: 16 },
-    ),
+    tree: frame('object', [
+      { node: frameTitle('Списание за списанием!!!', 'left'), role: 'anchor' },
+      { node: portal([receiptFourBody], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
+      {
+        node: text('каждый платёж — отдельная строка', 'caption', { color: 'muted' }),
+        role: 'anchor',
+      },
+    ]),
   },
   {
     id: 'story-column',
     themeId: 'studio-dark',
-    tree: stack(
+    tree: frame(
+      'fill',
       [
-        frameTitle('Следи за финансами', 'left'),
-        receiptPortal,
-        comparisonPlot,
+        { node: frameTitle('Следи за финансами', 'left'), role: 'support' },
+        { node: receiptPortal, role: 'support' },
+        { node: comparisonPlot, role: 'focus' },
       ],
-      { grow: 1, padding: 24, gap: 24 },
+      24,
+      24,
     ),
   },
   {
     id: 'object-with-caption',
     themeId: 'studio-dark',
-    tree: stack(
-      [
-        stack(
-          [
-            portal([comparisonBars], { label: 'portal' }),
-            text('разница в цене', 'caption', { color: 'muted', align: 'end' }),
-          ],
-          { grow: 1, justify: 'center', gap: 12 },
-        ),
-      ],
-      { grow: 1, padding: 24 },
-    ),
+    tree: frame('object', [
+      { node: portal([comparisonBars], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
+      {
+        node: text('разница в цене', 'caption', { color: 'muted', align: 'end' }),
+        role: 'anchor',
+      },
+    ]),
   },
-  { id: 'full-dialogue', themeId: 'studio-dark', tree: dialogue },
+  {
+    id: 'full-dialogue',
+    themeId: 'studio-dark',
+    tree: frame('fill', [{ node: dialogue, role: 'focus' }], 0, 0),
+  },
   {
     id: 'number-lime',
     themeId: 'studio-lime',
-    tree: stack(
+    tree: frame(
+      'fill',
       [
-        text('подписка', 'caption', { color: 'muted' }),
-        text('1 568 ₽', 'display', { color: 'ink' }),
-        text('в месяц, без скрытых платежей', 'body', { color: 'ink' }),
+        {
+          role: 'focus',
+          node: stack(
+            [
+              text('подписка', 'caption', { color: 'muted' }),
+              text('1 568 ₽', 'display', { color: 'ink' }),
+              text('в месяц, без скрытых платежей', 'body', { color: 'ink' }),
+            ],
+            { grow: 1, padding: 64, gap: 16, justify: 'end' },
+          ),
+        },
       ],
-      { grow: 1, padding: 64, gap: 16, justify: 'end' },
+      0,
+      0,
     ),
   },
   {
     id: 'rocket-dark',
     themeId: 'studio-dark',
-    tree: stack(
+    tree: frame(
+      'fill',
       [
-        emojiIcon('🚀', 320),
-        text('моушн-графики', 'display', { color: 'ink', align: 'center' }),
-        text('реверс-инжиниринг в три шага', 'body', { color: 'muted', align: 'center' }),
+        {
+          role: 'focus',
+          node: stack(
+            [
+              emojiIcon('🚀', 320),
+              text('моушн-графики', 'display', { color: 'ink', align: 'center' }),
+              text('реверс-инжиниринг в три шага', 'body', { color: 'muted', align: 'center' }),
+            ],
+            { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
+          ),
+        },
       ],
-      { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
+      0,
+      0,
     ),
   },
   {
     id: 'quote-light',
     themeId: 'studio-light',
-    tree: stack(
+    tree: frame(
+      'fill',
       [
-        text('«Сделали за минуту»', 'display', { color: 'ink', align: 'center' }),
-        text('клиент, вторник', 'caption', { color: 'muted', align: 'center' }),
+        {
+          role: 'focus',
+          node: stack(
+            [
+              text('«Сделали за минуту»', 'display', { color: 'ink', align: 'center' }),
+              text('клиент, вторник', 'caption', { color: 'muted', align: 'center' }),
+            ],
+            { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
+          ),
+        },
       ],
-      { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
+      0,
+      0,
     ),
   },
 ];
