@@ -56,6 +56,11 @@ export function icon(name: UiAssetKey, size: number): TreeIcon {
   return { type: 'icon', name, size };
 }
 
+/** A large emoji as a subject; no asset key, no network. */
+export function emojiIcon(emoji: string, size: number): TreeIcon {
+  return { type: 'icon', emoji, size };
+}
+
 export function line(
   props: {
     readonly color?: TreeColor;

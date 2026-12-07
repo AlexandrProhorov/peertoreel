@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-07 | Визуальный язык: 3 кадра без карточек (лайм, цитата, ракета); lint 0; проблема была в словаре | [2026-12-07-06](docs/sessions/2026-12/2026-12-07-06-visual-language.md) |
 | 2026-12-07 | Матрица тел, первые 6: comparison/set/sequence × 2 тела, модель выбрала, lint 0, $0.0002 | [2026-12-07-05](docs/sessions/2026-12/2026-12-07-05-bodies-matrix.md) |
 | 2026-12-07 | Серия: правило без соседних повторов; модель дала 2 места и 3 повтора — разнообразие назначает код | [2026-12-07-04](docs/sessions/2026-12/2026-12-07-04-series-rule.md) |
 | 2026-12-07 | Спека кадра: full/portal + зоны; модель 20/24, 7 кадров, $0.0041; lint 0 | [2026-12-07-03](docs/sessions/2026-12/2026-12-07-03-frame-spec.md) |

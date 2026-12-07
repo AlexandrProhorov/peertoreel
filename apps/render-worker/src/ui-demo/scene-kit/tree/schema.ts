@@ -306,7 +306,7 @@ const iconSchema: z.ZodType<TreeIcon> = z
     type: z.literal('icon'),
     name: z.enum(ASSET_KEYS).optional(),
     emoji: z.string().min(1).max(8).optional(),
-    size: z.number().min(16).max(160),
+    size: z.number().min(16).max(480),
   })
   .refine((node) => node.name !== undefined || node.emoji !== undefined, {
     message: 'icon needs a name (3D emoji) or an emoji fallback',
