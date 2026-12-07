@@ -8,6 +8,15 @@ details live in `ROADMAP.md`; architectural decisions in ADR-0012 and ADR-0014.
   storyboard. Fixtures and topic-specific examples live in `packages/contracts` or CLI input,
   never as branches in the core render path (`render.ts`, `composition/`, components). Only the
   CLI shortcut `render-fixture` may import a fixture from contracts.
+- **Frame vocabulary.** A *node* is one element of the layout tree: a layout node
+  (`stack/row/grid/overlay`) or an element node
+  (`text/card/badge/icon/line/bar/plot/portal/spacer`). A *material* (`set`, `sequence`) owns
+  slots, capacity and a contract, not a layout; its definition lives under `relations/` because
+  it reuses the relation module shape. A *relation* (`dialogue`, `comparison`, …) owns a
+  composition. An *assembly* is a data record that composes a material (orientation, connection,
+  distribution, columns, `defaultForm`, `focal`, `numbered`); it is not a catalogue entry and has
+  no per-name code. A *unit form* (`entry/stat/row/accent`) is how one material unit is presented.
+  `formSpec`/`compileForm` is the legacy form path and must not grow. Source: `scene-kit/assemblies/`.
 - **Prove independence, don't assume it.** Keep `examples/custom-storyboard.json` as a real file
   that is not generated from a fixture. `render-storyboard --input examples/custom-storyboard.json`
   must work, and a boundary test must fail if `render.ts`, `composition/` or components import
