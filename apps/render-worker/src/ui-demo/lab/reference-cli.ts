@@ -6,7 +6,7 @@ import { composeBubbles, type DialogueSlots } from '../scene-kit/relations/dialo
 import { compileForm, compileFormBody } from '../scene-kit/forms/compile.js';
 import { composeFrameRoot } from '../scene-kit/forms/frame-root.js';
 import { formSpecSchema } from '../scene-kit/forms/spec.js';
-import { FEED_FORM, GRID_FORM, RECEIPT_FORM } from '../scene-kit/forms/fixtures.js';
+import { FEED_FORM, GRID_FORM } from '../scene-kit/forms/fixtures.js';
 import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
 import type { UiThemeId } from '../scene-kit/themes.js';
 
@@ -79,14 +79,8 @@ const comparisonTable = composeComparison(COMPARISON, {
   view: 'table',
   orientation: 'criteria-rows',
 }).tree;
-const comparisonBars = composeComparison(COMPARISON_PAIR, {
-  view: 'table',
-  orientation: 'criteria-rows',
-  valueEncoding: 'bar',
-}).tree;
 const dialogue = composeBubbles(DIALOGUE);
 const receiptPortal = portal([compileFormBody(RECEIPT_TWO).tree], { label: 'portal' });
-const receiptFourBody = compileFormBody(RECEIPT_FORM).tree;
 const comparisonPlot = composeComparison(COMPARISON_PAIR, { view: 'tradeoff' }).tree;
 
 const frame = (
@@ -111,26 +105,6 @@ const CASES: readonly ReferenceCase[] = [
     tree: frame('fill', [{ node: comparisonTable, role: 'focus' }], 0, 0),
   },
   {
-    id: 'anchored-middle',
-    themeId: 'studio-dark',
-    tree: frame('object', [
-      { node: frameTitle('Списание за списанием!!!', 'left'), role: 'anchor' },
-      { node: portal([receiptFourBody], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
-    ]),
-  },
-  {
-    id: 'explained-block',
-    themeId: 'studio-dark',
-    tree: frame('object', [
-      { node: frameTitle('Списание за списанием!!!', 'left'), role: 'anchor' },
-      { node: portal([receiptFourBody], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
-      {
-        node: text('каждый платёж — отдельная строка', 'caption', { color: 'muted' }),
-        role: 'anchor',
-      },
-    ]),
-  },
-  {
     id: 'story-column',
     themeId: 'studio-dark',
     tree: frame(
@@ -143,17 +117,6 @@ const CASES: readonly ReferenceCase[] = [
       24,
       24,
     ),
-  },
-  {
-    id: 'object-with-caption',
-    themeId: 'studio-dark',
-    tree: frame('object', [
-      { node: portal([comparisonBars], { label: 'portal', width: 'fill', maxWidth: 75 }), role: 'focus' },
-      {
-        node: text('разница в цене', 'caption', { color: 'muted', align: 'end' }),
-        role: 'anchor',
-      },
-    ]),
   },
   {
     id: 'full-dialogue',

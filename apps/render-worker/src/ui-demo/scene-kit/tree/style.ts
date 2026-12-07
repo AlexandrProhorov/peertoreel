@@ -426,6 +426,7 @@ export function sizingStyle(
     }
     if (node.width === undefined && node.grow !== undefined) style.flexGrow = node.grow;
   } else {
+    if (node.grow !== undefined) style.flexGrow = node.grow;
     if (node.width === 'fit') style.alignSelf = 'flex-start';
     if (node.width === 'fill') style.alignSelf = 'stretch';
   }

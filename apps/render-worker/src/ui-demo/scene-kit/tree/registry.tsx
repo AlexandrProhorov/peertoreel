@@ -120,8 +120,10 @@ const ELEMENTS: ElementRegistry = {
     const styles = portalStyle(node, context.theme);
     const content: CSSProperties = {
       minWidth: 0,
+      flexGrow: 1,
       display: 'flex',
       flexDirection: 'column',
+      justifyContent: 'center',
       ...(node.shrink === undefined ? {} : { zoom: node.shrink }),
     };
 

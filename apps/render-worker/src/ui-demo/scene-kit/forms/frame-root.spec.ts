@@ -27,15 +27,17 @@ describe('frame root', () => {
     }
   });
 
-  it('centres an anchored object and its sibling caption', () => {
+  it('centres an anchored object column and its sibling caption', () => {
     const spec: FrameRootSpec = { space: 'object', children: [focus, anchor] };
     const built = composeFrameRoot(spec);
 
     expect(treeIssues(built.tree)).toEqual([]);
-    expect(built.tree.type).toBe('stack');
-    if (built.tree.type !== 'stack') return;
+    expect(built.tree.type).toBe('row');
+    if (built.tree.type !== 'row') return;
     expect(built.tree.justify).toBe('center');
-    expect(built.tree.children).toHaveLength(2);
+    const group = built.tree.children[0];
+    expect(group?.type).toBe('stack');
+    if (group?.type === 'stack') expect(group.children).toHaveLength(2);
   });
 
   it('rejects an object without an anchor', () => {
@@ -52,6 +54,18 @@ describe('frame root', () => {
       code: 'role',
       message: 'an object frame has no support children; use an anchor or the focus',
     });
+  });
+
+  it('keeps captions that follow the focus in its band', () => {
+    const spec: FrameRootSpec = { space: 'fill', children: [support, focus, anchor] };
+    const built = composeFrameRoot(spec);
+
+    expect(built.tree.type).toBe('stack');
+    if (built.tree.type !== 'stack') return;
+    expect(built.tree.children).toHaveLength(2);
+    const cluster = built.tree.children[1];
+    expect(cluster?.type).toBe('stack');
+    if (cluster?.type === 'stack') expect(cluster.children).toHaveLength(2);
   });
 
   it('requires exactly one focus', () => {

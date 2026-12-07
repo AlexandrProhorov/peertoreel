@@ -1,4 +1,4 @@
-import { stack } from '../frames/blocks.js';
+import { row, stack } from '../frames/blocks.js';
 import type { TreeNode } from '../tree/schema.js';
 
 /**
@@ -94,21 +94,46 @@ export function composeFrameRoot(spec: FrameRootSpec): BuiltFrameRoot {
   const gap = spec.gap ?? 16;
 
   if (spec.space === 'object') {
-    // The whole group is content-sized and centred; the leftover is the declared air.
+    // One centred column: all children share its width, the leftover is the declared air.
+    const group = stack(
+      spec.children.map((child) => child.node),
+      { width: 'fill', maxWidth: 75, gap, align: 'stretch' },
+    );
+
     return {
-      tree: stack(
-        spec.children.map((child) => child.node),
-        { grow: 1, padding, gap, justify: 'center', align: 'center' },
-      ),
+      tree: row([group], { grow: 1, padding, justify: 'center', align: 'center' }),
       space: 'object',
     };
   }
 
-  const children = spec.children.map((child) =>
-    child.role === 'focus'
-      ? stack([child.node], { grow: 1, justify: 'center', align: 'stretch' })
-      : child.node,
-  );
+  const children: TreeNode[] = [];
+  for (let index = 0; index < spec.children.length; index += 1) {
+    const child = spec.children[index];
+    if (child === undefined) continue;
+
+    if (child.role !== 'focus') {
+      children.push(child.node);
+      continue;
+    }
+
+    // The focus owns the leftover height; captions that follow it stay in its band.
+    const trailing: TreeNode[] = [];
+    while (spec.children[index + 1]?.role === 'anchor') {
+      const next = spec.children[index + 1];
+      if (next === undefined) break;
+      trailing.push(next.node);
+      index += 1;
+    }
+
+    children.push(
+      stack([child.node, ...trailing], {
+        grow: 1,
+        justify: 'center',
+        align: 'stretch',
+        ...(trailing.length === 0 ? {} : { gap }),
+      }),
+    );
+  }
 
   return {
     tree: stack(children, { grow: 1, padding, gap }),
