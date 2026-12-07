@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-07 | Откат растяжений: блоки естественного размера, title в верхней зоне; lint 0; 700 тестов | [2026-12-07-12](docs/sessions/2026-12/2026-12-07-12-no-stretch.md) |
 | 2026-12-07 | Пространство: центрирование object, подпись в полосе фокуса, 8 кадров из 2–3 блоков; lint 0 | [2026-12-07-11](docs/sessions/2026-12/2026-12-07-11-space-correction.md) |
 | 2026-12-07 | FrameRoot: невидимый родитель, fill/object, роли focus/support/anchor; lint 0; 699 тестов | [2026-12-07-10](docs/sessions/2026-12/2026-12-07-10-frame-root.md) |
 | 2026-12-07 | Иерархия шрифтов: poster 120 → headline 64 → card 48 → body 38 → caption 30; lint 0 | [2026-12-07-09](docs/sessions/2026-12/2026-12-07-09-type-hierarchy.md) |

@@ -4,7 +4,6 @@ import { emojiIcon, frameTitle, portal, stack, text } from '../scene-kit/frames/
 import { composeComparison, type ComparisonSlots } from '../scene-kit/relations/comparison.js';
 import { composeBubbles, type DialogueSlots } from '../scene-kit/relations/dialogue.js';
 import { compileForm, compileFormBody } from '../scene-kit/forms/compile.js';
-import { composeFrameRoot } from '../scene-kit/forms/frame-root.js';
 import { formSpecSchema } from '../scene-kit/forms/spec.js';
 import { FEED_FORM, GRID_FORM } from '../scene-kit/forms/fixtures.js';
 import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
@@ -12,7 +11,8 @@ import type { UiThemeId } from '../scene-kit/themes.js';
 
 /**
  * Reference frames, assembled by hand: everything the engine has, at its best.
- * Forms, comparison, dialogue, portal, rows, themes and display type.
+ * No stretching and no compressing: every block keeps its natural size, the
+ * frame title always sits in the top zone.
  */
 
 const OUT = 'out/lab-reference';
@@ -83,12 +83,8 @@ const dialogue = composeBubbles(DIALOGUE);
 const receiptPortal = portal([compileFormBody(RECEIPT_TWO).tree], { label: 'portal' });
 const comparisonPlot = composeComparison(COMPARISON_PAIR, { view: 'tradeoff' }).tree;
 
-const frame = (
-  space: 'fill' | 'object',
-  children: Array<{ node: TreeNode; role: 'focus' | 'support' | 'anchor' }>,
-  padding = 24,
-  gap = 16,
-): TreeNode => composeFrameRoot({ space, children, padding, gap }).tree;
+const caption = (value: string): TreeNode =>
+  text(value, 'caption', { color: 'muted' });
 
 interface ReferenceCase {
   readonly id: string;
@@ -97,95 +93,76 @@ interface ReferenceCase {
 }
 
 const CASES: readonly ReferenceCase[] = [
-  { id: 'full-feed', themeId: 'studio-dark', tree: frame('fill', [{ node: feed, role: 'focus' }], 0, 0) },
-  { id: 'full-grid', themeId: 'studio-dark', tree: frame('fill', [{ node: grid, role: 'focus' }], 0, 0) },
+  { id: 'full-feed', themeId: 'studio-dark', tree: feed },
+  { id: 'full-grid', themeId: 'studio-dark', tree: grid },
+  { id: 'full-comparison', themeId: 'studio-dark', tree: comparisonTable },
   {
-    id: 'full-comparison',
+    id: 'anchored-middle',
     themeId: 'studio-dark',
-    tree: frame('fill', [{ node: comparisonTable, role: 'focus' }], 0, 0),
+    tree: stack([frameTitle('Списание за списанием!!!', 'left'), receiptPortal], {
+      grow: 1,
+      padding: 24,
+      gap: 16,
+    }),
+  },
+  {
+    id: 'explained-block',
+    themeId: 'studio-dark',
+    tree: stack(
+      [
+        frameTitle('Списание за списанием!!!', 'left'),
+        receiptPortal,
+        caption('каждый платёж — отдельная строка'),
+      ],
+      { grow: 1, padding: 24, gap: 16 },
+    ),
   },
   {
     id: 'story-column',
     themeId: 'studio-dark',
-    tree: frame(
-      'fill',
+    tree: stack(
       [
-        { node: frameTitle('Следи за финансами', 'left'), role: 'support' },
-        { node: receiptPortal, role: 'support' },
-        { node: comparisonPlot, role: 'focus' },
+        frameTitle('Следи за финансами', 'left'),
+        receiptPortal,
+        comparisonPlot,
       ],
-      24,
-      24,
+      { grow: 1, padding: 24, gap: 24 },
     ),
   },
-  {
-    id: 'full-dialogue',
-    themeId: 'studio-dark',
-    tree: frame('fill', [{ node: dialogue, role: 'focus' }], 0, 0),
-  },
+  { id: 'full-dialogue', themeId: 'studio-dark', tree: dialogue },
   {
     id: 'number-lime',
     themeId: 'studio-lime',
-    tree: frame(
-      'fill',
+    tree: stack(
       [
-        {
-          role: 'focus',
-          node: stack(
-            [
-              text('подписка', 'caption', { color: 'muted' }),
-              text('1 568 ₽', 'display', { color: 'ink' }),
-              text('в месяц, без скрытых платежей', 'body', { color: 'ink' }),
-            ],
-            { grow: 1, padding: 64, gap: 16, justify: 'end' },
-          ),
-        },
+        text('подписка', 'caption', { color: 'muted' }),
+        text('1 568 ₽', 'display', { color: 'ink' }),
+        text('в месяц, без скрытых платежей', 'body', { color: 'ink' }),
       ],
-      0,
-      0,
+      { grow: 1, padding: 64, gap: 16, justify: 'end' },
     ),
   },
   {
     id: 'rocket-dark',
     themeId: 'studio-dark',
-    tree: frame(
-      'fill',
+    tree: stack(
       [
-        {
-          role: 'focus',
-          node: stack(
-            [
-              emojiIcon('🚀', 320),
-              text('моушн-графики', 'display', { color: 'ink', align: 'center' }),
-              text('реверс-инжиниринг в три шага', 'body', { color: 'muted', align: 'center' }),
-            ],
-            { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
-          ),
-        },
+        emojiIcon('🚀', 320),
+        text('моушн-графики', 'display', { color: 'ink', align: 'center' }),
+        text('реверс-инжиниринг в три шага', 'body', { color: 'muted', align: 'center' }),
       ],
-      0,
-      0,
+      { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
     ),
   },
   {
     id: 'quote-light',
     themeId: 'studio-light',
-    tree: frame(
-      'fill',
+    tree: stack(
       [
-        {
-          role: 'focus',
-          node: stack(
-            [
-              text('«Сделали за минуту»', 'display', { color: 'ink', align: 'center' }),
-              text('клиент, вторник', 'caption', { color: 'muted', align: 'center' }),
-            ],
-            { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
-          ),
-        },
+        text('«Сделали за минуту»', 'display', { color: 'ink', align: 'center' }),
+        text('клиент, вторник', 'caption', { color: 'muted', align: 'center' }),
       ],
-      0,
-      0,
+      { grow: 1, padding: 64, gap: 24, justify: 'center', align: 'center' },
     ),
   },
 ];
