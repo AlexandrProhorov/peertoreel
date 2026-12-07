@@ -468,7 +468,7 @@ export type TreeVariation = z.infer<typeof treeVariationSchema>;
  * wrappers (root, rail row, body stack, distribution row) are counted together
  * with the two visual plates (group, reply).
  */
-export const TREE_MAX_DEPTH = 7;
+export const TREE_MAX_DEPTH = 8;
 
 /** Structural rules the schema cannot express with a single node. */
 export function treeIssues(node: TreeNode, depth = 1): string[] {
