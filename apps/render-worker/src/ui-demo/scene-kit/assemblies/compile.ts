@@ -100,6 +100,11 @@ function checkShape(
   if (spec.orientation === 'grid') {
     if (spec.columns === undefined) {
       issues.push({ code: 'missing', message: 'a grid assembly needs columns 2–3' });
+    } else if (count % spec.columns !== 0) {
+      issues.push({
+        code: 'incompatible',
+        message: 'a grid must fill its rows: columns must divide the unit count',
+      });
     }
     if (spec.connection !== 'none') {
       issues.push({ code: 'incompatible', message: 'a grid assembly has no connector' });
@@ -121,6 +126,13 @@ function checkShape(
     issues.push({
       code: 'incompatible',
       message: `a horizontal assembly has no ${spec.connection} connector`,
+    });
+  }
+
+  if (material.reading === 'ordered' && spec.orientation !== 'vertical') {
+    issues.push({
+      code: 'incompatible',
+      message: 'an ordered material reads vertically',
     });
   }
 
@@ -167,6 +179,12 @@ function checkShape(
   for (const [index, unit] of units.entries()) {
     if (formAt(spec, index) !== 'stat') continue;
     const value = statValue(unit);
+    if (!/\d/u.test(value)) {
+      issues.push({
+        code: 'incompatible',
+        message: `a stat value needs a number, got "${value}"`,
+      });
+    }
     if (value.length > STAT_LIMIT) {
       issues.push({
         code: 'capacity',

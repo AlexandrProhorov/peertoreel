@@ -247,6 +247,21 @@ describe('assembly compiler', () => {
     );
   });
 
+  it('rejects a non-vertical composition of an ordered material', () => {
+    expect(
+      issuesOf(
+        spec({
+          material: 'sequence',
+          orientation: 'grid',
+          connection: 'none',
+          columns: 2,
+          focal: { index: 0, form: 'stat' },
+        }),
+        sequenceSlots(),
+      ),
+    ).toContain('incompatible: an ordered material reads vertically');
+  });
+
   it('rejects numbers on an equal material', () => {
     expect(issuesOf(spec({ numbered: true }), setSlots())).toContain(
       'incompatible: only an ordered material numbers its units',
@@ -260,6 +275,20 @@ describe('assembly compiler', () => {
         setSlots(),
       ),
     ).toContain('missing: a grid assembly needs columns 2–3');
+  });
+
+  it('rejects a grid that leaves an orphan cell', () => {
+    expect(
+      issuesOf(
+        spec({
+          orientation: 'grid',
+          connection: 'none',
+          columns: 3,
+          focal: { index: 0, form: 'accent' },
+        }),
+        setSlots(4),
+      ),
+    ).toContain('incompatible: a grid must fill its rows: columns must divide the unit count');
   });
 
   it('rejects a connector on a horizontal composition', () => {
@@ -290,6 +319,19 @@ describe('assembly compiler', () => {
 
     expect(issuesOf(spec({ defaultForm: 'row', focal: { index: 0, form: 'accent' } }), slots)).toContain(
       'missing: a row unit form needs a value on every unit (missing: Итого)',
+    );
+  });
+
+  it('rejects a stat value without a number', () => {
+    const slots: MaterialSlots = {
+      items: [
+        { title: 'Доступ', note: 'из любой страны' },
+        { title: 'Бэкап', note: '24 часа' },
+      ],
+    };
+
+    expect(issuesOf(spec({ focal: { index: 0, form: 'stat' } }), slots)).toContain(
+      'incompatible: a stat value needs a number, got "из любой страны"',
     );
   });
 

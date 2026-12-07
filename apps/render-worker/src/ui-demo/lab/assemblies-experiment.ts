@@ -85,8 +85,8 @@ function menu(): string {
     `- connection: ${COMPOSITION_AXES.connection.join(' | ')} (divider и rail только vertical; horizontal и grid без связки)`,
     `- distribution: ${COMPOSITION_AXES.distribution.join(' | ')} (grid всегда start)`,
     '- columns: 2 | 3 (только grid, обязателен)',
-    `- defaultForm: ${DEFAULT_UNIT_FORMS.join(' | ')} — форма единицы для всех элементов`,
-    `- focal: {"index": 0..N-1, "form": ${FOCAL_UNIT_FORMS.join(' | ')}} — один фокусный элемент; форма отличается от defaultForm`,
+    `- defaultForm: ${DEFAULT_UNIT_FORMS.join(' | ')} — форма единицы для всех элементов; stat только для значения с числом`,
+    `- focal: {"index": 0..N-1, "form": ${FOCAL_UNIT_FORMS.join(' | ')}} — один фокусный элемент; форма отличается от defaultForm; stat только для значения с числом`,
     '- numbered: true (только sequence)',
   ].join('\n');
 }

@@ -36,6 +36,7 @@
     "ui:lab-series": "tsx src/ui-demo/lab/series-cli.ts",
     "ui:lab-bodies": "tsx src/ui-demo/lab/bodies-cli.ts",
     "ui:lab-assemblies": "tsx src/ui-demo/lab/assemblies-cli.ts",
+    "ui:lab-assemblies-series": "tsx src/ui-demo/lab/assemblies-series-cli.ts",
     "ui:lab-visual": "tsx src/ui-demo/lab/visual-cli.ts",
     "ui:lab-reference": "tsx src/ui-demo/lab/reference-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",

@@ -17,6 +17,9 @@ details live in `ROADMAP.md`; architectural decisions in ADR-0012 and ADR-0014.
   distribution, columns, `defaultForm`, `focal`, `numbered`); it is not a catalogue entry and has
   no per-name code. A *unit form* (`entry/stat/row/accent`) is how one material unit is presented.
   `formSpec`/`compileForm` is the legacy form path and must not grow. Source: `scene-kit/assemblies/`.
+- **Series variety is code-owned.** The model writes content and may propose one assembly;
+  `scene-kit/assemblies/series.ts` assigns the series: seeded shuffle-bag, no adjacent visual
+  repeats, orientation balance. Do not let the model choose the order of a series.
 - **Prove independence, don't assume it.** Keep `examples/custom-storyboard.json` as a real file
   that is not generated from a fixture. `render-storyboard --input examples/custom-storyboard.json`
   must work, and a boundary test must fail if `render.ts`, `composition/` or components import
