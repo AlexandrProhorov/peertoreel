@@ -43,6 +43,11 @@ export function text(value: string, token: TreeToken, props: TextProps = {}): Tr
   return { type: 'text', value, token, ...props };
 }
 
+/** The frame title: one per frame, the largest type in the composition. */
+export function frameTitle(value: string, align: 'left' | 'center'): TreeText {
+  return text(value, 'poster', { color: 'ink', align, maxLines: 2, role: 'title' });
+}
+
 /** The frame title: marked by meaning, so a contract does not guess from a token. */
 export function title(value: string, align: 'left' | 'center'): TreeText {
   return text(value, 'headline', { color: 'ink', align, maxLines: 2, role: 'title' });

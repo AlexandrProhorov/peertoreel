@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
-import { emojiIcon, portal, stack, text, title } from '../scene-kit/frames/blocks.js';
+import { emojiIcon, frameTitle, portal, stack, text } from '../scene-kit/frames/blocks.js';
 import { composeComparison, type ComparisonSlots } from '../scene-kit/relations/comparison.js';
 import { composeBubbles, type DialogueSlots } from '../scene-kit/relations/dialogue.js';
 import { compileForm, compileFormBody } from '../scene-kit/forms/compile.js';
@@ -103,7 +103,7 @@ const CASES: readonly ReferenceCase[] = [
     themeId: 'studio-dark',
     tree: stack(
       [
-        title('Списание за списанием!!!', 'left'),
+        frameTitle('Списание за списанием!!!', 'left'),
         stack([portal([receiptFourBody], { label: 'portal' })], { grow: 1, justify: 'center' }),
       ],
       { grow: 1, padding: 24, gap: 16 },
@@ -114,7 +114,7 @@ const CASES: readonly ReferenceCase[] = [
     themeId: 'studio-dark',
     tree: stack(
       [
-        title('Списание за списанием!!!', 'left'),
+        frameTitle('Списание за списанием!!!', 'left'),
         stack(
           [
             portal([receiptFourBody], { label: 'portal' }),
@@ -131,7 +131,7 @@ const CASES: readonly ReferenceCase[] = [
     themeId: 'studio-dark',
     tree: stack(
       [
-        title('Следи за финансами', 'left'),
+        frameTitle('Следи за финансами', 'left'),
         receiptPortal,
         comparisonPlot,
       ],

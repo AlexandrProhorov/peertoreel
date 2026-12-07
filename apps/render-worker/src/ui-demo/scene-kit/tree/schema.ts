@@ -34,7 +34,7 @@ export const TREE_COLORS = [
   'background',
 ] as const;
 
-export const TREE_TOKENS = ['display', 'headline', 'card', 'body', 'caption'] as const;
+export const TREE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'caption'] as const;
 
 /** The two kinds of node; a frame is a tree of both, never a third kind. */
 export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
@@ -271,6 +271,7 @@ export function isLeafNode(
 
 /** A token owns how much copy fits its role; a longer line is a content error. */
 const TEXT_LIMITS: Record<TreeToken, number> = {
+  poster: 28,
   display: 24,
   headline: 40,
   card: 56,

@@ -217,7 +217,7 @@ export function fallbackScene(
           layout: { x: 72, y: 800, width: 936, height: 236 },
           params: {
             text: title,
-            token: 'card',
+            token: 'headline',
             tone: 'ink',
             weight: 600,
             align: 'left',
