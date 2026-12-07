@@ -18,10 +18,6 @@ const OUT = 'out/lab-bodies';
 const DURATION_SEC = 3;
 const SCENE_FRAMES = DURATION_SEC * SCENE_FPS;
 
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function main(): Promise<void> {
   loadEnv({ path: fileURLToPath(new URL('../../../../../.env', import.meta.url)), quiet: true });
   await mkdir(OUT, { recursive: true });
@@ -74,7 +70,7 @@ async function main(): Promise<void> {
     (_, index) => index * SCENE_FRAMES + Math.round(SCENE_FRAMES * 0.75),
   );
 
-  const scenes = frames.map((entry, index) => ({
+  const scenes = frames.map((entry) => ({
     id: `${entry.unit}-${entry.body}`,
     device: 'tree' as const,
     anchor: 'auto' as const,
