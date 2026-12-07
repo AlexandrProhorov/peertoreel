@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-07 | Эталонные кадры по правилам: якорь, колонка истории, объект с подписью; lint 0 | [2026-12-07-08](docs/sessions/2026-12/2026-12-07-08-reference-rules.md) |
 | 2026-12-07 | Эталонные кадры: 11 штук, 1–3 блока в строках, 27 положений; lint 0; 690 тестов | [2026-12-07-07](docs/sessions/2026-12/2026-12-07-07-reference-frames.md) |
 | 2026-12-07 | Визуальный язык: 3 кадра без карточек (лайм, цитата, ракета); lint 0; проблема была в словаре | [2026-12-07-06](docs/sessions/2026-12/2026-12-07-06-visual-language.md) |
 | 2026-12-07 | Матрица тел, первые 6: comparison/set/sequence × 2 тела, модель выбрала, lint 0, $0.0002 | [2026-12-07-05](docs/sessions/2026-12/2026-12-07-05-bodies-matrix.md) |

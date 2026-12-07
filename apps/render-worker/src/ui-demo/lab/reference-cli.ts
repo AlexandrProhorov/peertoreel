@@ -1,12 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
-import { emojiIcon, portal, stack, text } from '../scene-kit/frames/blocks.js';
+import { emojiIcon, portal, stack, text, title } from '../scene-kit/frames/blocks.js';
 import { composeComparison, type ComparisonSlots } from '../scene-kit/relations/comparison.js';
 import { composeBubbles, type DialogueSlots } from '../scene-kit/relations/dialogue.js';
 import { compileForm, compileFormBody } from '../scene-kit/forms/compile.js';
 import { formSpecSchema } from '../scene-kit/forms/spec.js';
-import { composeRows } from '../scene-kit/forms/frame-rows.js';
-import { FEED_FORM, GRID_FORM } from '../scene-kit/forms/fixtures.js';
+import { FEED_FORM, GRID_FORM, RECEIPT_FORM } from '../scene-kit/forms/fixtures.js';
 import { treeIssues, type TreeNode } from '../scene-kit/tree/schema.js';
 import type { UiThemeId } from '../scene-kit/themes.js';
 
@@ -86,9 +85,8 @@ const comparisonBars = composeComparison(COMPARISON_PAIR, {
 }).tree;
 const dialogue = composeBubbles(DIALOGUE);
 const receiptPortal = portal([compileFormBody(RECEIPT_TWO).tree], { label: 'portal' });
-
-const caption = (value: string): TreeNode =>
-  text(value, 'caption', { color: 'muted', align: 'end' });
+const receiptFourBody = compileFormBody(RECEIPT_FORM).tree;
+const comparisonPlot = composeComparison(COMPARISON_PAIR, { view: 'tradeoff' }).tree;
 
 interface ReferenceCase {
   readonly id: string;
@@ -101,37 +99,60 @@ const CASES: readonly ReferenceCase[] = [
   { id: 'full-grid', themeId: 'studio-dark', tree: grid },
   { id: 'full-comparison', themeId: 'studio-dark', tree: comparisonTable },
   {
-    id: 'bars-half',
+    id: 'anchored-middle',
     themeId: 'studio-dark',
-    tree: composeRows([
-      { node: comparisonBars, row: 'middle', column: 'center', width: 'half' },
-      { node: caption('разница в цене и функциях'), row: 'bottom', column: 'end', width: 'third' },
-    ]),
+    tree: stack(
+      [
+        title('Списание за списанием!!!', 'left'),
+        stack([portal([receiptFourBody], { label: 'portal' })], { grow: 1, justify: 'center' }),
+      ],
+      { grow: 1, padding: 24, gap: 16 },
+    ),
   },
   {
-    id: 'two-blocks',
+    id: 'explained-block',
     themeId: 'studio-dark',
-    tree: composeRows([
-      { node: grid, row: 'top', column: 'start', width: 'full' },
-      { node: receiptPortal, row: 'bottom', column: 'center', width: 'half' },
-    ]),
+    tree: stack(
+      [
+        title('Списание за списанием!!!', 'left'),
+        stack(
+          [
+            portal([receiptFourBody], { label: 'portal' }),
+            text('каждый платёж — отдельная строка', 'caption', { color: 'muted' }),
+          ],
+          { grow: 1, justify: 'center', gap: 16 },
+        ),
+      ],
+      { grow: 1, padding: 24, gap: 16 },
+    ),
   },
   {
-    id: 'three-blocks',
+    id: 'story-column',
     themeId: 'studio-dark',
-    tree: composeRows([
-      { node: grid, row: 'top', column: 'start', width: 'full' },
-      { node: receiptPortal, row: 'middle', column: 'center', width: 'half' },
-      { node: caption('списание за месяц'), row: 'bottom', column: 'end', width: 'third' },
-    ]),
+    tree: stack(
+      [
+        title('Следи за финансами', 'left'),
+        receiptPortal,
+        comparisonPlot,
+      ],
+      { grow: 1, padding: 24, gap: 24 },
+    ),
   },
   {
-    id: 'portal-comparison',
+    id: 'object-with-caption',
     themeId: 'studio-dark',
-    tree: composeRows([
-      { node: portal([comparisonBars], { label: 'portal' }), row: 'middle', column: 'center', width: 'half' },
-      { node: caption('разница в цене'), row: 'bottom', column: 'end', width: 'third' },
-    ]),
+    tree: stack(
+      [
+        stack(
+          [
+            portal([comparisonBars], { label: 'portal' }),
+            text('разница в цене', 'caption', { color: 'muted', align: 'end' }),
+          ],
+          { grow: 1, justify: 'center', gap: 12 },
+        ),
+      ],
+      { grow: 1, padding: 24 },
+    ),
   },
   { id: 'full-dialogue', themeId: 'studio-dark', tree: dialogue },
   {
