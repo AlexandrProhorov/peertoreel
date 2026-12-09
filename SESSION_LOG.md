@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-10 | Story-слой: `{story, variant, slots}` → `compileStory`, frame zones + proportions, 4 истории, unitScale/count/placement, 749 тестов, lint 0 | [2026-12-10-01](docs/sessions/2026-12/2026-12-10-01-story-layer.md) |
 | 2026-12-08 | Серия сборок: код 10/10, модель 9/10, 0 соседних повторов, lint 0, $0.0012; 738 тестов | [2026-12-08-02](docs/sessions/2026-12/2026-12-08-02-series.md) |
 | 2026-12-08 | Материалы и сборки: set/sequence как правила, 4 формы единиц, запись сборки от модели; 6 кадров, lint 0, $0.0004; 726 тестов | [2026-12-08-01](docs/sessions/2026-12/2026-12-08-01-materials-assemblies.md) |
 | 2026-12-07 | Откат растяжений: блоки естественного размера, title в верхней зоне; lint 0; 700 тестов | [2026-12-07-12](docs/sessions/2026-12/2026-12-07-12-no-stretch.md) |

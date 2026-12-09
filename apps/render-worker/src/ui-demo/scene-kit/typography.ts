@@ -24,9 +24,9 @@ export interface TypeStyle {
 
 /** Starting scale from the brief; a device may pick another token, not a custom font. */
 export const TYPE_SCALE = {
-  poster: { fontSize: 120, weight: 800, lineHeight: 0.95, letterSpacing: '-0.04em' },
-  display: { fontSize: 92, weight: 800, lineHeight: 1.02, letterSpacing: '-0.03em' },
-  headline: { fontSize: 64, weight: 800, lineHeight: 1.05, letterSpacing: '-0.03em' },
+  poster: { fontSize: 120, weight: 800, lineHeight: 1.1, letterSpacing: '-0.04em' },
+  display: { fontSize: 92, weight: 800, lineHeight: 1.15, letterSpacing: '-0.03em' },
+  headline: { fontSize: 64, weight: 800, lineHeight: 1.2, letterSpacing: '-0.03em' },
   card: { fontSize: 48, weight: 600, lineHeight: 1.2, letterSpacing: '-0.02em' },
   body: { fontSize: 38, weight: 400, lineHeight: 1.3, letterSpacing: '-0.01em' },
   bubble: { fontSize: 42, weight: 600, lineHeight: 1.28, letterSpacing: '-0.01em' },
