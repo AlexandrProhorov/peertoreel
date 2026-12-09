@@ -291,6 +291,11 @@ export const treeSceneSchema = z
     anchor: z.enum(FRAME_ANCHORS).default('auto'),
     /** How wide the block is and where it sits horizontally. */
     scale: z.enum(FRAME_SCALES).default('full'),
+    /**
+     * Content scale inside the block, like CSS zoom (0.5–2). Width is separate:
+     * `scale` decides the region, `zoom` decides how large the units are.
+     */
+    zoom: z.number().min(0.5).max(2).default(1),
     align: z.enum(FRAME_ALIGNS).default('start'),
     /** An optional frame contract the tree must satisfy. */
     frame: z.enum(['chat', 'push-list', 'comparison']).optional(),

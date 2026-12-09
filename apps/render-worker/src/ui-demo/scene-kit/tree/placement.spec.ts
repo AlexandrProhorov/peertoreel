@@ -11,7 +11,13 @@ const base = {
 
 describe('frame placement', () => {
   it('maps scales to widths', () => {
-    expect(SCALE_WIDTH).toEqual({ full: '100%', half: '50%', third: '33.333%' });
+    expect(SCALE_WIDTH).toEqual({
+      full: '100%',
+      'three-quarters': '75%',
+      'two-thirds': '66.667%',
+      half: '50%',
+      third: '33.333%',
+    });
   });
 
   it('maps alignments to align-self', () => {
