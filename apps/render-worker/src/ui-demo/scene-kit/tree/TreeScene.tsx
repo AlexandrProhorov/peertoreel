@@ -19,12 +19,14 @@ export function TreeScene({
   theme,
   anchor = 'auto',
   scale = 'full',
+  zoom = 1,
   align = 'start',
 }: {
   readonly tree: TreeNode;
   readonly theme: UiTheme;
   readonly anchor?: FrameAnchor;
   readonly scale?: FrameScale;
+  readonly zoom?: number;
   readonly align?: FrameAlign;
 }): ReactElement {
   const justify = anchorJustify(anchor);
@@ -48,6 +50,7 @@ export function TreeScene({
           display: 'flex',
           flexDirection: 'column',
           minWidth: 0,
+          ...(zoom === 1 ? {} : { zoom }),
           ...(justify === null ? { flexGrow: 1 } : {}),
         }}
       >

@@ -59,6 +59,7 @@ function Device({
           theme={theme}
           anchor={scene.anchor}
           scale={scene.scale}
+          zoom={scene.zoom}
           align={scene.align}
         />
       );

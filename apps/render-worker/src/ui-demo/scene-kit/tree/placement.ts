@@ -6,7 +6,7 @@
  * object in the lower third. The form still owns its internal structure.
  */
 
-export const FRAME_SCALES = ['full', 'half', 'third'] as const;
+export const FRAME_SCALES = ['full', 'three-quarters', 'two-thirds', 'half', 'third'] as const;
 export type FrameScale = (typeof FRAME_SCALES)[number];
 
 export const FRAME_ALIGNS = ['start', 'center', 'end'] as const;
@@ -14,6 +14,8 @@ export type FrameAlign = (typeof FRAME_ALIGNS)[number];
 
 export const SCALE_WIDTH: Record<FrameScale, string> = {
   full: '100%',
+  'three-quarters': '75%',
+  'two-thirds': '66.667%',
   half: '50%',
   third: '33.333%',
 };
