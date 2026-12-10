@@ -39,6 +39,8 @@ export interface BlockDefinition {
   readonly params?: z.ZodType<unknown>;
   /** Declared limits of a view: a reason string means "refuse". */
   readonly capacity?: (slots: Slots, params: unknown) => string | null;
+  /** A param the series may fill when the author leaves it open. */
+  readonly variants?: { readonly param: string; readonly values: readonly string[] };
   readonly build: (slots: Slots, unit: UnitStyle, params?: unknown) => TreeNode | null;
 }
 
@@ -279,6 +281,7 @@ const ACTION_GLYPH = { plus: '+', chevron: '›', check: '✓' } as const;
  */
 const cardsBlock: BlockDefinition = {
   params: CARD_PARAMS,
+  variants: { param: 'layout', values: ['row', 'grid2', 'list'] },
   capacity: (slots, raw) => {
     const params = CARD_PARAMS.parse(raw ?? {});
     const parsed = z.array(actionCardSchema).safeParse(slots.cards);
@@ -294,6 +297,10 @@ const cardsBlock: BlockDefinition = {
 
     if (params.layout === 'row' && items.length > 3 && items.some((item) => item.label !== undefined)) {
       return 'cards row with labels holds at most 3 items';
+    }
+
+    if (params.layout === 'row' && items.length > 5) {
+      return 'cards row holds at most 5 items';
     }
 
     return null;
