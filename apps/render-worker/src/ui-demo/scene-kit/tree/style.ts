@@ -57,9 +57,13 @@ export const TREE_STYLE = {
   portal: {
     radius: 16,
     border: 1,
-    padding: 16,
+    barHeight: 64,
+    barPadding: 20,
+    bodyPadding: 16,
     gap: 8,
-    labelSize: 14,
+    labelSize: 22,
+    controlSize: 22,
+    controlGap: 16,
   },
 } as const satisfies Record<string, Record<string, string | number>>;
 
@@ -188,33 +192,88 @@ export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
 
 export interface PortalStyles {
   readonly frame: CSSProperties;
-  readonly label: CSSProperties;
+  readonly bar: CSSProperties;
+  readonly title: CSSProperties;
+  readonly controls: CSSProperties;
+  readonly control: CSSProperties;
+  readonly body: CSSProperties;
 }
 
-/** A placeholder chrome: dashed border, small label, content inside. */
+/**
+ * Window chrome: a title bar with the label and three window controls, a body
+ * that hosts any content (photo, video, article, form). It reads as a working
+ * window, not as a placeholder: solid surface, thin border, no dashed outline.
+ */
 export function portalStyle(node: TreePortal, theme: UiTheme): PortalStyles {
-  const { radius, border, padding, gap, labelSize } = TREE_STYLE.portal;
+  const {
+    radius,
+    border,
+    barHeight,
+    barPadding,
+    bodyPadding,
+    gap,
+    labelSize,
+    controlSize,
+    controlGap,
+  } = TREE_STYLE.portal;
+  const line = `${String(border)}px solid ${theme.border}`;
 
   return {
     frame: {
       display: 'flex',
       flexDirection: 'column',
-      gap: node.gap ?? gap,
-      padding: node.padding ?? padding,
-      outline: `${String(border)}px dashed ${theme.accent}`,
+      background: theme.surface,
+      border: line,
       borderRadius: radius,
       boxSizing: 'border-box',
       minWidth: 0,
       overflow: 'hidden',
     },
-    label: {
+    bar: {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexShrink: 0,
+      height: barHeight,
+      padding: `0 ${String(barPadding)}px`,
+      background: theme.skeleton,
+      borderBottom: line,
+    },
+    title: {
       fontSize: labelSize,
       lineHeight: 1.2,
       fontFamily: FONT_FAMILY,
       fontWeight: 600,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      color: theme.accent,
+      color: theme.surfaceInk,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      minWidth: 0,
+    },
+    controls: {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: controlGap,
+      color: theme.muted,
+      flexShrink: 0,
+    },
+    control: {
+      fontSize: controlSize,
+      lineHeight: 1,
+      fontFamily: FONT_FAMILY,
+    },
+    body: {
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      flexGrow: 1,
+      minHeight: 0,
+      minWidth: 0,
+      gap: node.gap ?? gap,
+      padding: node.padding ?? bodyPadding,
+      ...(node.shrink === undefined ? {} : { zoom: node.shrink }),
     },
   };
 }

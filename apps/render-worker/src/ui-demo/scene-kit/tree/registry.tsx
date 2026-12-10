@@ -119,22 +119,28 @@ const ELEMENTS: ElementRegistry = {
   ),
   portal: (node, context) => {
     const styles = portalStyle(node, context.theme);
-    const content: CSSProperties = {
-      minWidth: 0,
-      flexGrow: 1,
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      ...(node.shrink === undefined ? {} : { zoom: node.shrink }),
-    };
 
     return (
       <div
         data-tree-box="portal"
         style={{ ...styles.frame, ...sizingStyle(node, context.inRow) }}
       >
-        {node.label === undefined ? null : <div style={styles.label}>{node.label}</div>}
-        <div style={content}>{renderChildren(node, context, false)}</div>
+        <div style={styles.bar}>
+          <div
+            data-tree-text=""
+            data-tree-token="caption"
+            data-tree-maxlines="1"
+            style={styles.title}
+          >
+            {node.label ?? ''}
+          </div>
+          <div style={styles.controls} aria-hidden="true">
+            <span style={styles.control}>—</span>
+            <span style={styles.control}>□</span>
+            <span style={styles.control}>✕</span>
+          </div>
+        </div>
+        <div style={styles.body}>{renderChildren(node, context, false)}</div>
       </div>
     );
   },

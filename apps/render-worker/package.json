@@ -40,6 +40,7 @@
     "ui:lab-reference-variants": "tsx src/ui-demo/lab/reference-variants-cli.ts",
     "ui:lab-gallery": "tsx src/ui-demo/lab/gallery-batch-cli.ts",
     "ui:lab-gallery-2": "tsx src/ui-demo/lab/gallery-batch2-cli.ts",
+    "ui:lab-window": "tsx src/ui-demo/lab/window-cli.ts",
     "ui:lab-stories": "tsx src/ui-demo/lab/stories-cli.ts",
     "ui:lab-mzb": "tsx src/ui-demo/lab/mzb-cli.ts",
     "ui:lab-mzb-matrix": "tsx src/ui-demo/lab/mzb-matrix.ts",
