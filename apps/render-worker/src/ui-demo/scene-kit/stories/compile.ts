@@ -3,7 +3,7 @@ import type { TreeNode } from '../tree/schema.js';
 import { bodyLayoutFor, buildBody, stepDown, stepsFor, type BodyLayout, type FormAxis } from './body.js';
 import { capacityFor, layoutKey } from './capacity.js';
 import { STORY_DEFINITIONS } from './definitions.js';
-import { BLOCKS, type BlockDefinition } from './form-blocks.js';
+import { BLOCKS, withReveal, type BlockDefinition } from './form-blocks.js';
 import { buildFrame } from './frame.js';
 import {
   STORY_VARIANTS,
@@ -308,12 +308,20 @@ export function compileStory(request: StoryRequest, steps = 0): BuiltStory {
   };
 }
 
-const cardCount = (slots: unknown): number => {
+const countOf = (slots: unknown): number => {
   if (typeof slots !== 'object' || slots === null) return 0;
 
-  const cards = (slots as Record<string, unknown>).cards;
+  const record = slots as Record<string, unknown>;
+  if (Array.isArray(record.cards)) return record.cards.length;
 
-  return Array.isArray(cards) ? cards.length : 0;
+  const comparison = record.comparison;
+  if (typeof comparison === 'object' && comparison !== null) {
+    const objects = (comparison as Record<string, unknown>).objects;
+
+    return Array.isArray(objects) ? objects.length : 0;
+  }
+
+  return 0;
 };
 
 /** Compile an author-mode form: the blocks own internals, the request selects. */
@@ -328,7 +336,11 @@ export function compileBlockForm(request: BlockFormRequest, steps = 0): BuiltSto
       ? (request.slots as Record<string, unknown>)
       : {};
   const nodes = request.blocks
-    .map((spec) => blockOf(spec.block)?.build(slots, unit, spec.params) ?? null)
+    .map((spec, index) => {
+      const node = blockOf(spec.block)?.build(slots, unit, spec.params) ?? null;
+
+      return node === null ? null : withReveal(node, index);
+    })
     .filter((node): node is TreeNode => node !== null);
 
   if (nodes.length === 0) {
@@ -337,7 +349,7 @@ export function compileBlockForm(request: BlockFormRequest, steps = 0): BuiltSto
 
   const [only] = nodes;
   const form = only !== undefined && nodes.length === 1 ? only : stack(nodes, { gap: 16, width: 'fill' });
-  const count = cardCount(slots);
+  const count = countOf(slots);
 
   return {
     form,

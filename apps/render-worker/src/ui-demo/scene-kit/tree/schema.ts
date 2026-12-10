@@ -72,6 +72,8 @@ interface SizeProps {
   readonly grow?: number;
   /** `0` keeps a natural size inside a smaller zone instead of squeezing it. */
   readonly shrink?: number;
+  /** Stagger order inside a form; the renderer fades the node in. */
+  readonly reveal?: number;
 }
 
 /** Spacing properties a layout node owns. */
@@ -122,6 +124,8 @@ export interface TreeText {
   readonly maxLines?: number;
   /** Frame semantics: the frame title, checked by the contract instead of a token. */
   readonly role?: 'title';
+  /** Stagger order inside a form; the renderer fades the node in. */
+  readonly reveal?: number;
 }
 
 export interface TreeIcon {
@@ -152,6 +156,8 @@ export interface TreeBar {
   readonly referenceRatio?: number;
   readonly color?: TreeColor;
   readonly thickness?: number;
+  /** Stagger order; the fill grows from zero when the block appears. */
+  readonly reveal?: number;
 }
 
 export interface TreeAxis {
@@ -294,6 +300,7 @@ const textSchema: z.ZodType<TreeText> = z
     maxWidth: maxWidth.optional(),
     maxLines: z.number().int().min(1).max(8).optional(),
     role: z.literal('title').optional(),
+    reveal: z.number().int().min(0).max(8).optional(),
   })
   .superRefine((node, context) => {
     const limit = TEXT_LIMITS[node.token];
@@ -330,6 +337,7 @@ const barSchema: z.ZodType<TreeBar> = z.object({
   referenceRatio: z.number().min(0).max(1).optional(),
   color: color.optional(),
   thickness: z.number().min(2).max(32).optional(),
+  reveal: z.number().int().min(0).max(8).optional(),
 });
 
 const axisSchema = z.object({
@@ -379,6 +387,8 @@ const layoutShape = {
   justify: justify.optional(),
   band: z.enum(['header', 'body', 'footer']).optional(),
   grow: z.number().min(1).max(10).optional(),
+  shrink: z.number().min(0).max(1).optional(),
+  reveal: z.number().int().min(0).max(8).optional(),
   width: width.optional(),
   maxWidth: maxWidth.optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
@@ -409,6 +419,8 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   align: align.optional(),
   justify: justify.optional(),
   grow: z.number().min(1).max(10).optional(),
+  shrink: z.number().min(0).max(1).optional(),
+  reveal: z.number().int().min(0).max(8).optional(),
   width: width.optional(),
   maxWidth: maxWidth.optional(),
   fill: z.union([color, z.literal('none')]).optional(),

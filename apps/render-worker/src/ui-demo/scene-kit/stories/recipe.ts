@@ -1,7 +1,7 @@
 import { stack } from '../frames/blocks.js';
 import type { z } from 'zod';
 import type { TreeNode } from '../tree/schema.js';
-import { BLOCKS, type BlockName } from './form-blocks.js';
+import { BLOCKS, withReveal, type BlockName } from './form-blocks.js';
 import type { StoryDefinition, StoryFit, StoryName, StoryPlacement } from './schema.js';
 import type { UnitScale } from './units.js';
 
@@ -54,7 +54,11 @@ export function recipeDefinition(recipe: FormRecipe): StoryDefinition {
     build: (slots, unit) => {
       const parsed: Record<string, unknown> = recipe.slots.parse(slots) as Record<string, unknown>;
       const nodes = recipe.sections
-        .map((section) => BLOCKS[section.block].build(parsed, unit))
+        .map((section, index) => {
+          const node = BLOCKS[section.block].build(parsed, unit);
+
+          return node === null ? null : withReveal(node, index);
+        })
         .filter((node): node is TreeNode => node !== null);
 
       return stack(nodes, { gap: recipe.gap ?? 16, width: 'fill' });

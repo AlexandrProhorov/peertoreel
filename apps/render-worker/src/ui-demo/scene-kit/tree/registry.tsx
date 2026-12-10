@@ -19,6 +19,7 @@ import type {
   TreeText,
   TreeNode,
 } from './schema.js';
+import { reveal } from '../../timing.js';
 import {
   badgeStyle,
   barStyles,
@@ -52,6 +53,26 @@ interface RenderContext {
   readonly theme: UiTheme;
   /** True when the parent lays children out along the horizontal axis. */
   readonly inRow: boolean;
+  /** Current scene frame; reveal order turns it into a staggered entrance. */
+  readonly frame: number;
+}
+
+const REVEAL_STEP_FRAMES = 4;
+const REVEAL_FRAMES = 6;
+
+/** Fade-and-lift entrance for a node with a `reveal` order. */
+function motionStyle(
+  node: { readonly reveal?: number },
+  context: RenderContext,
+): CSSProperties {
+  if (node.reveal === undefined) return {};
+
+  const progress = reveal(context.frame, 3 + node.reveal * REVEAL_STEP_FRAMES, REVEAL_FRAMES);
+
+  return {
+    opacity: progress,
+    transform: `translateY(${String(Math.round((1 - progress) * 12))}px)`,
+  };
 }
 
 interface ElementRegistry {
@@ -80,7 +101,7 @@ function renderChildren(
 ): ReactElement[] {
   return node.children.map((child, index) => (
     <Fragment key={`${String(index)}-${child.type}`}>
-      {renderNode(child, context.theme, inRow)}
+      {renderNode(child, context.theme, inRow, context.frame)}
     </Fragment>
   ));
 }
@@ -90,7 +111,11 @@ function renderBox(node: LayoutNode, context: RenderContext): ReactElement {
     <div
       data-tree-box={node.type}
       {...(node.band === undefined ? {} : { 'data-tree-band': node.band })}
-      style={{ ...layoutStyle(node), ...sizingStyle(node, context.inRow) }}
+      style={{
+        ...layoutStyle(node),
+        ...sizingStyle(node, context.inRow),
+        ...motionStyle(node, context),
+      }}
     >
       {renderChildren(node, context, node.type === 'row')}
     </div>
@@ -112,7 +137,11 @@ const ELEMENTS: ElementRegistry = {
   card: (node, context) => (
     <div
       data-tree-box="card"
-      style={{ ...cardStyle(node, context.theme), ...sizingStyle(node, context.inRow) }}
+      style={{
+        ...cardStyle(node, context.theme),
+        ...sizingStyle(node, context.inRow),
+        ...motionStyle(node, context),
+      }}
     >
       {renderChildren(node, context, node.layout === 'row')}
     </div>
@@ -150,7 +179,7 @@ const ELEMENTS: ElementRegistry = {
       data-tree-text=""
       data-tree-token={node.token}
       {...(node.maxLines === undefined ? {} : { 'data-tree-maxlines': String(node.maxLines) })}
-      style={textStyle(node, context.theme)}
+      style={{ ...textStyle(node, context.theme), ...motionStyle(node, context) }}
     >
       {node.value}
     </div>
@@ -171,10 +200,13 @@ const ELEMENTS: ElementRegistry = {
   line: (node, context) => <div style={lineStyle(node, context.theme)} />,
   bar: (node, context) => {
     const styles = barStyles(node, context.theme);
+    const progress =
+      node.reveal === undefined ? 1 : reveal(context.frame, 3 + node.reveal * 8, 10);
+    const fill = { ...styles.fill, width: `${String(node.ratio * progress * 100)}%` };
 
     return (
       <div data-tree-bar="" style={styles.track}>
-        <div style={styles.fill} />
+        <div style={fill} />
         {styles.marker === undefined ? null : <div style={styles.marker} />}
       </div>
     );
@@ -275,8 +307,13 @@ const ELEMENTS: ElementRegistry = {
   },
 };
 
-export function renderNode(node: TreeNode, theme: UiTheme, inRow = false): ReactElement {
-  const context: RenderContext = { theme, inRow };
+export function renderNode(
+  node: TreeNode,
+  theme: UiTheme,
+  inRow = false,
+  frame = 0,
+): ReactElement {
+  const context: RenderContext = { theme, inRow, frame };
 
   switch (node.type) {
     case 'stack':

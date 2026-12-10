@@ -1,5 +1,14 @@
 ﻿import { z } from 'zod';
 import { badge, bar, card, emojiIcon, grid, line, row, stack, text } from '../frames/blocks.js';
+import {
+  COMPARISON_ORIENTATIONS,
+  COMPARISON_VIEWS,
+  comparisonCompositionSchema,
+  comparisonSlotsSchema,
+  composeComparison,
+  validateComparisonComposition,
+} from '../relations/comparison.js';
+import { COMPARISON_PRESET_IDS } from '../relations/style.js';
 import type { TreeNode } from '../tree/schema.js';
 import {
   actionCardSchema,
@@ -231,7 +240,7 @@ const tiersBlock: BlockDefinition = {
 const optionsBlock: BlockDefinition = {
   build: (slots) => {
     const options = z.array(optionSchema).parse(slots.options);
-    const nodes = options.map((option) =>
+    const nodes = options.map((option, index) =>
       stack(
         [
           row(
@@ -245,6 +254,7 @@ const optionsBlock: BlockDefinition = {
             ratio: option.percent / 100,
             thickness: 12,
             color: option.accent === true ? 'accent' : 'muted',
+            reveal: index,
           }),
         ],
         { gap: 8 },
@@ -296,7 +306,7 @@ const cardsBlock: BlockDefinition = {
     const padding = params.layout === 'row' ? 16 : 32;
     const iconSize = params.layout === 'row' ? 56 : 72;
 
-    const nodes = items.map((item) => {
+    const nodes = items.map((item, index) => {
       const leading =
         params.leading === 'circle'
           ? card([emojiIcon(item.emoji, iconSize)], {
@@ -324,7 +334,7 @@ const cardsBlock: BlockDefinition = {
             { justify: 'between', align: 'center', gap: 12 },
           ),
         ],
-        { fill: 'surface', radius: 16, padding, gap: 12, width: 'fill' },
+        { fill: 'surface', radius: 16, padding, gap: 12, width: 'fill', reveal: index },
       );
     });
 
@@ -334,6 +344,46 @@ const cardsBlock: BlockDefinition = {
     if (params.layout === 'grid2') return grid(nodes, { columns: 2, gap, width: 'fill' });
 
     return stack(nodes, { gap, width: 'fill' });
+  },
+};
+
+const COMPARISON_PARAMS = z.object({
+  view: z.enum(COMPARISON_VIEWS).default('table'),
+  orientation: z.enum(COMPARISON_ORIENTATIONS).default('objects-rows'),
+  valueEncoding: z.enum(['text', 'bar']).default('text'),
+  rankBy: z.string().min(1).max(24).optional(),
+  xBy: z.string().min(1).max(24).optional(),
+  yBy: z.string().min(1).max(24).optional(),
+  quadrants: z.enum(['none', 'mid']).default('none'),
+  preset: z.enum(COMPARISON_PRESET_IDS).default('plate'),
+});
+
+/**
+ * A comparison block: the relation owns the meaning (objects × criteria, units,
+ * deltas), the block only exposes it inside a frame body.
+ */
+const comparisonBlock: BlockDefinition = {
+  params: COMPARISON_PARAMS,
+  capacity: (slots, raw) => {
+    const params = COMPARISON_PARAMS.parse(raw ?? {});
+    const parsed = comparisonSlotsSchema.safeParse(slots.comparison);
+
+    if (!parsed.success) return 'comparison: slots.comparison is missing or invalid';
+
+    const { preset: _preset, ...composition } = params;
+    const issues = validateComparisonComposition(
+      parsed.data,
+      comparisonCompositionSchema.parse(composition),
+    );
+
+    return issues.length === 0 ? null : issues.map((issue) => issue.message).join('; ');
+  },
+  build: (slots, _unit, raw) => {
+    const params = COMPARISON_PARAMS.parse(raw ?? {});
+    const data = comparisonSlotsSchema.parse(slots.comparison);
+    const { preset, ...composition } = params;
+
+    return stack([composeComparison(data, composition, preset).tree], { width: 'fill' });
   },
 };
 
@@ -348,6 +398,12 @@ export const BLOCKS = {
   tiers: tiersBlock,
   options: optionsBlock,
   cards: cardsBlock,
+  comparison: comparisonBlock,
 } as const satisfies Record<string, BlockDefinition>;
 
 export type BlockName = keyof typeof BLOCKS;
+
+/** Stagger one block: the renderer fades it in at `index`. */
+export function withReveal(node: TreeNode, index: number): TreeNode {
+  return { ...node, reveal: index } as TreeNode;
+}

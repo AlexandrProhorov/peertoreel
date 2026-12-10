@@ -36,6 +36,7 @@ export interface TextProps {
   readonly align?: TreeText['align'];
   readonly maxLines?: number;
   readonly role?: 'title';
+  readonly reveal?: number;
 }
 
 /** A text leaf; the token owns the size and the copy limit. */
@@ -81,6 +82,7 @@ export function bar(props: {
   readonly referenceRatio?: number;
   readonly color?: TreeColor;
   readonly thickness?: number;
+  readonly reveal?: number;
 }): TreeBar {
   return { type: 'bar', ...props };
 }
@@ -104,6 +106,7 @@ export interface SpacingProps {
   readonly width?: TreeWidth;
   readonly maxWidth?: number;
   readonly band?: 'header' | 'body' | 'footer';
+  readonly reveal?: number;
 }
 
 export function stack(children: readonly TreeNode[], props: SpacingProps = {}): TreeStack {

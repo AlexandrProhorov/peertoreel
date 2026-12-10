@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { useCurrentFrame } from 'remotion';
 import type { UiTheme } from '../themes.js';
 import { anchorJustify, type FrameAnchor } from './anchor.js';
 import { SCALE_WIDTH, alignSelf, type FrameAlign, type FrameScale } from './placement.js';
@@ -30,6 +31,7 @@ export function TreeScene({
   readonly align?: FrameAlign;
 }): ReactElement {
   const justify = anchorJustify(anchor);
+  const frame = useCurrentFrame();
 
   return (
     <div
@@ -54,7 +56,7 @@ export function TreeScene({
           ...(justify === null ? { flexGrow: 1 } : {}),
         }}
       >
-        {renderNode(tree, theme)}
+        {renderNode(tree, theme, false, frame)}
       </div>
     </div>
   );
