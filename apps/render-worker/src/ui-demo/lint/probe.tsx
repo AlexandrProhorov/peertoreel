@@ -15,6 +15,8 @@ import {
 
 /** Line-height rounding is not a visible spill; the rules document 4px. */
 const OVERFLOW_TOLERANCE = 4;
+/** A band is a layout region, not a clip: a few px of type rounding are fine. */
+const BAND_TOLERANCE = 6;
 /**
  * Layout rect: the element's untransformed box relative to the scene root.
  * `getBoundingClientRect` inflates boxes for rotated/scaled elements, which
@@ -184,15 +186,41 @@ function measureDocument(): SceneMeasurement[] {
           ? Math.max(1, Math.round(height / lineHeight))
           : 1;
       const rawMax = text.dataset.treeMaxlines;
+      const rect = rectOf(text, root);
+      const bandNode = text.closest<HTMLElement>('[data-tree-band]');
+      const band = bandNode?.dataset.treeBand;
+      const bandRect = bandNode === null ? undefined : rectOf(bandNode, root);
+      const bandLimit =
+        bandRect === undefined
+          ? BAND_TOLERANCE
+          : Math.max(BAND_TOLERANCE, bandRect.height * 0.02);
+      const outsideBand =
+        bandRect === undefined
+          ? undefined
+          : rect.y < bandRect.y - bandLimit ||
+            rect.y + rect.height > bandRect.y + bandRect.height + bandLimit ||
+            rect.x < bandRect.x - bandLimit ||
+            rect.x + rect.width > bandRect.x + bandRect.width + bandLimit;
 
       boxes.push({
         kind: 'critical',
         name: 'tree-text',
-        rect: rectOf(text, root),
+        rect,
         fontFamily: style.fontFamily,
         lines,
         ...(rawMax === undefined ? {} : { maxLines: Number(rawMax) }),
         ...(text.textContent === null ? {} : { text: text.textContent.slice(0, 80) }),
+        ...(band === undefined ? {} : { band }),
+        ...(outsideBand === undefined ? {} : { outsideBand }),
+      });
+    }
+
+    for (const band of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-band]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-band',
+        band: band.dataset.treeBand ?? 'body',
+        rect: rectOf(band, root),
       });
     }
 

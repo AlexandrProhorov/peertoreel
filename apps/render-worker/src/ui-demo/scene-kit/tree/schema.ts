@@ -70,6 +70,8 @@ interface SizeProps {
   readonly width?: TreeWidth;
   readonly maxWidth?: number;
   readonly grow?: number;
+  /** `0` keeps a natural size inside a smaller zone instead of squeezing it. */
+  readonly shrink?: number;
 }
 
 /** Spacing properties a layout node owns. */
@@ -78,6 +80,8 @@ interface LayoutProps extends SizeProps {
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
+  /** Frame band: lets the linter measure header/body/footer as regions. */
+  readonly band?: 'header' | 'body' | 'footer';
   readonly children: readonly TreeNode[];
 }
 
@@ -373,6 +377,7 @@ const layoutShape = {
   gap: spacingSchema.optional(),
   align: align.optional(),
   justify: justify.optional(),
+  band: z.enum(['header', 'body', 'footer']).optional(),
   grow: z.number().min(1).max(10).optional(),
   width: width.optional(),
   maxWidth: maxWidth.optional(),
@@ -467,9 +472,10 @@ export type TreeVariation = z.infer<typeof treeVariationSchema>;
  * A frame is a small tree: deeper nesting reads as a box inside a box inside a box.
  * A grouped sequence inside a connector rail reaches seven levels because layout
  * wrappers (root, rail row, body stack, distribution row) are counted together
- * with the two visual plates (group, reply).
+ * with the two visual plates (group, reply). A multi-zone body adds one more
+ * wrapper (the zone), so a two-column settings frame reaches nine.
  */
-export const TREE_MAX_DEPTH = 8;
+export const TREE_MAX_DEPTH = 9;
 
 /** Structural rules the schema cannot express with a single node. */
 export function treeIssues(node: TreeNode, depth = 1): string[] {

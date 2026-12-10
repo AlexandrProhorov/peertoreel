@@ -89,6 +89,7 @@ function renderBox(node: LayoutNode, context: RenderContext): ReactElement {
   return (
     <div
       data-tree-box={node.type}
+      {...(node.band === undefined ? {} : { 'data-tree-band': node.band })}
       style={{ ...layoutStyle(node), ...sizingStyle(node, context.inRow) }}
     >
       {renderChildren(node, context, node.type === 'row')}

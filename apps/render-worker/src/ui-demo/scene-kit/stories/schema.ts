@@ -46,8 +46,7 @@ export const heroSlotsSchema = z.object({
 export type HeroSlots = z.infer<typeof heroSlotsSchema>;
 
 export const settingsSlotsSchema = z.object({
-  /** The frame thesis; the form title stays inside the body. */
-  frameTitle: z.string().min(1).max(60).optional(),
+  /** The form title stays inside the body; the frame thesis is separate. */
   title: z.string().min(1).max(40),
   rows: z
     .array(
@@ -60,7 +59,6 @@ export const settingsSlotsSchema = z.object({
     )
     .min(3)
     .max(8),
-  footer: z.string().min(1).max(60).optional(),
 });
 
 export type SettingsSlots = z.infer<typeof settingsSlotsSchema>;
@@ -78,7 +76,6 @@ const tableRowSchema = z.tuple([
 ]);
 
 export const tableSlotsSchema = z.object({
-  frameTitle: z.string().min(1).max(60).optional(),
   title: z.string().min(1).max(40),
   headers: tableHeadersSchema,
   sections: z
@@ -90,13 +87,11 @@ export const tableSlotsSchema = z.object({
     )
     .min(1)
     .max(4),
-  footer: z.string().min(1).max(60).optional(),
 });
 
 export type TableSlots = z.infer<typeof tableSlotsSchema>;
 
 export const gallerySlotsSchema = z.object({
-  frameTitle: z.string().min(1).max(60).optional(),
   title: z.string().min(1).max(40),
   tiles: z
     .array(
@@ -110,18 +105,40 @@ export const gallerySlotsSchema = z.object({
     .refine((tiles) => tiles.length % 2 === 0, {
       message: 'a gallery needs an even number of tiles (4 or 6)',
     }),
-  footer: z.string().min(1).max(60).optional(),
 });
 
 export type GallerySlots = z.infer<typeof gallerySlotsSchema>;
+
+/** One frame holds at most four forms: more is a list, not a frame. */
+export const FRAME_MAX_FORMS = 4;
+
+/**
+ * The frame boundary: the generator writes the thesis, the footer and 1–4
+ * forms; the engine owns the body layout, the unit scale and the placement.
+ */
+export const frameRequestSchema = z.object({
+  frameTitle: z.string().min(1).max(60).optional(),
+  footer: z.string().min(1).max(60).optional(),
+  forms: z.array(storyRequestSchema).min(1).max(FRAME_MAX_FORMS),
+});
+
+export type FrameRequest = z.infer<typeof frameRequestSchema>;
 
 export interface StoryDefinition {
   readonly story: StoryName;
   readonly variants: readonly string[];
   readonly slots: z.ZodType<unknown>;
+  /** Constraints JSON Schema cannot express (e.g. an even tile count). */
+  readonly rules?: readonly string[];
+  /** The form's natural axis: a wide form cannot be halved. */
+  readonly axis: 'vertical' | 'horizontal';
+  /** `hero` owns the whole scene: no frame bands, never combined. */
+  readonly fullBleed?: boolean;
   readonly unitScale: UnitScale;
   /** Optional correlation: pick the unit from the content count and zone. */
   readonly chooseUnit?: (slots: unknown) => UnitScale;
+  /** What `count` counts, for capacity messages. */
+  readonly countUnit: 'rows' | 'sections' | 'tiles' | 'values';
   readonly placement: StoryPlacement;
   readonly fit: StoryFit;
   readonly count: (slots: unknown) => number;

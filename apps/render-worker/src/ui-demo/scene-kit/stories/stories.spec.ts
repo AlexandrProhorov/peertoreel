@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { treeIssues, type TreeNode } from '../tree/schema.js';
-import { StorySpecError, compileStory, planStory } from './compile.js';
-import type { StoryRequest } from './schema.js';
+import { StorySpecError, compileFrame, compileStory, planFrame, planStory } from './compile.js';
+import type { FrameRequest, StoryRequest } from './schema.js';
 
 const HERO = {
   story: 'hero',
@@ -26,7 +26,6 @@ const SETTINGS = {
       { emoji: '🎧', label: 'Поддержка', value: '24/7' },
       { emoji: '🚪', label: 'Выйти', value: '›' },
     ],
-    footer: 'изменения сохраняются автоматически',
   },
 } satisfies StoryRequest;
 
@@ -59,7 +58,6 @@ const TABLE = {
         ],
       },
     ],
-    footer: 'данные тарифа',
   },
 } satisfies StoryRequest;
 
@@ -76,9 +74,23 @@ const GALLERY = {
       { emoji: '📱', label: 'Устройства' },
       { emoji: '🔒', label: 'Защита' },
     ],
-    footer: 'всё в одном тарифе',
   },
 } satisfies StoryRequest;
+
+const frame = (...forms: StoryRequest[]): FrameRequest => ({ forms });
+
+const small = (title: string): StoryRequest => ({
+  story: 'settings',
+  variant: 'list',
+  slots: {
+    title,
+    rows: [
+      { emoji: '⚡', label: 'Скорость', value: '1 Гбит/с' },
+      { emoji: '💾', label: 'Бэкап', value: '24 часа' },
+      { emoji: '🎧', label: 'Поддержка', value: '24/7' },
+    ],
+  },
+});
 
 const texts = (node: TreeNode): Array<{ value: string; token: string }> => {
   if (node.type === 'text') return [{ value: node.value, token: node.token }];
@@ -101,10 +113,10 @@ const cards = (node: TreeNode): number => {
   return node.children.reduce((sum, child) => sum + cards(child), 0);
 };
 
-const grids = (node: TreeNode): Array<{ columns: number | undefined }> => {
+const grids = (node: TreeNode): Array<{ columns: number | undefined; rows: number | undefined }> => {
   if (node.type === 'grid') {
     return [
-      { columns: node.columns },
+      { columns: node.columns, rows: node.rows },
       ...node.children.flatMap((child) => grids(child)),
     ];
   }
@@ -113,9 +125,16 @@ const grids = (node: TreeNode): Array<{ columns: number | undefined }> => {
   return node.children.flatMap((child) => grids(child));
 };
 
+const layouts = (node: TreeNode): string[] => {
+  const own = node.type === 'row' || node.type === 'grid' ? [node.type] : [];
+  if (!('children' in node)) return own;
+
+  return [...own, ...node.children.flatMap((child) => layouts(child))];
+};
+
 describe('story compiler', () => {
-  it('compiles a hero with the large scale and a stable key', () => {
-    const built = compileStory(HERO);
+  it('compiles a hero as a full-bleed frame with a stable key', () => {
+    const built = compileFrame(frame(HERO));
 
     expect(treeIssues(built.tree)).toEqual([]);
     expect(built.key).toBe('hero/number/large/1');
@@ -123,36 +142,148 @@ describe('story compiler', () => {
     expect(texts(built.tree)).toContainEqual({ value: '1 Гбит/с', token: 'poster' });
   });
 
-  it('compiles settings with the large unit scale', () => {
-    const built = compileStory(SETTINGS);
+  it('compiles settings with the xlarge unit scale', () => {
+    const built = compileFrame(frame(SETTINGS));
 
     expect(treeIssues(built.tree)).toEqual([]);
     expect(built.key).toBe('settings/list/xlarge/5');
-    expect(built.count).toBe(5);
+    expect(built.forms[0]?.count).toBe(5);
     expect(texts(built.tree)).toContainEqual({ value: '1 Гбит/с', token: 'headline' });
     expect(icons(built.tree)).toContain(56);
   });
 
   it('compiles a table as sections and counts them', () => {
-    const built = compileStory(TABLE);
+    const built = compileFrame(frame(TABLE));
 
     expect(treeIssues(built.tree)).toEqual([]);
     expect(built.key).toBe('table/sections/regular/3');
-    expect(built.count).toBe(3);
+    expect(built.forms[0]?.count).toBe(3);
     expect(cards(built.tree)).toBeGreaterThanOrEqual(3);
   });
 
   it('compiles a gallery as a two-column grid', () => {
-    const built = compileStory(GALLERY);
+    const built = compileFrame(frame(GALLERY));
 
     expect(treeIssues(built.tree)).toEqual([]);
     expect(built.key).toBe('gallery/grid/regular/6');
-    expect(built.count).toBe(6);
+    expect(built.forms[0]?.count).toBe(6);
     expect(grids(built.tree).some((grid) => grid.columns === 2)).toBe(true);
   });
 
   it('is deterministic', () => {
-    expect(compileStory(TABLE)).toEqual(compileStory(TABLE));
+    expect(compileFrame(frame(TABLE))).toEqual(compileFrame(frame(TABLE)));
+  });
+
+  it('compiles one form without a body layout', () => {
+    const built = compileFrame(frame(SETTINGS));
+
+    expect(built.layout).toEqual({ kind: 'single' });
+    expect(built.forms).toHaveLength(1);
+  });
+});
+
+describe('multi-zone body', () => {
+  it('puts two vertical forms into columns', () => {
+    const built = compileFrame({
+      frameTitle: 'Сравните тарифы',
+      forms: [small('Старт'), small('Pro')],
+    });
+
+    expect(built.layout).toEqual({ kind: 'columns' });
+    expect(built.forms.map((form) => form.unitScale)).toEqual(['regular', 'regular']);
+    expect(layouts(built.tree)).toContain('row');
+    expect(built.key).toContain('columns:');
+    expect(treeIssues(built.tree)).toEqual([]);
+  });
+
+  it('puts two wide forms into rows', () => {
+    const two = {
+      ...TABLE,
+      slots: { ...TABLE.slots, sections: TABLE.slots.sections.slice(0, 2) },
+    } satisfies StoryRequest;
+    const built = compileFrame(frame(two, two));
+
+    expect(built.layout).toEqual({ kind: 'rows', count: 2 });
+    expect(built.forms.map((form) => form.unitScale)).toEqual(['compact', 'compact']);
+  });
+
+  it('puts three forms into three rows', () => {
+    const built = compileFrame(frame(small('Раз'), small('Два'), small('Три')));
+
+    expect(built.layout).toEqual({ kind: 'rows', count: 3 });
+    expect(built.forms.map((form) => form.unitScale)).toEqual([
+      'regular',
+      'regular',
+      'regular',
+    ]);
+  });
+
+  it('puts four forms into a 2×2 grid', () => {
+    const built = compileFrame(frame(small('Раз'), small('Два'), small('Три'), small('Четыре')));
+
+    expect(built.layout).toEqual({ kind: 'grid' });
+    expect(built.forms.map((form) => form.unitScale)).toEqual([
+      'regular',
+      'regular',
+      'regular',
+      'regular',
+    ]);
+    expect(grids(built.tree)).toContainEqual({ columns: 2, rows: 2 });
+  });
+
+  it('refuses three wide forms', () => {
+    expect(() => compileFrame(frame(TABLE, TABLE, TABLE))).toThrow(StorySpecError);
+    expect(planFrame(frame(TABLE, TABLE, TABLE)).issues.join(' ')).toContain('at most 2 zones');
+  });
+
+  it('refuses a full-bleed hero next to another form', () => {
+    const plan = planFrame(frame(HERO, small('Pro')));
+
+    expect(plan.issues.join(' ')).toContain('cannot share the body');
+  });
+
+  it('refuses more than four forms', () => {
+    const plan = planFrame(frame(small('1'), small('2'), small('3'), small('4'), small('5')));
+
+    expect(plan.request).toBeNull();
+    expect(plan.issues.join(' ')).toContain('forms');
+  });
+});
+
+const rowsForm = (count: number): StoryRequest => ({
+  story: 'settings',
+  variant: 'list',
+  slots: {
+    title: 'Тариф',
+    rows: Array.from({ length: count }, (_, index) => ({
+      emoji: '•',
+      label: `Строка ${String(index + 1)}`,
+      value: '1',
+    })),
+  },
+});
+
+describe('zone capacity', () => {
+  it('refuses five rows in three rows', () => {
+    const plan = planFrame(frame(rowsForm(5), rowsForm(5), rowsForm(5)));
+
+    expect(plan.issues.join(' ')).toContain('at most 4 rows in rows3');
+  });
+
+  it('allows four rows in three rows', () => {
+    expect(planFrame(frame(rowsForm(4), rowsForm(4), rowsForm(4))).issues).toEqual([]);
+  });
+
+  it('refuses three sections in two rows', () => {
+    expect(planFrame(frame(TABLE, TABLE)).issues.join(' ')).toContain(
+      'at most 2 sections in rows2',
+    );
+  });
+
+  it('allows five rows in a 2×2 grid', () => {
+    expect(
+      planFrame(frame(rowsForm(5), rowsForm(5), rowsForm(5), rowsForm(5))).issues,
+    ).toEqual([]);
   });
 });
 

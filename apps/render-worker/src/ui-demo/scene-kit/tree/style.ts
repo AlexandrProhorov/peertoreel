@@ -116,6 +116,7 @@ function flowStyle(node: {
   readonly justify?: TreeJustify;
   readonly grow?: number;
   readonly layout?: 'stack' | 'row';
+  readonly band?: 'header' | 'body' | 'footer';
   readonly type: string;
 }): CSSProperties {
   const direction = node.type === 'row' || node.layout === 'row' ? 'row' : 'column';
@@ -128,6 +129,10 @@ function flowStyle(node: {
     justifyContent: JUSTIFY[node.justify ?? 'start'],
     alignItems: ALIGN[node.align ?? (direction === 'row' ? 'center' : 'stretch')],
     flexGrow: node.grow ?? 0,
+    /* A band is a share of the frame, never its content: basis 0 keeps the
+       3/10/3 split even when a body is taller than the frame, so the overflow
+       shows up as text outside the band instead of a pushed-out footer. */
+    ...(node.band === undefined ? {} : { flexBasis: '0%', flexShrink: 1 }),
     minWidth: 0,
     minHeight: 0,
     boxSizing: 'border-box',
@@ -406,7 +411,7 @@ export const TREE_ROOT_STYLE: CSSProperties = {
 
 /** Size along the parent's axis: `fit` by content, `fill` all available. */
 export function sizingStyle(
-  node: { width?: 'fit' | 'fill'; maxWidth?: number; grow?: number },
+  node: { width?: 'fit' | 'fill'; maxWidth?: number; grow?: number; shrink?: number },
   inRow: boolean,
 ): CSSProperties {
   const style: CSSProperties = {};
@@ -430,6 +435,10 @@ export function sizingStyle(
     if (node.width === 'fit') style.alignSelf = 'flex-start';
     if (node.width === 'fill') style.alignSelf = 'stretch';
   }
+
+  /* A natural-size form inside a smaller zone must overflow visibly, not be
+     squeezed: squeezing turns a capacity problem into clipped text. */
+  if (node.shrink !== undefined) style.flexShrink = node.shrink;
 
   return style;
 }

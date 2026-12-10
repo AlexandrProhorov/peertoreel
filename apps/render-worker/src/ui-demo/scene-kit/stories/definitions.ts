@@ -1,5 +1,6 @@
-import { badge, card, emojiIcon, grid, line, row, spacer, stack, text } from '../frames/blocks.js';
+import { badge, card, emojiIcon, grid, line, row, stack, text } from '../frames/blocks.js';
 import type { TreeNode } from '../tree/schema.js';
+import { caption } from './frame.js';
 import {
   STORY_VARIANTS,
   gallerySlotsSchema,
@@ -12,47 +13,16 @@ import {
 } from './schema.js';
 import type { UnitStyle } from './units.js';
 
-const caption = (value: string): TreeNode =>
-  text(value, 'caption', { color: 'muted', align: 'center', maxLines: 2 });
-
-/**
- * Frame = thesis + body zone + footer, split by proportion, not stretched.
- *
- * The body gets ~62.5% of the content height (3/10/3, close to the golden
- * section); the form keeps its natural size and is centred inside the body.
- * Empty space is declared by the proportions and the gaps.
- */
-const frame = (
-  frameTitle: string | undefined,
-  body: TreeNode,
-  footer: string | undefined,
-): TreeNode =>
-  stack(
-    [
-      stack(
-        [
-          ...(frameTitle === undefined
-            ? [spacer()]
-            : [text(frameTitle, 'headline', { maxLines: 2 })]),
-        ],
-        { grow: 3, width: 'fill', justify: 'start' },
-      ),
-      stack([body], { grow: 10, width: 'fill', justify: 'center', align: 'center' }),
-      stack(
-        [...(footer === undefined ? [spacer()] : [caption(footer)])],
-        { grow: 3, width: 'fill', justify: 'end' },
-      ),
-    ],
-    { grow: 1, width: 'fill', padding: 32, gap: 16 },
-  );
-
 const hero: StoryDefinition = {
   story: 'hero',
   variants: STORY_VARIANTS.hero,
   slots: heroSlotsSchema,
+  axis: 'vertical',
+  fullBleed: true,
   unitScale: 'large',
   placement: { width: 'full', anchor: 'auto', align: 'center' },
   fit: 'scale-first',
+  countUnit: 'values',
   count: () => 1,
   build: (slots) => {
     const data = heroSlotsSchema.parse(slots);
@@ -82,6 +52,7 @@ const settings: StoryDefinition = {
   story: 'settings',
   variants: STORY_VARIANTS.settings,
   slots: settingsSlotsSchema,
+  axis: 'vertical',
   unitScale: 'large',
   chooseUnit: (slots) => {
     const rows = settingsSlotsSchema.parse(slots).rows.length;
@@ -90,6 +61,7 @@ const settings: StoryDefinition = {
   },
   placement: { width: 'three-quarters', anchor: 'auto', align: 'center' },
   fit: 'scale-first',
+  countUnit: 'rows',
   count: (slots) => settingsSlotsSchema.parse(slots).rows.length,
   build: (slots, unit: UnitStyle) => {
     const data = settingsSlotsSchema.parse(slots);
@@ -111,7 +83,7 @@ const settings: StoryDefinition = {
       index === rows.length - 1 ? [item] : [item, line({ color: 'muted', thickness: 1 })],
     );
 
-    const form = stack(
+    return stack(
       [
         text(data.title, 'card', { maxLines: 1 }),
         card(body, {
@@ -123,8 +95,6 @@ const settings: StoryDefinition = {
       ],
       { gap: 16, width: 'fill' },
     );
-
-    return frame(data.frameTitle, form, data.footer);
   },
 };
 
@@ -148,9 +118,12 @@ const table: StoryDefinition = {
   story: 'table',
   variants: STORY_VARIANTS.table,
   slots: tableSlotsSchema,
+  axis: 'horizontal',
   unitScale: 'regular',
+  chooseUnit: (slots) => (tableSlotsSchema.parse(slots).sections.length >= 4 ? 'compact' : 'regular'),
   placement: { width: 'full', anchor: 'auto', align: 'center' },
   fit: 'count-first',
+  countUnit: 'sections',
   count: (slots) => tableSlotsSchema.parse(slots).sections.length,
   build: (slots, unit: UnitStyle) => {
     const data = tableSlotsSchema.parse(slots);
@@ -174,15 +147,10 @@ const table: StoryDefinition = {
       ),
     );
 
-    const form = stack(
-      [
-        text(data.title, 'card', { maxLines: 1 }),
-        stack(sections, { gap: 16, width: 'fill' }),
-      ],
-      { gap: 16, width: 'fill' },
+    return stack(
+      [text(data.title, 'card', { maxLines: 1 }), stack(sections, { gap: 12, width: 'fill' })],
+      { gap: 12, width: 'fill' },
     );
-
-    return frame(data.frameTitle, form, data.footer);
   },
 };
 
@@ -190,9 +158,12 @@ const gallery: StoryDefinition = {
   story: 'gallery',
   variants: STORY_VARIANTS.gallery,
   slots: gallerySlotsSchema,
+  rules: ['a gallery needs an even number of tiles (4 or 6)'],
+  axis: 'horizontal',
   unitScale: 'regular',
   placement: { width: 'three-quarters', anchor: 'auto', align: 'center' },
   fit: 'count-first',
+  countUnit: 'tiles',
   count: (slots) => gallerySlotsSchema.parse(slots).tiles.length,
   build: (slots, unit: UnitStyle) => {
     const data = gallerySlotsSchema.parse(slots);
@@ -213,15 +184,10 @@ const gallery: StoryDefinition = {
       ),
     );
 
-    const form = stack(
-      [
-        text(data.title, 'card', { maxLines: 1 }),
-        grid(tiles, { columns: 2, gap: 12 }),
-      ],
+    return stack(
+      [text(data.title, 'card', { maxLines: 1 }), grid(tiles, { columns: 2, gap: 12 })],
       { gap: 16, width: 'fill' },
     );
-
-    return frame(data.frameTitle, form, data.footer);
   },
 };
 

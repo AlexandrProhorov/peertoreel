@@ -1,6 +1,6 @@
 # Состояние проекта
 
-Обновлено: 2026-12-10 · Milestone: M3 (Animated Factory) + пилот UI-demo
+Обновлено: 2026-12-11 · Milestone: M3 (Animated Factory) + пилот UI-demo
 База: `main` @ `c4e5b05`. Ветка: `feat/frame-engine` (от `r2-comparison-constructor` @ `606d81f`)
 — слой форм кадра поверх примитивов. До неё: Comparison Level 1+2+3: N объектов × M критериев,
 типы значений, reference, бары, общая шкала, reference-маркер, карта компромисса с двумя осями
@@ -33,6 +33,19 @@
 где возможны конфликты.
 
 ## Активная работа
+
+**MZB (2026-12-11, закрыт).** Кадр = тезис + body из 1–4 форм + footer.
+`FrameRequest {frameTitle?, footer?, forms[1..4]}`; `build` возвращает форму,
+`compileFrame` собирает кадр. Раскладки `single/columns/rows2/rows3/grid`: 2 формы —
+по оси формы, 3 — три строки, 4 — 2×2; широкие формы больше 2 зон отклоняются.
+Unit по зоне (колонка/треть −2, половина −1), ёмкость из матрицы (`columns` ≤8,
+`rows2` table ≤2 / gallery ≤6, `rows3` ≤4, `grid` ≤5), отказ `capacity` до рендера.
+Полосы `header/body/footer` размечены `data-tree-band`; линт получил
+`tree-band-overflow` (error) и `frame-sparse` (warning, body < 50 %). Матрица
+`ui:lab-mzb-matrix`: 28 кейсов, 22 кадра, 6 отказов, 2 падения (длинный текст
+в половине ширины — fit отложен). `space: object` отклонён на стиллах: зазоры —
+часть композиции. Тесты **787**, `ui:lint` 0. См.
+`docs/sessions/2026-12/2026-12-11-01-mzb.md`.
 
 **Comparison Level 1+2+3 (2026-12-03).** Отношение перестроено с «две стороны × одно значение» на
 **N объектов × M критериев**. Тип задаётся критерием: quantitative (unit, direction), ordinal

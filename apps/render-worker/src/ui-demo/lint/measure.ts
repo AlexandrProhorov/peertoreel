@@ -48,6 +48,10 @@ export interface MeasuredBox {
   /** Rendered line count of a tree text and its declared limit. */
   readonly lines?: number;
   readonly maxLines?: number;
+  /** Frame band this box belongs to (`header`/`body`/`footer`). */
+  readonly band?: string;
+  /** A tree text that leaves its own band: the frame bands collapsed. */
+  readonly outsideBand?: boolean;
 }
 
 export interface SceneMeasurement {
@@ -73,6 +77,8 @@ export type LintRule =
   | 'font-fallback'
   | 'tree-lines'
   | 'tree-overflow'
+  | 'tree-band-overflow'
+  | 'frame-sparse'
   | 'contract';
 
 export interface Violation {

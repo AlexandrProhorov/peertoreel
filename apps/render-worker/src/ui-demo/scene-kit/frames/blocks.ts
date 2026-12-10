@@ -100,8 +100,10 @@ export interface SpacingProps {
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
   readonly grow?: number;
+  readonly shrink?: number;
   readonly width?: TreeWidth;
   readonly maxWidth?: number;
+  readonly band?: 'header' | 'body' | 'footer';
 }
 
 export function stack(children: readonly TreeNode[], props: SpacingProps = {}): TreeStack {
