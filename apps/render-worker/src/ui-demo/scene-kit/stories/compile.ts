@@ -1,12 +1,16 @@
+import { stack } from '../frames/blocks.js';
 import type { TreeNode } from '../tree/schema.js';
 import { bodyLayoutFor, buildBody, stepDown, stepsFor, type BodyLayout, type FormAxis } from './body.js';
 import { capacityFor, layoutKey } from './capacity.js';
 import { STORY_DEFINITIONS } from './definitions.js';
+import { BLOCKS, type BlockDefinition } from './form-blocks.js';
 import { buildFrame } from './frame.js';
 import {
   STORY_VARIANTS,
   frameRequestSchema,
   storyRequestSchema,
+  type BlockFormRequest,
+  type FormRequest,
   type FrameRequest,
   type StoryFit,
   type StoryName,
@@ -16,15 +20,15 @@ import {
 import { UNIT_STYLES, type UnitScale } from './units.js';
 
 /**
- * The single story compiler.
+ * The single form compiler.
  *
- * The model writes a story name, a variant and slots; this compiler parses the
- * slots, chooses the unit scale and placement from the story definition, and
- * builds the form. The frame — bands, body zones, placement — is assembled by
- * `compileFrame`, never by the model.
+ * A form is either a named recipe (`story + variant + slots`) or an author-mode
+ * request (`blocks[] + slots`). Both end in one tree per form; the frame —
+ * bands, body zones, placement — is assembled by `compileFrame`, never by the
+ * model.
  */
 
-export type StoryIssueCode = 'schema' | 'variant' | 'capacity' | 'form' | 'frame';
+export type StoryIssueCode = 'schema' | 'variant' | 'capacity' | 'form' | 'frame' | 'block';
 
 export interface StoryIssue {
   readonly code: StoryIssueCode;
@@ -43,7 +47,8 @@ export class StorySpecError extends Error {
 
 export interface BuiltStory {
   readonly form: TreeNode;
-  readonly story: StoryName;
+  /** Null for an author-mode block form: it has no story name. */
+  readonly story: StoryName | null;
   readonly variant: string;
   readonly key: string;
   readonly placement: StoryPlacement;
@@ -69,6 +74,10 @@ export interface StoryPlan {
 
 const MULTI_PLACEMENT: StoryPlacement = { width: 'full', anchor: 'auto', align: 'center' };
 
+export function isBlockForm(request: FormRequest): request is BlockFormRequest {
+  return 'blocks' in request;
+}
+
 function zodIssues(error: {
   readonly issues: ReadonlyArray<{ readonly path: PropertyKey[]; readonly message: string }>;
 }): StoryIssue[] {
@@ -78,7 +87,7 @@ function zodIssues(error: {
   }));
 }
 
-function issuesForForm(request: StoryRequest): StoryIssue[] {
+function issuesForStory(request: StoryRequest): StoryIssue[] {
   const issues: StoryIssue[] = [];
   const definition = STORY_DEFINITIONS[request.story];
 
@@ -102,8 +111,59 @@ function issuesForForm(request: StoryRequest): StoryIssue[] {
   return issues;
 }
 
+function blockOf(name: string): BlockDefinition | undefined {
+  return (BLOCKS as Record<string, BlockDefinition>)[name];
+}
+
+function issuesForBlockForm(request: BlockFormRequest): StoryIssue[] {
+  const issues: StoryIssue[] = [];
+
+  request.blocks.forEach((spec, index) => {
+    const block = blockOf(spec.block);
+
+    if (block === undefined) {
+      issues.push({
+        code: 'block',
+        message: `blocks[${String(index + 1)}]: unknown block "${spec.block}"`,
+      });
+      return;
+    }
+
+    if (block.params !== undefined) {
+      const parsed = block.params.safeParse(spec.params ?? {});
+      if (!parsed.success) {
+        issues.push(
+          ...zodIssues(parsed.error).map((issue) => ({
+            ...issue,
+            message: `blocks[${String(index + 1)}].params.${issue.message}`,
+          })),
+        );
+        return;
+      }
+    }
+
+    const slots =
+      typeof request.slots === 'object' && request.slots !== null
+        ? (request.slots as Record<string, unknown>)
+        : {};
+    const reason = block.capacity?.(slots, spec.params ?? {});
+
+    if (reason !== null && reason !== undefined) {
+      issues.push({ code: 'capacity', message: `blocks[${String(index + 1)}]: ${reason}` });
+    }
+  });
+
+  return issues;
+}
+
+function issuesForForm(request: FormRequest): StoryIssue[] {
+  return isBlockForm(request) ? issuesForBlockForm(request) : issuesForStory(request);
+}
+
 function axisOf(request: FrameRequest): FormAxis {
-  return request.forms.some((form) => STORY_DEFINITIONS[form.story].axis === 'horizontal')
+  return request.forms.some(
+    (form) => !isBlockForm(form) && STORY_DEFINITIONS[form.story].axis === 'horizontal',
+  )
     ? 'horizontal'
     : 'vertical';
 }
@@ -121,8 +181,17 @@ function issuesForFrame(request: FrameRequest): StoryIssue[] {
     }
   });
 
+  if (request.forms.length > 1 && request.forms.some(isBlockForm)) {
+    issues.push({
+      code: 'capacity',
+      message: 'a composed block form takes the whole frame for now',
+    });
+  }
+
   if (request.forms.length > 1) {
-    const definitions = request.forms.map((form) => STORY_DEFINITIONS[form.story]);
+    const definitions = request.forms
+      .filter((form): form is StoryRequest => !isBlockForm(form))
+      .map((form) => STORY_DEFINITIONS[form.story]);
     const fullBleed = definitions.find((definition) => definition.fullBleed === true);
 
     if (fullBleed !== undefined) {
@@ -145,6 +214,8 @@ function issuesForFrame(request: FrameRequest): StoryIssue[] {
      a quarter. The matrix (`ui:lab-mzb-matrix`) calibrates every number. */
   const layout = layoutOf(request);
   request.forms.forEach((form, index) => {
+    if (isBlockForm(form)) return;
+
     const definition = STORY_DEFINITIONS[form.story];
     const parsed = definition.slots.safeParse(form.slots);
     const max = capacityFor(form.story, layout);
@@ -175,7 +246,7 @@ export function planStory(input: unknown): StoryPlan {
     };
   }
 
-  const issues = issuesForForm(parsed.data);
+  const issues = issuesForStory(parsed.data);
 
   return {
     request: parsed.data,
@@ -207,14 +278,14 @@ export function planFrame(input: unknown): FramePlan {
 }
 
 /**
- * Compile one form. `steps` is how many unit scales the zone costs; the body
- * layout decides it, the story never does.
+ * Compile one recipe form. `steps` is how many unit scales the zone costs; the
+ * body layout decides it, the story never does.
  */
 export function compileStory(request: StoryRequest, steps = 0): BuiltStory {
   const parsed = storyRequestSchema.safeParse(request);
   if (!parsed.success) throw new StorySpecError(zodIssues(parsed.error));
 
-  const issues = issuesForForm(parsed.data);
+  const issues = issuesForStory(parsed.data);
   if (issues.length > 0) throw new StorySpecError(issues);
 
   const definition = STORY_DEFINITIONS[parsed.data.story];
@@ -237,6 +308,53 @@ export function compileStory(request: StoryRequest, steps = 0): BuiltStory {
   };
 }
 
+const cardCount = (slots: unknown): number => {
+  if (typeof slots !== 'object' || slots === null) return 0;
+
+  const cards = (slots as Record<string, unknown>).cards;
+
+  return Array.isArray(cards) ? cards.length : 0;
+};
+
+/** Compile an author-mode form: the blocks own internals, the request selects. */
+export function compileBlockForm(request: BlockFormRequest, steps = 0): BuiltStory {
+  const issues = issuesForBlockForm(request);
+  if (issues.length > 0) throw new StorySpecError(issues);
+
+  const unitScale = stepDown('large', steps);
+  const unit = UNIT_STYLES[unitScale];
+  const slots =
+    typeof request.slots === 'object' && request.slots !== null
+      ? (request.slots as Record<string, unknown>)
+      : {};
+  const nodes = request.blocks
+    .map((spec) => blockOf(spec.block)?.build(slots, unit, spec.params) ?? null)
+    .filter((node): node is TreeNode => node !== null);
+
+  if (nodes.length === 0) {
+    throw new StorySpecError([{ code: 'form', message: 'a block form needs content' }]);
+  }
+
+  const [only] = nodes;
+  const form = only !== undefined && nodes.length === 1 ? only : stack(nodes, { gap: 16, width: 'fill' });
+  const count = cardCount(slots);
+
+  return {
+    form,
+    story: null,
+    variant: 'blocks',
+    key: `blocks/${request.blocks.map((spec) => spec.block).join('+')}/${unitScale}/${String(count)}`,
+    placement: MULTI_PLACEMENT,
+    unitScale,
+    fit: 'count-first',
+    count,
+  };
+}
+
+export function compileForm(request: FormRequest, steps = 0): BuiltStory {
+  return isBlockForm(request) ? compileBlockForm(request, steps) : compileStory(request, steps);
+}
+
 const frameKeyFor = (layout: BodyLayout): string => {
   if (layout.kind === 'rows') return `rows${String(layout.count)}`;
   if (layout.kind === 'single') return 'single';
@@ -254,13 +372,17 @@ export function compileFrame(request: FrameRequest): BuiltFrame {
   const frame = parsed.data;
   const layout = layoutOf(frame);
   const steps = stepsFor(layout);
-  const forms = frame.forms.map((form) => compileStory(form, steps));
-  const definition = STORY_DEFINITIONS[frame.forms[0]?.story ?? 'hero'];
+  const forms = frame.forms.map((form) => compileForm(form, steps));
+  const firstRequest = frame.forms[0];
+  const definition =
+    firstRequest === undefined || isBlockForm(firstRequest)
+      ? undefined
+      : STORY_DEFINITIONS[firstRequest.story];
   const first = forms[0];
   if (first === undefined) throw new StorySpecError([{ code: 'frame', message: 'a frame needs a form' }]);
 
   const tree =
-    definition.fullBleed === true
+    definition?.fullBleed === true
       ? first.form
       : buildFrame(
           frame.frameTitle,

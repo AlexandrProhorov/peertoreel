@@ -15,7 +15,7 @@ import { ASSET_KEYS, type UiAssetKey } from '../../assets.js';
  * Padding and gap come from a fixed scale, so rhythm cannot drift by a pixel.
  */
 
-export const SPACING = [0, 4, 8, 12, 16, 24, 32, 48, 64] as const;
+export const SPACING = [0, 4, 8, 12, 16, 22, 24, 32, 48, 64] as const;
 
 export const spacingSchema = z
   .number()

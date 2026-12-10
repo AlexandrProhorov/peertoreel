@@ -110,6 +110,72 @@ export const FRAME_EXAMPLES: Record<StoryName, FrameRequest> = {
       },
     ],
   },
+  profile: {
+    frameTitle: 'Профиль',
+    footer: 'аккаунт с 2024',
+    forms: [
+      {
+        story: 'profile',
+        variant: 'facets',
+        slots: {
+          title: 'Профиль',
+          identity: { emoji: '🙂', name: 'Анна', caption: 'тариф Pro', badge: 'Pro' },
+          stats: [
+            { value: '3', label: 'места' },
+            { value: '50', label: 'проекты' },
+            { value: '12', label: 'месяцев' },
+          ],
+          rows: [
+            { emoji: '⚡', label: 'Скорость', value: '1 Гбит/с' },
+            { emoji: '💾', label: 'Бэкап', value: '30 дней' },
+            { emoji: '🎧', label: 'Поддержка', value: '24/7' },
+          ],
+        },
+      },
+    ],
+  },
+  pricing: {
+    frameTitle: 'Сколько стоит Pro',
+    footer: 'без скрытых платежей',
+    forms: [
+      {
+        story: 'pricing',
+        variant: 'tiers',
+        slots: {
+          title: 'Все тарифы',
+          tiers: [
+            { name: 'Старт', price: '0 ₽', features: ['1 проект', '1 место'] },
+            {
+              name: 'Pro',
+              price: '490 ₽',
+              features: ['50 проектов', '3 места'],
+              accent: true,
+            },
+            { name: 'Команда', price: '990 ₽', features: ['∞ проектов', '10 мест'] },
+          ],
+        },
+      },
+    ],
+  },
+  poll: {
+    frameTitle: 'Что важнее',
+    footer: 'опрос, 128 ответов',
+    forms: [
+      {
+        story: 'poll',
+        variant: 'bars',
+        slots: {
+          title: 'Опрос',
+          question: 'Что для вас важнее в тарифе?',
+          options: [
+            { label: 'Скорость', percent: 52, accent: true },
+            { label: 'Бэкап', percent: 28 },
+            { label: 'Поддержка', percent: 20 },
+          ],
+        },
+      },
+    ],
+  },
 };
 
 export const STORY_REJECTS: Record<StoryName, StoryReject> = {
@@ -186,5 +252,52 @@ export const STORY_REJECTS: Record<StoryName, StoryReject> = {
       ],
     },
     reason: 'an odd tile leaves a hole in the grid: 4 or 6 tiles only',
+  },
+  profile: {
+    request: {
+      forms: [
+        {
+          story: 'profile',
+          variant: 'facets',
+          slots: {
+            title: 'Анна',
+            identity: { emoji: '🙂', name: 'Анна' },
+            stats: [{ value: '3', label: 'места' }],
+            rows: [{ emoji: '⚡', label: 'Скорость', value: '1 Гбит/с' }],
+          },
+        },
+      ],
+    },
+    reason: 'one stat is not a facet set: the profile holds 2–3 stats and 3–6 rows',
+  },
+  pricing: {
+    request: {
+      forms: [
+        {
+          story: 'pricing',
+          variant: 'tiers',
+          slots: {
+            title: 'Тарифы',
+            tiers: [{ name: 'Pro', price: '490 ₽', features: ['50 проектов'] }],
+          },
+        },
+      ],
+    },
+    reason: 'one plan is not a choice: the story holds 2–4 tiers',
+  },
+  poll: {
+    request: {
+      forms: [
+        {
+          story: 'poll',
+          variant: 'bars',
+          slots: {
+            title: 'Опрос',
+            options: [{ label: 'Скорость', percent: 120 }],
+          },
+        },
+      ],
+    },
+    reason: 'a share is a percentage: it cannot exceed 100',
   },
 };

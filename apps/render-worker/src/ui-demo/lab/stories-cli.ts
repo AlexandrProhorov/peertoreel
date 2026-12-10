@@ -19,8 +19,10 @@ async function main(): Promise<void> {
       return compileFrame(request);
     } catch (error: unknown) {
       if (error instanceof StorySpecError) {
+        const first = request.forms[0];
+        const label = first !== undefined && 'story' in first ? first.story : 'blocks';
         throw new Error(
-          `${request.forms[0]?.story ?? 'frame'}: ${error.issues.map((issue) => `${issue.code}: ${issue.message}`).join('; ')}`,
+          `${label}: ${error.issues.map((issue) => `${issue.code}: ${issue.message}`).join('; ')}`,
         );
       }
       throw error;
@@ -31,7 +33,9 @@ async function main(): Promise<void> {
     id:
       frame.forms[0] === undefined
         ? 'frame'
-        : `${frame.forms[0].story}-${frame.forms[0].variant}`,
+        : frame.forms[0].story === null
+          ? 'blocks'
+          : `${frame.forms[0].story}-${frame.forms[0].variant}`,
     device: 'tree' as const,
     anchor: frame.placement.anchor,
     scale: frame.placement.width,

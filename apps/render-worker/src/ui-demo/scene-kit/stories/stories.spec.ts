@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { treeIssues, type TreeNode } from '../tree/schema.js';
 import { StorySpecError, compileFrame, compileStory, planFrame, planStory } from './compile.js';
-import type { FrameRequest, StoryRequest } from './schema.js';
+import { FRAME_EXAMPLES } from './examples.js';
+import { RECIPES } from './recipes.js';
+import { STORY_NAMES, type FrameRequest, type StoryRequest } from './schema.js';
 
 const HERO = {
   story: 'hero',
@@ -284,6 +286,109 @@ describe('zone capacity', () => {
     expect(
       planFrame(frame(rowsForm(5), rowsForm(5), rowsForm(5), rowsForm(5))).issues,
     ).toEqual([]);
+  });
+});
+
+describe('recipe forms', () => {
+  it('compiles profile, pricing and poll as recipes', () => {
+    const profile = compileFrame(FRAME_EXAMPLES.profile);
+    const pricing = compileFrame(FRAME_EXAMPLES.pricing);
+    const poll = compileFrame(FRAME_EXAMPLES.poll);
+
+    expect(profile.key).toBe('profile/facets/large/3');
+    expect(profile.forms[0]?.count).toBe(3);
+    expect(pricing.key).toBe('pricing/tiers/regular/3');
+    expect(pricing.forms[0]?.count).toBe(3);
+    expect(poll.key).toBe('poll/bars/regular/3');
+    expect(poll.forms[0]?.count).toBe(3);
+    expect(treeIssues(profile.tree)).toEqual([]);
+  });
+
+  it('keeps every list-like form a data recipe, not a build function', () => {
+    const recipes = Object.values(RECIPES);
+
+    expect(recipes).toHaveLength(STORY_NAMES.length - 1);
+    for (const recipe of recipes) {
+      expect(recipe.sections.length).toBeGreaterThan(0);
+      expect('build' in recipe).toBe(false);
+    }
+  });
+});
+
+describe('block forms', () => {
+  const CARDS = Array.from({ length: 5 }, (_, index) => ({
+    emoji: ['🙂', '⚡', '💾', '🎧', '📡'][index] ?? '•',
+  }));
+
+  const request = (params: Record<string, unknown> = {}): FrameRequest =>
+    ({
+      frameTitle: 'Команда',
+      forms: [{ blocks: [{ block: 'cards', params }], slots: { cards: CARDS } }],
+    }) as FrameRequest;
+
+  it('compiles an author-mode block form', () => {
+    const built = compileFrame(request({ layout: 'row', leading: 'circle', trailing: 'plus' }));
+
+    expect(built.forms[0]?.story).toBeNull();
+    expect(built.forms[0]?.count).toBe(5);
+    expect(built.key).toBe('blocks/cards/large/5');
+    expect(treeIssues(built.tree)).toEqual([]);
+  });
+
+  it('refuses an unknown block', () => {
+    const plan = planFrame({
+      forms: [{ blocks: [{ block: 'gallery-wall' }], slots: {} }],
+    });
+
+    expect(plan.issues.join(' ')).toContain('unknown block');
+  });
+
+  it('refuses an unknown block parameter', () => {
+    const plan = planFrame({
+      forms: [
+        {
+          blocks: [{ block: 'cards', params: { trailing: 'star' } }],
+          slots: { cards: CARDS },
+        },
+      ],
+    });
+
+    expect(plan.issues.length).toBeGreaterThan(0);
+  });
+
+  it('refuses a grid with an odd count', () => {
+    const plan = planFrame(request({ layout: 'grid2' }));
+
+    expect(plan.issues.join(' ')).toContain('even count');
+  });
+
+  it('refuses a labeled row with more than three cards', () => {
+    const plan = planFrame({
+      forms: [
+        {
+          blocks: [{ block: 'cards', params: { layout: 'row' } }],
+          slots: {
+            cards: Array.from({ length: 4 }, (_, index) => ({
+              emoji: '•',
+              label: `Карточка ${String(index + 1)}`,
+            })),
+          },
+        },
+      ],
+    });
+
+    expect(plan.issues.join(' ')).toContain('at most 3');
+  });
+
+  it('refuses a block form next to another form', () => {
+    const plan = planFrame({
+      forms: [
+        { blocks: [{ block: 'cards' }], slots: { cards: CARDS } },
+        { blocks: [{ block: 'cards' }], slots: { cards: CARDS } },
+      ],
+    });
+
+    expect(plan.issues.join(' ')).toContain('whole frame');
   });
 });
 

@@ -26,7 +26,9 @@ describe('mzb matrix cases', () => {
       const request = caseRequest(item);
 
       expect(request.forms).toHaveLength(item.count);
-      expect(request.forms.every((form) => form.story === item.story)).toBe(true);
+      expect(request.forms.every((form) => 'story' in form && form.story === item.story)).toBe(
+        true,
+      );
     }
   });
 

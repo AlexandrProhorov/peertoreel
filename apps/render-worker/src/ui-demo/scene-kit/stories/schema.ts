@@ -2,6 +2,16 @@ import { z } from 'zod';
 import type { FrameAnchor } from '../tree/anchor.js';
 import type { FrameAlign, FrameScale } from '../tree/placement.js';
 import type { TreeNode } from '../tree/schema.js';
+import {
+  identitySchema,
+  optionSchema,
+  rowSchema,
+  statSchema,
+  tableHeadersSchema,
+  tableSectionSchema,
+  tierSchema,
+  tileSchema,
+} from './content.js';
 import type { UnitScale, UnitStyle } from './units.js';
 
 /**
@@ -9,7 +19,15 @@ import type { UnitScale, UnitStyle } from './units.js';
  * compiler owns the tree, the unit scale, the count and the placement.
  */
 
-export const STORY_NAMES = ['hero', 'settings', 'table', 'gallery'] as const;
+export const STORY_NAMES = [
+  'hero',
+  'settings',
+  'table',
+  'gallery',
+  'profile',
+  'pricing',
+  'poll',
+] as const;
 export type StoryName = (typeof STORY_NAMES)[number];
 
 export const STORY_VARIANTS: Record<StoryName, readonly string[]> = {
@@ -17,6 +35,9 @@ export const STORY_VARIANTS: Record<StoryName, readonly string[]> = {
   settings: ['list'],
   table: ['sections'],
   gallery: ['grid'],
+  profile: ['facets'],
+  pricing: ['tiers'],
+  poll: ['bars'],
 };
 
 export type StoryFit = 'scale-first' | 'count-first' | 'center';
@@ -48,45 +69,15 @@ export type HeroSlots = z.infer<typeof heroSlotsSchema>;
 export const settingsSlotsSchema = z.object({
   /** The form title stays inside the body; the frame thesis is separate. */
   title: z.string().min(1).max(40),
-  rows: z
-    .array(
-      z.object({
-        emoji: z.string().min(1).max(8),
-        label: z.string().min(1).max(40),
-        value: z.string().min(1).max(24),
-        toggle: z.boolean().optional(),
-      }),
-    )
-    .min(3)
-    .max(8),
+  rows: z.array(rowSchema).min(3).max(8),
 });
 
 export type SettingsSlots = z.infer<typeof settingsSlotsSchema>;
 
-const tableHeadersSchema = z.tuple([
-  z.string().min(1).max(24),
-  z.string().min(1).max(24),
-  z.string().min(1).max(24),
-]);
-
-const tableRowSchema = z.tuple([
-  z.string().min(1).max(40),
-  z.string().min(1).max(24),
-  z.string().min(1).max(24),
-]);
-
 export const tableSlotsSchema = z.object({
   title: z.string().min(1).max(40),
   headers: tableHeadersSchema,
-  sections: z
-    .array(
-      z.object({
-        title: z.string().min(1).max(40),
-        rows: z.array(tableRowSchema).min(1).max(6),
-      }),
-    )
-    .min(1)
-    .max(4),
+  sections: z.array(tableSectionSchema).min(1).max(4),
 });
 
 export type TableSlots = z.infer<typeof tableSlotsSchema>;
@@ -94,12 +85,7 @@ export type TableSlots = z.infer<typeof tableSlotsSchema>;
 export const gallerySlotsSchema = z.object({
   title: z.string().min(1).max(40),
   tiles: z
-    .array(
-      z.object({
-        emoji: z.string().min(1).max(8),
-        label: z.string().min(1).max(40),
-      }),
-    )
+    .array(tileSchema)
     .min(4)
     .max(6)
     .refine((tiles) => tiles.length % 2 === 0, {
@@ -109,8 +95,58 @@ export const gallerySlotsSchema = z.object({
 
 export type GallerySlots = z.infer<typeof gallerySlotsSchema>;
 
+/** One object and its facets: who it is, three numbers, a short list. */
+export const profileSlotsSchema = z.object({
+  title: z.string().min(1).max(40),
+  identity: identitySchema,
+  stats: z.array(statSchema).min(2).max(3),
+  rows: z.array(rowSchema).min(3).max(6),
+});
+
+export type ProfileSlots = z.infer<typeof profileSlotsSchema>;
+
+/** Two to four plans; one may be the accent. */
+export const pricingSlotsSchema = z.object({
+  title: z.string().min(1).max(40),
+  tiers: z.array(tierSchema).min(2).max(4),
+});
+
+export type PricingSlots = z.infer<typeof pricingSlotsSchema>;
+
+/** A poll: a question and two to four answers with shares. */
+export const pollSlotsSchema = z.object({
+  title: z.string().min(1).max(40),
+  question: z.string().min(1).max(80).optional(),
+  options: z.array(optionSchema).min(2).max(4),
+});
+
+export type PollSlots = z.infer<typeof pollSlotsSchema>;
+
 /** One frame holds at most four forms: more is a list, not a frame. */
 export const FRAME_MAX_FORMS = 4;
+
+/** One block of a form the author composes directly. */
+export const blockSpecSchema = z.object({
+  block: z.string().min(1).max(24),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type BlockSpec = z.infer<typeof blockSpecSchema>;
+
+/**
+ * Author mode: the author names blocks from the vocabulary instead of choosing a
+ * ready recipe. Blocks own their internals; the request only selects.
+ */
+export const blockFormRequestSchema = z.object({
+  blocks: z.array(blockSpecSchema).min(1).max(4),
+  slots: z.unknown(),
+});
+
+export type BlockFormRequest = z.infer<typeof blockFormRequestSchema>;
+
+export const formRequestSchema = z.union([storyRequestSchema, blockFormRequestSchema]);
+
+export type FormRequest = z.infer<typeof formRequestSchema>;
 
 /**
  * The frame boundary: the generator writes the thesis, the footer and 1–4
@@ -119,7 +155,7 @@ export const FRAME_MAX_FORMS = 4;
 export const frameRequestSchema = z.object({
   frameTitle: z.string().min(1).max(60).optional(),
   footer: z.string().min(1).max(60).optional(),
-  forms: z.array(storyRequestSchema).min(1).max(FRAME_MAX_FORMS),
+  forms: z.array(formRequestSchema).min(1).max(FRAME_MAX_FORMS),
 });
 
 export type FrameRequest = z.infer<typeof frameRequestSchema>;
@@ -138,7 +174,7 @@ export interface StoryDefinition {
   /** Optional correlation: pick the unit from the content count and zone. */
   readonly chooseUnit?: (slots: unknown) => UnitScale;
   /** What `count` counts, for capacity messages. */
-  readonly countUnit: 'rows' | 'sections' | 'tiles' | 'values';
+  readonly countUnit: 'rows' | 'sections' | 'tiles' | 'values' | 'tiers' | 'options';
   readonly placement: StoryPlacement;
   readonly fit: StoryFit;
   readonly count: (slots: unknown) => number;
