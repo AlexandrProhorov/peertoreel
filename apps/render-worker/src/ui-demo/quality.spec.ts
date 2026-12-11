@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { uiEpisodeSchema } from './spec.js';
-import { lintQuality } from './quality.js';
-import type { CompositionSpec } from './composition.js';
+import { lintQuality } from './scene-kit/quality.js';
+import type { CompositionSpec } from './scene-kit/composition.js';
 
 function scene(spec: CompositionSpec): unknown {
   return {

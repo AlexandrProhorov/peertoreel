@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ASSET_KEYS } from '../assets.js';
-import { PRIMITIVES, type PrimitiveId } from '../catalog.js';
+import { PRIMITIVES, type PrimitiveId } from '../scene-kit/catalog.js';
 import { buildContractBrief } from '../director/contract-brief.js';
 import { buildGalleryCatalog, type GalleryParameter } from './catalog.js';
 import { previewParams, previewScene } from './preview.js';

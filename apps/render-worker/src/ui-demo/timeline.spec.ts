@@ -4,7 +4,7 @@ import { lintFrameFor } from './lint/UiLint.js';
 import { lintMeasurements } from './lint/rules.js';
 import type { SceneMeasurement } from './lint/measure.js';
 import { DEVICE_CONTRACTS } from './lint/rules.js';
-import { implementationById } from './catalog.js';
+import { implementationById } from './scene-kit/catalog.js';
 import { uiDeviceSchema, type UiScene } from './spec.js';
 import {
   captionWords,
@@ -108,7 +108,7 @@ describe('speech timeline', () => {
   });
 });
 
-const RENDERER_DEVICES = new Set(['spec']);
+const RENDERER_DEVICES = new Set(['spec', 'tree']);
 
 describe('lint wiring', () => {
   it('has a contract for every device the schema accepts', () => {

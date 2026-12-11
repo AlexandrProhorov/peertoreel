@@ -11,6 +11,7 @@ import {
   type UiScene,
 } from './spec.js';
 import { placeScenes } from './scene-timeline.js';
+import type { TreeNode } from './scene-kit/tree/schema.js';
 import { scheduleWords } from './timing.js';
 
 /**
@@ -101,6 +102,22 @@ function numberOption(name: string, fallback: number): number {
 }
 
 /** Text that the narration would speak for a scene (speech stream only). */
+function treeText(node: TreeNode): string {
+  switch (node.type) {
+    case 'text':
+    case 'badge':
+      return node.value;
+    case 'icon':
+    case 'line':
+    case 'bar':
+    case 'plot':
+    case 'spacer':
+      return '';
+    default:
+      return node.children.map((child) => treeText(child)).join(' ');
+  }
+}
+
 function speechText(scene: UiScene): string {
   switch (scene.device) {
     case 'prompt-card':
@@ -134,6 +151,8 @@ function speechText(scene: UiScene): string {
         .map((element) => element.params.text)
         .filter((text): text is string => typeof text === 'string')
         .join(' ');
+    case 'tree':
+      return treeText(scene.tree);
   }
 }
 

@@ -1,4 +1,4 @@
-import { PRIMITIVES, type PrimitiveId } from '../catalog.js';
+import { PRIMITIVES, type PrimitiveId } from '../scene-kit/catalog.js';
 
 /**
  * Aliases are evidence, not generosity.

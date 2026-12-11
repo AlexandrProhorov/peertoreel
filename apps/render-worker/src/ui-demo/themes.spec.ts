@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CompositionSpec } from './composition.js';
-import { lintQuality } from './quality.js';
-import { UI_THEMES, type UiThemeId } from './themes.js';
+import type { CompositionSpec } from './scene-kit/composition.js';
+import { lintQuality } from './scene-kit/quality.js';
+import { UI_THEMES, type UiThemeId } from './scene-kit/themes.js';
 
 /**
  * The palette must satisfy the gate the gate applies to it.

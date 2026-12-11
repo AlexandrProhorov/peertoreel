@@ -12,9 +12,9 @@
     "ui:demo": "tsx src/ui-demo/cli.ts",
     "ui:lint": "tsx src/ui-demo/lint/cli.ts",
     "ui:motion": "tsx src/ui-demo/motion/cli.ts",
-    "ui:variants": "tsx src/ui-demo/variants/build.ts",
-    "ui:variants:report": "tsx src/ui-demo/variants/report.ts",
-    "ui:fidelity": "tsx src/ui-demo/fidelity-cli.ts",
+    
+    
+    
     "ui:direct": "tsx src/ui-demo/director/cli.ts",
     "ui:gallery": "tsx src/ui-demo/gallery/build.ts",
     "ui:film": "tsx src/ui-demo/film/cli.ts",
@@ -23,11 +23,39 @@
     "ui:assemble": "tsx src/ui-demo/film/assemble.ts",
     "ui:import": "tsx src/ui-demo/film/import.ts",
     "ui:review": "tsx src/ui-demo/review.ts",
+    "ui:lab-dialogue": "tsx src/ui-demo/lab/dialogue-cli.ts",
+    "ui:lab-dialogue-matrix": "tsx src/ui-demo/lab/dialogue-matrix-cli.ts",
+    "ui:lab-comparison-probe": "tsx src/ui-demo/lab/comparison-probe-cli.ts",
+    "ui:lab-comparison-demo": "tsx src/ui-demo/lab/comparison-demo-cli.ts",
+    "ui:lab-comparison-matrix": "tsx src/ui-demo/lab/comparison-matrix-cli.ts",
+    "ui:lab-comparison-experiment": "tsx src/ui-demo/lab/comparison-experiment-cli.ts",
+    "ui:lab-comparison-content": "tsx src/ui-demo/lab/comparison-content-cli.ts",
+    "ui:lab-forms": "tsx src/ui-demo/lab/forms-cli.ts",
+    "ui:lab-forms-experiment": "tsx src/ui-demo/lab/forms-experiment-cli.ts",
+    "ui:lab-frames-experiment": "tsx src/ui-demo/lab/frames-experiment-cli.ts",
+    "ui:lab-series": "tsx src/ui-demo/lab/series-cli.ts",
+    "ui:lab-bodies": "tsx src/ui-demo/lab/bodies-cli.ts",
+    "ui:lab-assemblies": "tsx src/ui-demo/lab/assemblies-cli.ts",
+    "ui:lab-assemblies-series": "tsx src/ui-demo/lab/assemblies-series-cli.ts",
+    "ui:lab-reference-variants": "tsx src/ui-demo/lab/reference-variants-cli.ts",
+    "ui:lab-gallery": "tsx src/ui-demo/lab/gallery-batch-cli.ts",
+    "ui:lab-gallery-2": "tsx src/ui-demo/lab/gallery-batch2-cli.ts",
+    "ui:lab-gallery-3": "tsx src/ui-demo/lab/gallery-batch3-cli.ts",
+    "ui:lab-window": "tsx src/ui-demo/lab/window-cli.ts",
+    "ui:lab-cards": "tsx src/ui-demo/lab/cards-cli.ts",
+    "ui:lab-comparison-block": "tsx src/ui-demo/lab/block-comparison-cli.ts",
+    "ui:lab-series-cards": "tsx src/ui-demo/lab/series-cards-cli.ts",
+    "ui:lab-stories": "tsx src/ui-demo/lab/stories-cli.ts",
+    "ui:lab-mzb": "tsx src/ui-demo/lab/mzb-cli.ts",
+    "ui:lab-mzb-matrix": "tsx src/ui-demo/lab/mzb-matrix.ts",
+    "ui:lab-story-menu": "tsx src/ui-demo/lab/story-menu-cli.ts",
+    "ui:lab-visual": "tsx src/ui-demo/lab/visual-cli.ts",
+    "ui:lab-reference": "tsx src/ui-demo/lab/reference-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
-    "ui:visual": "tsx src/ui-demo/visual/cli.ts",
+    
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",
-    "ui:bench": "tsx src/ui-demo/bench/cli.ts",
-    "ui:calibrate": "tsx src/ui-demo/calibrate/cli.ts",
+    
+    
     "recolor:starter": "tsx src/recolor-starter.ts",
     "pilot:deepseek-svg": "tsx src/pilot-deepseek-svg.ts",
     "ensure-browser": "tsx src/ensure-browser.ts",
@@ -65,3 +93,4 @@
     "vitest": "^5.0.5"
   }
 }
+

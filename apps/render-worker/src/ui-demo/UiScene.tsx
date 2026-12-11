@@ -1,22 +1,23 @@
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import { ChatReconstruction } from './devices/ChatReconstruction.js';
-import { ImpactArrival } from './devices/ImpactArrival.js';
-import { InputTransform } from './devices/InputTransform.js';
-import { ObjectReveal } from './devices/ObjectReveal.js';
-import { PredictionInput } from './devices/PredictionInput.js';
-import { PromptCard } from './devices/PromptCard.js';
-import { ScaleBreak } from './devices/ScaleBreak.js';
-import { SpecRenderer } from './devices/SpecRenderer.js';
-import { SocialProof } from './devices/SocialProof.js';
-import { TextSelection } from './devices/TextSelection.js';
-import { TitleStack } from './devices/TitleStack.js';
-import { CANVAS } from './platform.js';
+import { ChatReconstruction } from './scene-kit/devices/ChatReconstruction.js';
+import { ImpactArrival } from './scene-kit/devices/ImpactArrival.js';
+import { InputTransform } from './scene-kit/devices/InputTransform.js';
+import { ObjectReveal } from './scene-kit/devices/ObjectReveal.js';
+import { PredictionInput } from './scene-kit/devices/PredictionInput.js';
+import { PromptCard } from './scene-kit/devices/PromptCard.js';
+import { ScaleBreak } from './scene-kit/devices/ScaleBreak.js';
+import { SpecRenderer } from './scene-kit/devices/SpecRenderer.js';
+import { TreeScene } from './scene-kit/tree/TreeScene.js';
+import { SocialProof } from './scene-kit/devices/SocialProof.js';
+import { TextSelection } from './scene-kit/devices/TextSelection.js';
+import { TitleStack } from './scene-kit/devices/TitleStack.js';
+import { CANVAS } from './scene-kit/platform.js';
 import {
   sceneThemeId,
   type UiEpisode,
   type UiScene as UiSceneSpec,
 } from './spec.js';
-import { themeById } from './themes.js';
+import { themeById } from './scene-kit/themes.js';
 import { sceneMotion } from './transitions.js';
 
 function Device({
@@ -51,6 +52,17 @@ function Device({
       return <ScaleBreak scene={scene} theme={theme} />;
     case 'spec':
       return <SpecRenderer scene={scene} theme={theme} />;
+    case 'tree':
+      return (
+        <TreeScene
+          tree={scene.tree}
+          theme={theme}
+          anchor={scene.anchor}
+          scale={scene.scale}
+          zoom={scene.zoom}
+          align={scene.align}
+        />
+      );
   }
 }
 

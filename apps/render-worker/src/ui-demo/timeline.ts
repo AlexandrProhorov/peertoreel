@@ -169,6 +169,14 @@ export function visualTimeline(scene: UiScene, fps: number): VisualTimeline {
         revealWindowFrames,
         stepFrames: scene.spec.sequence.map((step) => Math.round((step.at ?? 0) * fps)),
       };
+    case 'tree':
+      return {
+        durationInFrames,
+        titleFrame: TITLE_FRAME,
+        revealFrame,
+        revealWindowFrames,
+        stepFrames: [revealFrame],
+      };
   }
 }
 

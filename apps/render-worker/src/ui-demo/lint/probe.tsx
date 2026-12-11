@@ -12,6 +12,11 @@ import {
  * are ready and layout has settled, then prints one JSON line that the CLI reads
  * from `onBrowserLog`. Rules live on the Node side and stay unit-testable.
  */
+
+/** Line-height rounding is not a visible spill; the rules document 4px. */
+const OVERFLOW_TOLERANCE = 4;
+/** A band is a layout region, not a clip: a few px of type rounding are fine. */
+const BAND_TOLERANCE = 6;
 /**
  * Layout rect: the element's untransformed box relative to the scene root.
  * `getBoundingClientRect` inflates boxes for rotated/scaled elements, which
@@ -57,11 +62,11 @@ function clippingOf(element: HTMLElement): { x: boolean; y: boolean } {
     const clipsX = style.overflowX !== 'visible';
     const clipsY = style.overflowY !== 'visible';
 
-    if (clipsX && node.scrollWidth > node.clientWidth + 1) {
+    if (clipsX && node.scrollWidth > node.clientWidth + OVERFLOW_TOLERANCE) {
       x = true;
     }
 
-    if (clipsY && node.scrollHeight > node.clientHeight + 1) {
+    if (clipsY && node.scrollHeight > node.clientHeight + OVERFLOW_TOLERANCE) {
       y = true;
     }
 
@@ -170,10 +175,87 @@ function measureDocument(): SceneMeasurement[] {
       });
     }
 
+    /* Tree text: the line count is a layout fact, the limit is declared by the
+       frame contract. A tree without a limit reports no violation. */
+    for (const text of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-text]')) {
+      const style = window.getComputedStyle(text);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      const height = text.offsetHeight;
+      const lines =
+        Number.isFinite(lineHeight) && lineHeight > 0
+          ? Math.max(1, Math.round(height / lineHeight))
+          : 1;
+      const rawMax = text.dataset.treeMaxlines;
+      const rect = rectOf(text, root);
+      const bandNode = text.closest<HTMLElement>('[data-tree-band]');
+      const band = bandNode?.dataset.treeBand;
+      const bandRect = bandNode === null ? undefined : rectOf(bandNode, root);
+      const bandLimit =
+        bandRect === undefined
+          ? BAND_TOLERANCE
+          : Math.max(BAND_TOLERANCE, bandRect.height * 0.02);
+      const outsideBand =
+        bandRect === undefined
+          ? undefined
+          : rect.y < bandRect.y - bandLimit ||
+            rect.y + rect.height > bandRect.y + bandRect.height + bandLimit ||
+            rect.x < bandRect.x - bandLimit ||
+            rect.x + rect.width > bandRect.x + bandRect.width + bandLimit;
+
+      boxes.push({
+        kind: 'critical',
+        name: 'tree-text',
+        rect,
+        fontFamily: style.fontFamily,
+        lines,
+        ...(rawMax === undefined ? {} : { maxLines: Number(rawMax) }),
+        ...(text.textContent === null ? {} : { text: text.textContent.slice(0, 80) }),
+        ...(band === undefined ? {} : { band }),
+        ...(outsideBand === undefined ? {} : { outsideBand }),
+      });
+    }
+
+    for (const band of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-band]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-band',
+        band: band.dataset.treeBand ?? 'body',
+        rect: rectOf(band, root),
+      });
+    }
+
+    /* The tree root and its boxes report whether their content still fits. */
+    for (const tree of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-root]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-root',
+        rect: rectOf(tree, root),
+        overflowX: tree.scrollWidth > tree.clientWidth + OVERFLOW_TOLERANCE,
+        overflowY: tree.scrollHeight > tree.clientHeight + OVERFLOW_TOLERANCE,
+        contentHeight: tree.scrollHeight,
+        boxHeight: tree.clientHeight,
+        contentWidth: tree.scrollWidth,
+        boxWidth: tree.clientWidth,
+      });
+    }
+
+    for (const box of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-box]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-box',
+        rect: rectOf(box, root),
+        overflowX: box.scrollWidth > box.clientWidth + OVERFLOW_TOLERANCE,
+        overflowY: box.scrollHeight > box.clientHeight + OVERFLOW_TOLERANCE,
+        contentHeight: box.scrollHeight,
+        boxHeight: box.clientHeight,
+        contentWidth: box.scrollWidth,
+        boxWidth: box.clientWidth,
+      });
+    }
+
     /* A containing surface can clip its own copy while the copy itself grows
        with the text. These boxes are measured for overflow only; they take no
-       part in the critical-overlap rules. */
-    for (const overflow of sceneRoot.querySelectorAll<HTMLElement>(
+       part in the critical-overlap rules. */    for (const overflow of sceneRoot.querySelectorAll<HTMLElement>(
       '[data-ui-overflow]',
     )) {
       boxes.push({

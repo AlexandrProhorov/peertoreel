@@ -8,7 +8,7 @@ import {
   contains,
   intersects,
   type Bounds,
-} from '../platform.js';
+} from '../scene-kit/platform.js';
 import type { UiDevice } from '../spec.js';
 import type {
   MeasuredBox,
@@ -85,6 +85,11 @@ export const DEVICE_CONTRACTS: Record<
     surfaces: [],
     requiredRoles: [],
   },
+  /** The tree owns its own spacing; the frame has no required roles. */
+  tree: {
+    surfaces: [],
+    requiredRoles: [],
+  },
 };
 
 const KNOWN_ROLES = new Set([
@@ -114,6 +119,11 @@ const EDGE_EPSILON = 0.5;
 const MIN_OVERLAP_AREA = 1;
 /** A related pair overlaps on purpose; an unrelated one needs 10 % of the smaller box. */
 const UNRELATED_OVERLAP_SHARE = 0.1;
+/** Below half the body band a frame reads as empty, even when nothing overflows. */
+const SPARSE_BODY = 0.5;
+/** A big region may round by a share of itself; a small box may not. */
+const OVERFLOW_SHARE = 0.02;
+const OVERFLOW_MIN = 4;
 
 function toBounds(rect: MeasuredRect): Bounds {
   return {
@@ -260,6 +270,92 @@ export function lintScene(
       ...(rect === undefined ? {} : { rect }),
     });
   };
+
+  /* The tree owns its spacing and has no device contract: measure only what the
+     tree declares (line limits, frame overflow) and skip spec safe-zone rules. */
+  if (measurement.device === 'tree') {
+    for (const box of measurement.boxes) {
+      if (box.lines !== undefined && box.maxLines !== undefined && box.lines > box.maxLines) {
+        add(
+          'tree-lines',
+          box.name,
+          `text needs ${String(box.lines)} line(s), maxLines is ${String(box.maxLines)}: «${box.text ?? ''}»`,
+          box.rect,
+        );
+      }
+
+      if (box.name === 'tree-root' || box.name === 'tree-box') {
+        const overY = (box.contentHeight ?? 0) - (box.boxHeight ?? 0);
+        const overX = (box.contentWidth ?? 0) - (box.boxWidth ?? 0);
+        const limitY = Math.max(OVERFLOW_MIN, (box.boxHeight ?? 0) * OVERFLOW_SHARE);
+        const limitX = Math.max(OVERFLOW_MIN, (box.boxWidth ?? 0) * OVERFLOW_SHARE);
+
+        if (
+          (box.overflowY === true && overY > limitY) ||
+          (box.overflowX === true && overX > limitX)
+        ) {
+          add(
+            'tree-overflow',
+            box.name === 'tree-root' ? 'root' : 'card',
+            `layout does not fit the frame (${String(box.contentHeight ?? 0)} > ${String(box.boxHeight ?? 0)} px)`,
+            box.rect,
+          );
+        }
+      }
+
+      /* A flex child keeps the frame size while its own content spills below;
+         the visible symptom is copy painted outside the canvas. */
+      if (box.name === 'tree-text') {
+        const bottom = box.rect.y + box.rect.height;
+        const right = box.rect.x + box.rect.width;
+
+        if (bottom > geometry.canvas.height + 1 || right > geometry.canvas.width + 1 || box.rect.x < -1 || box.rect.y < -1) {
+          add(
+            'tree-overflow',
+            'text',
+            `text is painted outside the frame (x=${String(Math.round(box.rect.x))} y=${String(Math.round(box.rect.y))} w=${String(Math.round(box.rect.width))} h=${String(Math.round(box.rect.height))})`,
+            box.rect,
+          );
+        }
+      }
+
+      if (box.outsideBand === true) {
+        add(
+          'tree-band-overflow',
+          box.band ?? 'band',
+          `text leaves the ${box.band ?? 'frame'} band: «${box.text ?? ''}»`,
+          box.rect,
+        );
+      }
+    }
+
+    /* A frame with a body but almost no content in it: the layout is legal and
+       the copy fits, yet the frame reads as empty. A warning, not an error. */
+    const bodyBand = measurement.boxes.find(
+      (box) => box.name === 'tree-band' && box.band === 'body',
+    );
+    const bodyTexts = measurement.boxes.filter(
+      (box) => box.name === 'tree-text' && box.band === 'body',
+    );
+
+    if (bodyBand !== undefined && bodyBand.rect.height > 0 && bodyTexts.length > 0) {
+      const top = Math.min(...bodyTexts.map((box) => box.rect.y));
+      const bottom = Math.max(...bodyTexts.map((box) => box.rect.y + box.rect.height));
+      const coverage = (bottom - top) / bodyBand.rect.height;
+
+      if (coverage < SPARSE_BODY) {
+        add(
+          'frame-sparse',
+          'body',
+          `body is ${String(Math.round(coverage * 100))}% covered (min ${String(SPARSE_BODY * 100)}%)`,
+          bodyBand.rect,
+          'warning',
+        );
+      }
+    }
+
+    return violations;
+  }
 
   const contract = DEVICE_CONTRACTS[measurement.device as UiDevice];
 

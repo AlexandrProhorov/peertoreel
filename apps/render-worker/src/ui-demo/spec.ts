@@ -1,11 +1,15 @@
 import { derivedWordSchema } from '@peertoreel/contracts';
 import { z } from 'zod';
 import { ASSET_KEYS, resolveAsset } from './assets.js';
-import { compositionSpecSchema, parseComposition } from './composition.js';
-import { lintQuality } from './quality.js';
+import { compositionSpecSchema, parseComposition } from './scene-kit/composition.js';
+import { FRAME_ANCHORS } from './scene-kit/tree/anchor.js';
+import { FRAME_ALIGNS, FRAME_SCALES } from './scene-kit/tree/placement.js';
+import { frameIssues } from './scene-kit/tree/frames.js';
+import { treeIssues, treeNodeSchema, treeVariationSchema } from './scene-kit/tree/schema.js';
+import { lintQuality } from './scene-kit/quality.js';
 import { ENTER_IDS } from './scene-enter.js';
 import { placeScenes } from './scene-timeline.js';
-import { UI_THEME_IDS } from './themes.js';
+import { UI_THEME_IDS } from './scene-kit/themes.js';
 
 /**
  * Pilot contract for interface storytelling scenes. It stays local to the
@@ -54,6 +58,7 @@ export const uiDeviceSchema = z.enum([
   'impact-arrival',
   'scale-break',
   'spec',
+  'tree',
 ]);
 
 export type UiDevice = z.infer<typeof uiDeviceSchema>;
@@ -274,8 +279,43 @@ export const specSceneSchema = z
     }
   });
 
-export const uiSceneSchema = z.discriminatedUnion('device', [
-  promptCardSceneSchema,
+/**
+ * A scene as a layout tree: containers own spacing, leaves own content. The
+ * model fills frames; the tree itself carries no coordinates.
+ */
+export const treeSceneSchema = z
+  .object({
+    ...sceneBaseShape,
+    device: z.literal('tree'),
+    /** Where the block sits inside the frame; `auto` keeps the relation's choice. */
+    anchor: z.enum(FRAME_ANCHORS).default('auto'),
+    /** How wide the block is and where it sits horizontally. */
+    scale: z.enum(FRAME_SCALES).default('full'),
+    /**
+     * Content scale inside the block, like CSS zoom (0.5–2). Width is separate:
+     * `scale` decides the region, `zoom` decides how large the units are.
+     */
+    zoom: z.number().min(0.5).max(2).default(1),
+    align: z.enum(FRAME_ALIGNS).default('start'),
+    /** An optional frame contract the tree must satisfy. */
+    frame: z.enum(['chat', 'push-list', 'comparison']).optional(),
+    /** The model's choices inside the contract: accent side, avatar, title align. */
+    variation: treeVariationSchema.optional(),
+    tree: treeNodeSchema,
+  })
+  .superRefine((scene, context) => {
+    for (const issue of treeIssues(scene.tree)) {
+      context.addIssue({ code: 'custom', path: ['tree'], message: issue });
+    }
+
+    if (scene.frame !== undefined) {
+      for (const issue of frameIssues(scene.tree, scene.frame, scene.variation ?? {})) {
+        context.addIssue({ code: 'custom', path: ['tree'], message: issue });
+      }
+    }
+  });
+
+export const uiSceneSchema = z.discriminatedUnion('device', [  promptCardSceneSchema,
   textSelectionSceneSchema,
   chatReconstructionSceneSchema,
   titleStackSceneSchema,
@@ -286,6 +326,7 @@ export const uiSceneSchema = z.discriminatedUnion('device', [
   impactArrivalSceneSchema,
   scaleBreakSceneSchema,
   specSceneSchema,
+  treeSceneSchema,
 ]);
 
 /** Speech is a separate stream: captions and word highlight read it, devices do not. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { themeById } from '../themes.js';
+import { themeById } from '../scene-kit/themes.js';
 import { snapThemeColors } from './colors.js';
 import type { Repair } from './salvage.js';
 

@@ -1,4 +1,4 @@
-﻿import type { SpecScene } from '../spec.js';
+import type { SpecScene } from '../spec.js';
 
 /**
  * The director answers with one scene. `speech` and `captions` are produced by
