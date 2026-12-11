@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-12 | Builder reversed: 7/7 кадров по ручным планам; Detailer — первый тест | [2026-12-12-02](docs/sessions/2026-12/2026-12-12-02-builder-reverse.md) |
 | 2026-12-12 | Анатомия → дерево: 16 API-кадров, lint 0, серия 8/8 уникальных, чекпоинт | [2026-12-12-01](docs/sessions/2026-12/2026-12-12-01-anatomy-llm.md) |
 | 2026-12-11 | Рецепты и блоки: форма = данные, author mode `{blocks,slots}`, `cards`/`comparison`, motion, серия; прогон модели свёрнут | [2026-12-11-02](docs/sessions/2026-12/2026-12-11-02-recipes-blocks.md) |
 | 2026-12-11 | MZB: frame/form split, `FrameRequest {forms[1..4]}`, зоны columns/rows2/rows3/grid, ёмкость из матрицы, полосы в линте; 787 тестов, lint 0 | [2026-12-11-01](docs/sessions/2026-12/2026-12-11-01-mzb.md) |
