@@ -36,6 +36,19 @@ export const TREE_COLORS = [
 
 export const TREE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'caption'] as const;
 
+/**
+ * Icon sizes are a scale, not free numbers: dense rows, cards, features and hero
+ * art need four different weights, and a named step keeps them consistent.
+ */
+export const ICON_SCALE = ['s', 'm', 'l', 'xl'] as const;
+export type IconScale = (typeof ICON_SCALE)[number];
+export const ICON_SCALE_PX: Record<IconScale, number> = { s: 24, m: 32, l: 48, xl: 64 };
+export type IconSize = number | IconScale;
+
+export function resolveIconSize(size: IconSize): number {
+  return typeof size === 'number' ? size : ICON_SCALE_PX[size];
+}
+
 /** The two kinds of node; a frame is a tree of both, never a third kind. */
 export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
 export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar', 'plot'] as const;
@@ -137,7 +150,7 @@ export interface TreeIcon {
   /** A local 3D emoji by name; `emoji` is a fallback for older answers. */
   readonly name?: UiAssetKey;
   readonly emoji?: string;
-  readonly size: number;
+  readonly size: IconSize;
 }
 
 export interface TreeLine {
@@ -324,7 +337,7 @@ const iconSchema: z.ZodType<TreeIcon> = z
     type: z.literal('icon'),
     name: z.enum(ASSET_KEYS).optional(),
     emoji: z.string().min(1).max(8).optional(),
-    size: z.number().min(16).max(480),
+    size: z.union([z.number().min(16).max(480), z.enum(ICON_SCALE)]),
   })
   .refine((node) => node.name !== undefined || node.emoji !== undefined, {
     message: 'icon needs a name (3D emoji) or an emoji fallback',

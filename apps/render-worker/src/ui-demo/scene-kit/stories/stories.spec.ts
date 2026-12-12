@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { treeIssues, type TreeNode } from '../tree/schema.js';
+import { resolveIconSize, treeIssues, type TreeNode } from '../tree/schema.js';
 import { StorySpecError, compileFrame, compileStory, planFrame, planStory } from './compile.js';
 import { FRAME_EXAMPLES } from './examples.js';
 import { RECIPES } from './recipes.js';
@@ -102,7 +102,7 @@ const texts = (node: TreeNode): Array<{ value: string; token: string }> => {
 };
 
 const icons = (node: TreeNode): number[] => {
-  if (node.type === 'icon') return [node.size];
+  if (node.type === 'icon') return [resolveIconSize(node.size)];
   if (!('children' in node)) return [];
 
   return node.children.flatMap((child) => icons(child));

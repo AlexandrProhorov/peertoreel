@@ -5,6 +5,7 @@ import {
   TREE_MAX_DEPTH,
   isLayoutNode,
   isLeafNode,
+  resolveIconSize,
   treeIssues,
   treeNodeSchema,
   type TreeNode,
@@ -41,6 +42,21 @@ describe('tree schema', () => {
     expect(treeIssues(nested(TREE_MAX_DEPTH + 1))).toContain(
       `tree depth ${String(TREE_MAX_DEPTH + 1)} exceeds ${String(TREE_MAX_DEPTH)} at "text"`,
     );
+  });
+
+  it('accepts an icon scale step and resolves it to pixels', () => {
+    const icon = { type: 'icon', emoji: '??', size: 'xl' } as TreeNode;
+
+    expect(treeNodeSchema.safeParse(icon).success).toBe(true);
+    expect(resolveIconSize('s')).toBe(24);
+    expect(resolveIconSize('xl')).toBe(64);
+    expect(resolveIconSize(40)).toBe(40);
+  });
+
+  it('rejects an unknown icon scale step', () => {
+    const icon = { type: 'icon', emoji: '??', size: 'xxl' } as unknown as TreeNode;
+
+    expect(treeNodeSchema.safeParse(icon).success).toBe(false);
   });
 
   it('limits copy by token', () => {

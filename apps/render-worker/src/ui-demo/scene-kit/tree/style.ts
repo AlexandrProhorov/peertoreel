@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { UiTheme } from '../themes.js';
 import { FONT_FAMILY, TYPE_SCALE } from '../typography.js';
+import { resolveIconSize } from './schema.js';
 import type {
   LayoutNode,
   TreeBadge,
@@ -301,17 +302,21 @@ export function badgeStyle(node: TreeBadge, theme: UiTheme): CSSProperties {
 }
 
 export function iconStyle(node: TreeIcon): CSSProperties {
+  const size = resolveIconSize(node.size);
+
   return {
-    width: node.size,
-    height: node.size,
+    width: size,
+    height: size,
     objectFit: 'contain',
     flexShrink: 0,
   };
 }
 
 export function emojiStyle(node: TreeIcon): CSSProperties {
+  const size = resolveIconSize(node.size);
+
   return {
-    fontSize: node.size,
+    fontSize: size,
     lineHeight: 1,
     display: 'flex',
     alignItems: 'center',
