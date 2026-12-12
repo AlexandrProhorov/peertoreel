@@ -239,6 +239,14 @@ function measureDocument(): SceneMeasurement[] {
       });
     }
 
+    for (const bar of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-bar]')) {
+      boxes.push({
+        kind: 'surface',
+        name: 'tree-bar',
+        rect: rectOf(bar, root),
+      });
+    }
+
     for (const box of sceneRoot.querySelectorAll<HTMLElement>('[data-tree-box]')) {
       boxes.push({
         kind: 'surface',

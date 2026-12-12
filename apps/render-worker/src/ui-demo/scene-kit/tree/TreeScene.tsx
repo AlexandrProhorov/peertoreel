@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useCurrentFrame } from 'remotion';
 import type { UiTheme } from '../themes.js';
 import { anchorJustify, type FrameAnchor } from './anchor.js';
+import { normalizeFills } from './normalize.js';
 import { SCALE_WIDTH, alignSelf, type FrameAlign, type FrameScale } from './placement.js';
 import { renderNode } from './registry.js';
 import type { TreeNode } from './schema.js';
@@ -56,7 +57,7 @@ export function TreeScene({
           ...(justify === null ? { flexGrow: 1 } : {}),
         }}
       >
-        {renderNode(tree, theme, false, frame)}
+        {renderNode(normalizeFills(tree, theme, theme.background), theme, false, frame)}
       </div>
     </div>
   );

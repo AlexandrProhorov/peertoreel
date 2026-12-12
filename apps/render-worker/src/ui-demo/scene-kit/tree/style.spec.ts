@@ -82,6 +82,18 @@ describe('element style', () => {
     expect(muted.color).toBe(theme.muted);
   });
 
+  it('never wraps copy unless the plan asks for a paragraph', () => {
+    const plain = textStyle({ type: 'text', value: 'alarms', token: 'caption' }, theme);
+    const paragraph = textStyle({ type: 'text', value: 'Длинная строка', token: 'body', wrap: true }, theme);
+    const legacy = textStyle({ type: 'text', value: 'alarms', token: 'caption', nowrap: true }, theme);
+
+    expect(plain.whiteSpace).toBe('nowrap');
+    expect(plain.wordBreak).toBe('normal');
+    expect(paragraph.whiteSpace).toBe('pre-wrap');
+    expect(paragraph.wordBreak).toBe('break-word');
+    expect(legacy.whiteSpace).toBe('nowrap');
+  });
+
   it('draws a line with the preset thickness and the muted role', () => {
     const style = lineStyle({ type: 'line' }, theme);
 

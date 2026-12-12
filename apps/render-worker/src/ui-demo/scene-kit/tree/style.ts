@@ -97,6 +97,9 @@ export function themeColor(theme: UiTheme, name: TreeColor | undefined, fallback
 
 export function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
   const scale = TYPE_SCALE[node.token];
+  /* Copy is a single line unless the plan explicitly asks for a paragraph:
+     a wrapped label hides its own overflow from the measurement. */
+  const wraps = node.wrap === true && node.nowrap !== true;
 
   return {
     fontSize: scale.fontSize,
@@ -106,8 +109,8 @@ export function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
     fontWeight: scale.weight,
     color: themeColor(theme, node.color, theme.ink),
     textAlign: TEXT_ALIGN[node.align ?? 'left'],
-    whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
+    whiteSpace: wraps ? 'pre-wrap' : 'nowrap',
+    wordBreak: wraps ? 'break-word' : 'normal',
     minWidth: 0,
   };
 }

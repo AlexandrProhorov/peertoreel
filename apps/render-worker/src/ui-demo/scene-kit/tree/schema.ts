@@ -126,6 +126,10 @@ export interface TreeText {
   readonly role?: 'title';
   /** Stagger order inside a form; the renderer fades the node in. */
   readonly reveal?: number;
+  /** Copy never wraps by default: a label must fit or overflow visibly. */
+  readonly wrap?: boolean;
+  /** Legacy flag: `true` means "keep one line", which is already the default. */
+  readonly nowrap?: boolean;
 }
 
 export interface TreeIcon {
@@ -301,6 +305,8 @@ const textSchema: z.ZodType<TreeText> = z
     maxLines: z.number().int().min(1).max(8).optional(),
     role: z.literal('title').optional(),
     reveal: z.number().int().min(0).max(8).optional(),
+    wrap: z.boolean().optional(),
+    nowrap: z.boolean().optional(),
   })
   .superRefine((node, context) => {
     const limit = TEXT_LIMITS[node.token];
