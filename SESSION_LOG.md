@@ -6,6 +6,9 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-13 | Relation в полосе: одна лестница `compact..xlarge`, токены в композитор, вертикальный `set` (26→91 %), `fill` для панелей, relation как форма `compileFrame`, `frameShape` panel/dense; 830 тестов, lint 0 | [2026-12-13-02](docs/sessions/2026-12/2026-12-13-02-relation-in-band.md) |
+| 2026-12-13 | nowrap/плашки/шкала иконок, Architect-проверки, пайплайн с ремонтом; эталонный сценарий на 8 кадров (6 типов + composite); relation-кадры занимают 20–30 % body | [2026-12-13-01](docs/sessions/2026-12/2026-12-13-01-relation-frames.md) |
+| 2026-12-12 | Ширина, nowrap, критик пространства: alarms починен через измерения | [2026-12-12-03](docs/sessions/2026-12/2026-12-12-03-spatial-critic.md) |
 | 2026-12-12 | Builder reversed: 7/7 кадров по ручным планам; Detailer — первый тест | [2026-12-12-02](docs/sessions/2026-12/2026-12-12-02-builder-reverse.md) |
 | 2026-12-12 | Анатомия → дерево: 16 API-кадров, lint 0, серия 8/8 уникальных, чекпоинт | [2026-12-12-01](docs/sessions/2026-12/2026-12-12-01-anatomy-llm.md) |
 | 2026-12-11 | Рецепты и блоки: форма = данные, author mode `{blocks,slots}`, `cards`/`comparison`, motion, серия; прогон модели свёрнут | [2026-12-11-02](docs/sessions/2026-12/2026-12-11-02-recipes-blocks.md) |

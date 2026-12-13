@@ -183,7 +183,9 @@ export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
   return {
     ...flowStyle({ ...node, layout: node.layout ?? 'stack' }),
     gap: node.gap ?? TREE_STYLE.card.gap,
-    padding: node.padding ?? TREE_STYLE.card.padding,
+    padding: `${String(node.paddingY ?? node.padding ?? TREE_STYLE.card.padding)}px ${String(
+      node.paddingX ?? node.padding ?? TREE_STYLE.card.padding,
+    )}px`,
     background:
       node.fill === 'none'
         ? 'transparent'

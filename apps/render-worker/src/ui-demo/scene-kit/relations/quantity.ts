@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { card, stack, text, title } from '../frames/blocks.js';
+import { card, stack, text } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
+import { RELATION_UNIT, UNIT_STYLES, type UnitStyle } from '../tree/units.js';
+import { FRAME_FITS } from './frame.js';
 import type { RelationModule } from './relation.js';
 
 /**
@@ -60,39 +62,58 @@ export function quantityContract(tree: TreeNode, _variation: TreeVariation = {})
   return issues;
 }
 
-function composeWith(slots: QuantitySlots, accented: boolean): TreeNode {
+function composeWith(
+  slots: QuantitySlots,
+  accented: boolean,
+  unit: UnitStyle = UNIT_STYLES[RELATION_UNIT],
+  fill = false,
+): TreeNode {
   const plate = card(
     [
-      text(slots.value, 'display', {
+      text(slots.value, unit.value, {
         color: accented ? 'accentInk' : 'ink',
         align: 'center',
       }),
-      text(slots.label, 'body', {
+      text(slots.label, unit.label, {
         color: accented ? 'accentInk' : 'muted',
         align: 'center',
       }),
     ],
     {
       layout: 'stack',
-      gap: 8,
-      padding: 32,
-      radius: 24,
+      gap: unit.rowGap,
+      padding: unit.padding,
+      radius: unit.radius,
       width: 'fill',
       fill: accented ? 'accent' : 'surface',
       role: 'value',
+      /* Alone in the band the plate is the frame; a value is a surface. */
+      ...(fill ? { grow: 1, justify: 'center' as const } : {}),
     },
   );
 
-  return stack(slots.title === undefined ? [plate] : [title(slots.title, 'center'), plate], {
-    grow: 1,
-    padding: 24,
-    gap: 16,
-    justify: 'center',
-  });
+  return stack(
+    [
+      ...(slots.title === undefined
+        ? []
+        : [text(slots.title, unit.title, { color: 'ink', align: 'center', maxLines: 2, role: 'title' })]),
+      plate,
+    ],
+    { ...(fill ? { grow: 1 } : {}), width: 'fill', padding: unit.padding, gap: unit.gap, justify: 'center' },
+  );
 }
 
-export const composePlate = (slots: QuantitySlots): TreeNode => composeWith(slots, false);
-export const composeAccent = (slots: QuantitySlots): TreeNode => composeWith(slots, true);
+export const composePlate = (
+  slots: QuantitySlots,
+  variation: TreeVariation = {},
+  unit: UnitStyle = UNIT_STYLES[RELATION_UNIT],
+): TreeNode => composeWith(slots, false, unit, variation.fill === true);
+
+export const composeAccent = (
+  slots: QuantitySlots,
+  variation: TreeVariation = {},
+  unit: UnitStyle = UNIT_STYLES[RELATION_UNIT],
+): TreeNode => composeWith(slots, true, unit, variation.fill === true);
 
 const oneValue = { minUnits: 1, maxUnits: 1 } as const;
 
@@ -100,7 +121,7 @@ export const quantity: RelationModule<QuantitySlots> = {
   slots: quantitySlotsSchema,
   contract: quantityContract,
   variants: {
-    plate: { compose: composePlate, capacity: oneValue },
-    accent: { compose: composeAccent, capacity: oneValue },
+    plate: { compose: composePlate, capacity: oneValue, fit: FRAME_FITS.panel },
+    accent: { compose: composeAccent, capacity: oneValue, fit: FRAME_FITS.panel },
   },
 };

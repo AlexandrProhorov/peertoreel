@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { TreeNode } from '../tree/schema.js';
 import { BLOCKS, withReveal, type BlockName } from './form-blocks.js';
 import type { StoryDefinition, StoryFit, StoryName, StoryPlacement } from './schema.js';
-import type { UnitScale } from './units.js';
+import type { UnitScale } from '../tree/units.js';
 
 /**
  * A form recipe is data: an ordered list of blocks plus the axes the engine

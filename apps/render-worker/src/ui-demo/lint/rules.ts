@@ -297,7 +297,9 @@ export function lintScene(
           add(
             'tree-overflow',
             box.name === 'tree-root' ? 'root' : 'card',
-            `layout does not fit the frame (${String(box.contentHeight ?? 0)} > ${String(box.boxHeight ?? 0)} px)`,
+            overX > limitX
+              ? `content is ${String(Math.round(box.contentWidth ?? 0))} px wide in ${String(Math.round(box.boxWidth ?? 0))} px`
+              : `content is ${String(Math.round(box.contentHeight ?? 0))} px tall in ${String(Math.round(box.boxHeight ?? 0))} px`,
             box.rect,
           );
         }

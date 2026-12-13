@@ -40,9 +40,14 @@ export const TREE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'ca
  * Icon sizes are a scale, not free numbers: dense rows, cards, features and hero
  * art need four different weights, and a named step keeps them consistent.
  */
-export const ICON_SCALE = ['s', 'm', 'l', 'xl'] as const;
+export const ICON_SCALE = ['compact', 'regular', 'large', 'xlarge'] as const;
 export type IconScale = (typeof ICON_SCALE)[number];
-export const ICON_SCALE_PX: Record<IconScale, number> = { s: 24, m: 32, l: 48, xl: 64 };
+export const ICON_SCALE_PX: Record<IconScale, number> = {
+  compact: 24,
+  regular: 32,
+  large: 48,
+  xlarge: 64,
+};
 export type IconSize = number | IconScale;
 
 export function resolveIconSize(size: IconSize): number {
@@ -242,6 +247,9 @@ export interface TreeCard extends SizeProps {
   /** Inner layout direction; the card itself is not a layout node. */
   readonly layout?: 'stack' | 'row';
   readonly padding?: number;
+  /** Per-axis padding; overrides `padding` on that axis. */
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
@@ -451,6 +459,9 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   order: z.number().int().min(0).max(20).optional(),
   emphasis: z.boolean().optional(),
   marker: z.enum(['start', 'end']).optional(),
+  /* A table cell needs a tall row without a wide one: padding per axis. */
+  paddingX: spacingSchema.optional(),
+  paddingY: spacingSchema.optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
@@ -495,6 +506,10 @@ export const treeVariationSchema = z.object({
   accentSide: z.enum(['left', 'right']).optional(),
   avatar: z.boolean().optional(),
   titleAlign: z.enum(['left', 'center']).optional(),
+  /** Reading direction of a relation's units: layout only, never meaning. */
+  orientation: z.enum(['horizontal', 'vertical']).optional(),
+  /** The band has room: a surface may grow, its copy stays natural. */
+  fill: z.boolean().optional(),
 });
 
 export type TreeVariation = z.infer<typeof treeVariationSchema>;

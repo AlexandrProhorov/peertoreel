@@ -11,7 +11,7 @@ import {
   type StoryName,
   type StoryPlacement,
 } from './schema.js';
-import type { UnitScale } from './units.js';
+import type { UnitScale } from '../tree/units.js';
 
 /**
  * The story menu: the context a generator needs, built from the same schemas

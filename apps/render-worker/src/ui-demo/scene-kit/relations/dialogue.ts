@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { factsOf, isTitle } from '../tree/facts.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
 import { composeDialogue } from './dialogue-composition.js';
+import { FRAME_FITS } from './frame.js';
 import { readingIssues } from './reading.js';
 import type { RelationModule } from './relation.js';
 
@@ -183,8 +184,8 @@ export const dialogue: RelationModule<DialogueSlots> = {
   slots: dialogueSlotsSchema,
   contract: dialogueContract,
   variants: {
-    bubbles: { compose: composeBubbles, capacity },
-    timeline: { compose: composeTimeline, capacity },
-    grouped: { compose: composeGrouped, capacity },
+    bubbles: { compose: composeBubbles, capacity, fit: FRAME_FITS.panel },
+    timeline: { compose: composeTimeline, capacity, fit: FRAME_FITS.panel },
+    grouped: { compose: composeGrouped, capacity, fit: FRAME_FITS.panel },
   },
 };

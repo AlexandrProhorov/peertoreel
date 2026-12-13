@@ -22,7 +22,7 @@ import {
   tileSchema,
   type TableSection,
 } from './content.js';
-import type { UnitStyle } from './units.js';
+import type { UnitStyle } from '../tree/units.js';
 
 /**
  * The block vocabulary of a form recipe.

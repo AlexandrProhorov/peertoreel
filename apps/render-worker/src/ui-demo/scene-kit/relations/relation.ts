@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { UnitStyle } from '../tree/units.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
 
 /**
@@ -15,9 +16,27 @@ export interface VariantCapacity {
   readonly maxUnits: number;
 }
 
+/**
+ * Shape of a composition against the body band, which is close to a square.
+ * `panel` fills it; `dense` is wide and needs a neighbour. Measured evidence
+ * lives in the still report; this declaration is proven structurally in
+ * `frame.spec.ts`.
+ */
+export type FrameShape = 'panel' | 'dense';
+
+/** What may share a band with a form that cannot stand alone. */
+export type SupportKind = 'text' | 'quote' | 'number';
+
+export interface FrameFit {
+  readonly shape: FrameShape;
+  /** Empty for `panel`: it holds the band on its own. */
+  readonly support: readonly SupportKind[];
+}
+
 export interface RelationVariant<S> {
-  readonly compose: (slots: S, variation?: TreeVariation) => TreeNode;
+  readonly compose: (slots: S, variation?: TreeVariation, unit?: UnitStyle) => TreeNode;
   readonly capacity: VariantCapacity;
+  readonly fit: FrameFit;
 }
 
 export interface RelationModule<S> {

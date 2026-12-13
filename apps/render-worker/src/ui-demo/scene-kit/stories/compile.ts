@@ -1,4 +1,4 @@
-import { stack } from '../frames/blocks.js';
+import { stack, text } from '../frames/blocks.js';
 import type { TreeNode } from '../tree/schema.js';
 import { bodyLayoutFor, buildBody, stepDown, stepsFor, type BodyLayout, type FormAxis } from './body.js';
 import { capacityFor, layoutKey } from './capacity.js';
@@ -12,12 +12,14 @@ import {
   type BlockFormRequest,
   type FormRequest,
   type FrameRequest,
+  type RelationFormRequestSchema,
   type StoryFit,
   type StoryName,
   type StoryPlacement,
   type StoryRequest,
 } from './schema.js';
-import { UNIT_STYLES, type UnitScale } from './units.js';
+import { RELATIONS, composeRelation } from '../relations/registry.js';
+import { RELATION_UNIT, UNIT_STYLES, type UnitScale } from '../tree/units.js';
 
 /**
  * The single form compiler.
@@ -76,6 +78,10 @@ const MULTI_PLACEMENT: StoryPlacement = { width: 'full', anchor: 'auto', align: 
 
 export function isBlockForm(request: FormRequest): request is BlockFormRequest {
   return 'blocks' in request;
+}
+
+export function isRelationForm(request: FormRequest): request is RelationFormRequestSchema {
+  return 'relation' in request;
 }
 
 function zodIssues(error: {
@@ -157,13 +163,41 @@ function issuesForBlockForm(request: BlockFormRequest): StoryIssue[] {
 }
 
 function issuesForForm(request: FormRequest): StoryIssue[] {
-  return isBlockForm(request) ? issuesForBlockForm(request) : issuesForStory(request);
+  if (isBlockForm(request)) return issuesForBlockForm(request);
+  if (isRelationForm(request)) return issuesForRelation(request);
+
+  return issuesForStory(request);
+}
+
+function issuesForRelation(request: RelationFormRequestSchema): StoryIssue[] {
+  const module = RELATIONS[request.relation];
+  if (module.variants[request.variant] === undefined) {
+    return [
+      {
+        code: 'variant',
+        message: `unknown variant ${request.variant} for ${request.relation}; legal: ${Object.keys(module.variants).join(', ')}`,
+      },
+    ];
+  }
+
+  const parsed = module.slots.safeParse(request.slots);
+
+  return parsed.success
+    ? []
+    : parsed.error.issues.map((issue) => ({
+        code: 'schema' as const,
+        message: `${request.relation}/${request.variant}: ${issue.path.join('.')}: ${issue.message}`,
+      }));
 }
 
 function axisOf(request: FrameRequest): FormAxis {
-  return request.forms.some(
-    (form) => !isBlockForm(form) && STORY_DEFINITIONS[form.story].axis === 'horizontal',
-  )
+  return request.forms.some((form) => {
+    if (isRelationForm(form)) {
+      return RELATIONS[form.relation].variants[form.variant]?.fit.shape === 'dense';
+    }
+
+    return !isBlockForm(form) && STORY_DEFINITIONS[form.story].axis === 'horizontal';
+  })
     ? 'horizontal'
     : 'vertical';
 }
@@ -190,7 +224,7 @@ function issuesForFrame(request: FrameRequest): StoryIssue[] {
 
   if (request.forms.length > 1) {
     const definitions = request.forms
-      .filter((form): form is StoryRequest => !isBlockForm(form))
+      .filter((form): form is StoryRequest => !isBlockForm(form) && !isRelationForm(form))
       .map((form) => STORY_DEFINITIONS[form.story]);
     const fullBleed = definitions.find((definition) => definition.fullBleed === true);
 
@@ -214,7 +248,7 @@ function issuesForFrame(request: FrameRequest): StoryIssue[] {
      a quarter. The matrix (`ui:lab-mzb-matrix`) calibrates every number. */
   const layout = layoutOf(request);
   request.forms.forEach((form, index) => {
-    if (isBlockForm(form)) return;
+    if (isBlockForm(form) || isRelationForm(form)) return;
 
     const definition = STORY_DEFINITIONS[form.story];
     const parsed = definition.slots.safeParse(form.slots);
@@ -364,8 +398,48 @@ export function compileBlockForm(request: BlockFormRequest, steps = 0): BuiltSto
 }
 
 export function compileForm(request: FormRequest, steps = 0): BuiltStory {
+  if (isRelationForm(request)) throw new StorySpecError([
+    { code: 'form', message: 'a relation form is compiled by compileRelation, not compileForm' },
+  ]);
+
   return isBlockForm(request) ? compileBlockForm(request, steps) : compileStory(request, steps);
 }
+
+/** A relation as a frame form: the module owns the tree, the zone owns the size. */
+export function compileRelation(
+  request: RelationFormRequestSchema,
+  steps = 0,
+  fill = false,
+): BuiltStory {
+  const unitScale = stepDown(request.unit ?? RELATION_UNIT, steps);
+  const built = composeRelation(request, unitScale, fill);
+
+  return {
+    form: built.tree,
+    story: null,
+    variant: `${request.relation}/${request.variant}`,
+    key: built.key,
+    placement: MULTI_PLACEMENT,
+    unitScale,
+    fit: 'count-first',
+    count: built.count,
+  };
+}
+
+/** One text line under a wide form: a neighbour, not a stretch. */
+const supportLine = (value: string, unitScale: UnitScale): TreeNode =>
+  stack([text(value, UNIT_STYLES[unitScale].note, { color: 'muted', align: 'center', maxLines: 2 })], {
+    justify: 'center',
+    width: 'fill',
+  });
+
+const supportOf = (frame: FrameRequest): string | undefined => {
+  const [only] = frame.forms;
+
+  return frame.forms.length === 1 && only !== undefined && isRelationForm(only)
+    ? only.support
+    : undefined;
+};
 
 const frameKeyFor = (layout: BodyLayout): string => {
   if (layout.kind === 'rows') return `rows${String(layout.count)}`;
@@ -382,28 +456,37 @@ export function compileFrame(request: FrameRequest): BuiltFrame {
   if (issues.length > 0) throw new StorySpecError(issues);
 
   const frame = parsed.data;
+  const support = supportOf(frame);
   const layout = layoutOf(frame);
   const steps = stepsFor(layout);
-  const forms = frame.forms.map((form) => compileForm(form, steps));
+  /* One form in the band is a panel: its surface may grow to the band edges. */
+  const alone = layout.kind === 'single' && support === undefined;
+  const forms = frame.forms.map((form) =>
+    isRelationForm(form) ? compileRelation(form, steps, alone) : compileForm(form, steps),
+  );
   const firstRequest = frame.forms[0];
   const definition =
-    firstRequest === undefined || isBlockForm(firstRequest)
+    firstRequest === undefined || isBlockForm(firstRequest) || isRelationForm(firstRequest)
       ? undefined
       : STORY_DEFINITIONS[firstRequest.story];
   const first = forms[0];
   if (first === undefined) throw new StorySpecError([{ code: 'frame', message: 'a frame needs a form' }]);
 
+  const bodyTrees = [
+    ...forms.map((form) => form.form),
+    ...(support === undefined ? [] : [supportLine(support, first.unitScale)]),
+  ];
+
+  /* A caption belongs to the form it explains: one centred group, not two zones. */
+  const body =
+    support === undefined
+      ? buildBody(bodyTrees, layout)
+      : stack(bodyTrees, { gap: UNIT_STYLES[first.unitScale].gap, width: 'fill', justify: 'center' });
+
   const tree =
     definition?.fullBleed === true
       ? first.form
-      : buildFrame(
-          frame.frameTitle,
-          buildBody(
-            forms.map((form) => form.form),
-            layout,
-          ),
-          frame.footer,
-        );
+      : buildFrame(frame.frameTitle, body, frame.footer);
 
   return {
     tree,

@@ -58,14 +58,23 @@ export function badge(value: string, tone?: 'accent' | 'surface'): TreeBadge {
   return tone === undefined ? { type: 'badge', value } : { type: 'badge', value, tone };
 }
 
-export function icon(name: UiAssetKey, size: number): TreeIcon {
+export function icon(name: UiAssetKey, size: TreeIcon['size']): TreeIcon {
   return { type: 'icon', name, size };
 }
 
 /** A large emoji as a subject; no asset key, no network. */
-export function emojiIcon(emoji: string, size: number): TreeIcon {
+export function emojiIcon(emoji: string, size: TreeIcon['size']): TreeIcon {
   return { type: 'icon', emoji, size };
 }
+
+/**
+ * Hero size for a 3D asset or emoji that carries the frame on its own.
+ *
+ * The icon ladder (`compact..xlarge`, 24–64) is a density step inside a card or
+ * row; a hero subject is a different axis, so it is a pixel constant and not a
+ * fifth ladder level. Use it only where one asset is the message.
+ */
+export const HERO_ICON_SIZE = 320;
 
 export function line(
   props: {
@@ -133,6 +142,8 @@ export interface CardProps extends SpacingProps {
   readonly layout?: 'stack' | 'row';
   readonly fill?: TreeFill;
   readonly radius?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | 'object' | 'criterion' | 'cell';
   readonly side?: 'start' | 'end';
   readonly order?: number;

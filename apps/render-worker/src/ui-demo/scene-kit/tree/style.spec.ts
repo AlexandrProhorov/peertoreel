@@ -20,7 +20,7 @@ describe('element style', () => {
     const style = cardStyle({ type: 'card', children: [copy] }, theme);
 
     expect(style.borderRadius).toBe(TREE_STYLE.card.radius);
-    expect(style.padding).toBe(TREE_STYLE.card.padding);
+    expect(style.padding).toBe(`${String(TREE_STYLE.card.padding)}px ${String(TREE_STYLE.card.padding)}px`);
     expect(style.background).toBe(theme.surface);
   });
 

@@ -5,7 +5,15 @@ import { comparisonContract, composeComparison, COMPARISON_VIEWS } from './compa
 import { COMPARISON_PRESET_IDS, COMPARISON_PRESETS } from './style.js';
 import { treeIssues, type TreeNode } from '../tree/schema.js';
 
-const STYLE_KEYS = new Set(['fill', 'padding', 'radius', 'gap', 'marker']);
+const STYLE_KEYS = new Set([
+  'fill',
+  'padding',
+  'paddingX',
+  'paddingY',
+  'radius',
+  'gap',
+  'marker',
+]);
 
 /** The semantic reading of a tree: everything except how it is painted. */
 function reading(value: unknown): unknown {

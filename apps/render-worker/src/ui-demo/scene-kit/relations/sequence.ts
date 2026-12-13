@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { badge, card, stack, text, title } from '../frames/blocks.js';
+import { badge, card, stack, text } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import type { TreeVariation, TreeNode } from '../tree/schema.js';
+import { RELATION_UNIT, UNIT_STYLES, type UnitStyle } from '../tree/units.js';
+import { FRAME_FITS } from './frame.js';
 import { readingIssues } from './reading.js';
 import type { RelationModule } from './relation.js';
 
@@ -48,36 +50,43 @@ export function sequenceContract(tree: TreeNode, _variation: TreeVariation = {})
 
 export const composeSteps = (
   slots: SequenceSlots,
-  _variation: TreeVariation = {},
+  variation: TreeVariation = {},
+  unit: UnitStyle = UNIT_STYLES[RELATION_UNIT],
 ): TreeNode => {
+  const fill = variation.fill === true;
   const steps = slots.steps.map((step, index) => {
     const body: TreeNode[] = [
-      text(step.title, 'card', { maxLines: 2 }),
+      text(step.title, unit.body, { maxLines: 2 }),
     ];
     if (step.note !== undefined) {
-      body.push(text(step.note, 'caption', { color: 'muted', maxLines: 2 }));
+      body.push(text(step.note, unit.note, { color: 'muted', maxLines: 2 }));
     }
 
     return card(
-      [badge(String(index + 1), 'accent'), stack(body, { gap: 4, grow: 1 })],
+      [stack([badge(String(index + 1), 'accent')], { justify: 'center' }), stack(body, { gap: unit.rowGap, grow: 1 })],
       {
         layout: 'row',
-        gap: 12,
-        align: 'start',
-        padding: 16,
-        radius: 16,
+        gap: unit.gap,
+        align: 'center',
+        padding: unit.padding,
+        radius: unit.radius,
         width: 'fill',
         role: 'step',
         order: index,
+        ...(fill ? { grow: 1 } : {}),
       },
     );
   });
 
-  return stack(slots.title === undefined ? steps : [title(slots.title, 'left'), ...steps], {
-    grow: 1,
-    padding: 24,
-    gap: 12,
-  });
+  return stack(
+    [
+      ...(slots.title === undefined
+        ? []
+        : [text(slots.title, unit.title, { color: 'ink', align: 'left', maxLines: 2, role: 'title' })]),
+      ...steps,
+    ],
+    { ...(fill ? { grow: 1 } : {}), width: 'fill', padding: unit.padding, gap: unit.gap },
+  );
 };
 
 const stepsCapacity = { minUnits: 3, maxUnits: 5 } as const;
@@ -86,6 +95,6 @@ export const sequence: RelationModule<SequenceSlots> = {
   slots: sequenceSlotsSchema,
   contract: sequenceContract,
   variants: {
-    steps: { compose: composeSteps, capacity: stepsCapacity },
+    steps: { compose: composeSteps, capacity: stepsCapacity, fit: FRAME_FITS.panel },
   },
 };

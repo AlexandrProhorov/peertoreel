@@ -12,7 +12,8 @@ import {
   tierSchema,
   tileSchema,
 } from './content.js';
-import type { UnitScale, UnitStyle } from './units.js';
+import { UNIT_SCALES, type UnitScale, type UnitStyle } from '../tree/units.js';
+import { RELATION_IDS } from '../relations/registry.js';
 
 /**
  * The story boundary: the model writes a story name, a variant and slots; the
@@ -144,7 +145,27 @@ export const blockFormRequestSchema = z.object({
 
 export type BlockFormRequest = z.infer<typeof blockFormRequestSchema>;
 
-export const formRequestSchema = z.union([storyRequestSchema, blockFormRequestSchema]);
+/**
+ * A relation as a frame form: the meaning comes from the relation module, the
+ * frame owns bands, zones and the unit scale. `support` is the one text line a
+ * wide composition gets instead of being stretched to the band.
+ */
+export const relationFormRequestSchema = z.object({
+  relation: z.enum(RELATION_IDS),
+  variant: z.string().min(1).max(24),
+  slots: z.unknown(),
+  unit: z.enum(UNIT_SCALES).optional(),
+  orientation: z.enum(['horizontal', 'vertical']).optional(),
+  support: z.string().min(1).max(120).optional(),
+});
+
+export type RelationFormRequestSchema = z.infer<typeof relationFormRequestSchema>;
+
+export const formRequestSchema = z.union([
+  storyRequestSchema,
+  blockFormRequestSchema,
+  relationFormRequestSchema,
+]);
 
 export type FormRequest = z.infer<typeof formRequestSchema>;
 

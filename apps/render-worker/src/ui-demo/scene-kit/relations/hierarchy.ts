@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { card, stack, text, title } from '../frames/blocks.js';
+import { card, stack, text } from '../frames/blocks.js';
 import { factsOf } from '../tree/facts.js';
 import type { TreeCard, TreeVariation, TreeNode } from '../tree/schema.js';
+import { RELATION_UNIT, UNIT_STYLES, type UnitStyle } from '../tree/units.js';
+import { FRAME_FITS } from './frame.js';
 import type { RelationModule } from './relation.js';
 
 /**
@@ -78,21 +80,23 @@ export function hierarchyContract(tree: TreeNode, _variation: TreeVariation = {}
 
 export const composeNested = (
   slots: HierarchySlots,
-  _variation: TreeVariation = {},
+  variation: TreeVariation = {},
+  unit: UnitStyle = UNIT_STYLES[RELATION_UNIT],
 ): TreeNode => {
+  const fill = variation.fill === true;
   const parts = slots.parts.map((part) =>
     card(
       [
-        text(part.title, 'body', { maxLines: 2 }),
+        text(part.title, unit.label, { maxLines: 2 }),
         ...(part.note === undefined
           ? []
-          : [text(part.note, 'caption', { color: 'muted', maxLines: 2 })]),
+          : [text(part.note, unit.note, { color: 'muted', maxLines: 2 })]),
       ],
       {
         layout: 'stack',
-        gap: 4,
-        padding: 12,
-        radius: 12,
+        gap: unit.rowGap,
+        padding: unit.padding,
+        radius: unit.radius,
         width: 'fill',
         fill: 'surface',
         role: 'part',
@@ -102,28 +106,38 @@ export const composeNested = (
 
   const root = card(
     [
-      text(slots.root.title, 'card', { color: 'accentInk', maxLines: 2 }),
-      ...(slots.root.note === undefined
-        ? []
-        : [text(slots.root.note, 'caption', { color: 'accentInk', maxLines: 2 })]),
-      stack(parts, { gap: 8 }),
+      stack(
+        [
+          text(slots.root.title, unit.body, { color: 'accentInk', maxLines: 2 }),
+          ...(slots.root.note === undefined
+            ? []
+            : [text(slots.root.note, unit.note, { color: 'accentInk', maxLines: 2 })]),
+        ],
+        { gap: unit.rowGap },
+      ),
+      stack(parts, { gap: unit.rowGap }),
     ],
     {
       layout: 'stack',
-      gap: 12,
-      padding: 16,
-      radius: 20,
+      gap: unit.gap,
+      padding: unit.padding,
+      radius: unit.radius,
       width: 'fill',
       fill: 'accent',
       role: 'root',
+      ...(fill ? { grow: 1, justify: 'between' as const } : {}),
     },
   );
 
-  return stack(slots.title === undefined ? [root] : [title(slots.title, 'left'), root], {
-    grow: 1,
-    padding: 24,
-    gap: 16,
-  });
+  return stack(
+    [
+      ...(slots.title === undefined
+        ? []
+        : [text(slots.title, unit.title, { color: 'ink', align: 'left', maxLines: 2, role: 'title' })]),
+      root,
+    ],
+    { ...(fill ? { grow: 1 } : {}), width: 'fill', padding: unit.padding, gap: unit.gap },
+  );
 };
 
 const partsCapacity = { minUnits: 2, maxUnits: 4 } as const;
@@ -132,6 +146,6 @@ export const hierarchy: RelationModule<HierarchySlots> = {
   slots: hierarchySlotsSchema,
   contract: hierarchyContract,
   variants: {
-    nested: { compose: composeNested, capacity: partsCapacity },
+    nested: { compose: composeNested, capacity: partsCapacity, fit: FRAME_FITS.panel },
   },
 };

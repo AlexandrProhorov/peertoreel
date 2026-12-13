@@ -45,12 +45,13 @@ describe('tree schema', () => {
   });
 
   it('accepts an icon scale step and resolves it to pixels', () => {
-    const icon = { type: 'icon', emoji: '??', size: 'xl' } as TreeNode;
+    const icon = { type: 'icon', emoji: '??', size: 'xlarge' } as TreeNode;
 
     expect(treeNodeSchema.safeParse(icon).success).toBe(true);
-    expect(resolveIconSize('s')).toBe(24);
-    expect(resolveIconSize('xl')).toBe(64);
+    expect(resolveIconSize('compact')).toBe(24);
+    expect(resolveIconSize('xlarge')).toBe(64);
     expect(resolveIconSize(40)).toBe(40);
+    expect(treeNodeSchema.safeParse({ type: 'icon', name: 'owl', size: 'xl' }).success).toBe(false);
   });
 
   it('rejects an unknown icon scale step', () => {

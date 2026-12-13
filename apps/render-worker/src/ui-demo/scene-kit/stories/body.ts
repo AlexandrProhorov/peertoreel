@@ -1,6 +1,6 @@
 import { grid, row, stack } from '../frames/blocks.js';
 import type { TreeNode } from '../tree/schema.js';
-import { UNIT_SCALES, type UnitScale } from './units.js';
+import { UNIT_SCALES, type UnitScale } from '../tree/units.js';
 
 /**
  * The body layout: how 1–4 forms share the body zone.
