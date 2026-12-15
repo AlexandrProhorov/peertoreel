@@ -1,5 +1,5 @@
 import { framePlanSchema, type BeatBrief, type FramePlan } from '@peertoreel/contracts';
-import { checkFramePlan, normalizeFramePlan } from '../scene-kit/beats/architect.js';
+import { checkFramePlan, collectPlanCompositeIcons, normalizeFramePlan } from '../scene-kit/beats/architect.js';
 import { frameSignature } from '../scene-kit/beats/compile.js';
 import { RELATIONS } from '../scene-kit/relations/registry.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
@@ -30,6 +30,7 @@ export async function runArchitectStage(
   ctx: StageContext,
   prompts: ArchitectPrompts,
   forbiddenSignatures: ReadonlySet<string> = new Set(),
+  forbiddenIcons: ReadonlySet<string> = new Set(),
 ): Promise<ArchitectStageResult> {
   const briefJson = JSON.stringify(brief, null, 2);
   const constraintBlock =
@@ -76,6 +77,11 @@ export async function runArchitectStage(
     const errors = issues.filter((issue) => issue.level === 'error');
     if (errors.length > 0) {
       problems = errors.map((issue) => `- [${issue.rule}] ${issue.message}`).join('\n');
+      continue;
+    }
+    const repeatedIcons = [...collectPlanCompositeIcons(repaired.plan)].filter((icon) => forbiddenIcons.has(icon));
+    if (repeatedIcons.length > 0) {
+      problems = `- [icon-repeat] иконки/эмодзи уже использованы в серии: ${repeatedIcons.join(', ')}. Возьми другие или замени на текст/декор.`;
       continue;
     }
     const signature = frameSignature(repaired.plan);

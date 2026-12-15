@@ -174,6 +174,57 @@ describe('free frame plan assembly', () => {
     expect(parsed.success).toBe(true);
     expect(detailerFillSchema.parse({ blocks: {} }).relations).toEqual({});
   });
+
+  it('compiles a composite item from existing primitives without detailer fill', () => {
+    const compositePlan = framePlanSchema.parse({
+      id: 'composite',
+      themeId: 'studio-dark',
+      thesis,
+      header: { items: [{ id: 'thesis', type: 'thesis' }] },
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [
+              {
+                id: 'branch',
+                type: 'composite',
+                intent: 'ветвление',
+                blueprint: {
+                  type: 'card',
+                  fill: 'surface',
+                  border: true,
+                  padding: 24,
+                  gap: 12,
+                  children: [
+                    { type: 'text', value: 'граф ветвлений', token: 'caption', color: 'muted' },
+                    {
+                      type: 'row',
+                      gap: 8,
+                      align: 'center',
+                      children: [
+                        { type: 'badge', value: 'проверка', tone: 'accent' },
+                        { type: 'text', value: '→', token: 'headline' },
+                        { type: 'badge', value: 'ветка А' },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'факт' }] },
+    });
+    const resolved = assembleFramePlan(compositePlan, { blocks: {}, relations: {} });
+    const compiled = compileBeat(resolved);
+
+    expect(treeIssues(compiled.tree)).toEqual([]);
+    expect(treeNodeSchema.safeParse(compiled.tree).success).toBe(true);
+    expect( compiled.signature).toContain('composite:card[');
+  });
 });
 
 describe('series brief validation', () => {

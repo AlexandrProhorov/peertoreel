@@ -163,11 +163,204 @@ export const frameDecorItemSchema = z
     }
   });
 
+export const COMPOSITE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'caption'] as const;
+export const COMPOSITE_COLORS = [
+  'ink',
+  'muted',
+  'accent',
+  'accentInk',
+  'surface',
+  'surfaceInk',
+  'background',
+  'signal',
+  'alert',
+] as const;
+
+export type CompositeColor = (typeof COMPOSITE_COLORS)[number];
+export type CompositeToken = (typeof COMPOSITE_TOKENS)[number];
+export type CompositeAlign = 'start' | 'center' | 'end' | 'stretch';
+export type CompositeJustify = 'start' | 'center' | 'end' | 'between';
+
+export interface CompositeLayoutProps {
+  readonly gap?: number;
+  readonly align?: CompositeAlign;
+  readonly justify?: CompositeJustify;
+  readonly padding?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
+  readonly grow?: number;
+  readonly share?: number;
+  readonly width?: 'fit' | 'fill';
+  readonly maxWidth?: 25 | 50 | 75 | 100;
+}
+
+export interface CompositeStack extends CompositeLayoutProps {
+  readonly type: 'stack';
+  readonly children: readonly CompositeNode[];
+}
+export interface CompositeRow extends CompositeLayoutProps {
+  readonly type: 'row';
+  readonly children: readonly CompositeNode[];
+}
+export interface CompositeGrid extends CompositeLayoutProps {
+  readonly type: 'grid';
+  readonly columns?: number;
+  readonly rows?: number;
+  readonly children: readonly CompositeNode[];
+}
+export interface CompositeOverlay extends CompositeLayoutProps {
+  readonly type: 'overlay';
+  readonly place?: 'top' | 'center' | 'bottom';
+  readonly children: readonly CompositeNode[];
+}
+export interface CompositeCard extends CompositeLayoutProps {
+  readonly type: 'card';
+  readonly layout?: 'stack' | 'row';
+  readonly fill?: CompositeColor | 'none';
+  readonly border?: boolean;
+  readonly radius?: number;
+  readonly children: readonly CompositeNode[];
+}
+export interface CompositeText {
+  readonly type: 'text';
+  readonly value: string;
+  readonly token: CompositeToken;
+  readonly weight?: 400 | 500 | 600 | 700 | 800;
+  readonly color?: CompositeColor;
+  readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
+  readonly maxLines?: number;
+  readonly wrap?: boolean;
+}
+export interface CompositeBadge {
+  readonly type: 'badge';
+  readonly value: string;
+  readonly tone?: 'accent' | 'surface';
+}
+export interface CompositeIcon {
+  readonly type: 'icon';
+  readonly name?: string;
+  readonly emoji?: string;
+  readonly size: number | 'compact' | 'regular' | 'large' | 'xlarge';
+}
+export interface CompositeLine {
+  readonly type: 'line';
+  readonly color?: CompositeColor;
+  readonly thickness?: number;
+  readonly axis?: 'x' | 'y';
+}
+export interface CompositeSpacer {
+  readonly type: 'spacer';
+}
+
+export type CompositeNode =
+  | CompositeStack
+  | CompositeRow
+  | CompositeGrid
+  | CompositeOverlay
+  | CompositeCard
+  | CompositeText
+  | CompositeBadge
+  | CompositeIcon
+  | CompositeLine
+  | CompositeSpacer;
+
+const compositeColorSchema = z.enum(COMPOSITE_COLORS);
+const compositeAlignSchema = z.enum(['start', 'center', 'end', 'stretch']);
+const compositeJustifySchema = z.enum(['start', 'center', 'end', 'between']);
+const compositeWidthSchema = z.enum(['fit', 'fill']);
+const compositeMaxWidthSchema = z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]);
+
+const compositeLayoutShape = {
+  gap: frameSpacingSchema.optional(),
+  align: compositeAlignSchema.optional(),
+  justify: compositeJustifySchema.optional(),
+  padding: frameSpacingSchema.optional(),
+  paddingX: frameSpacingSchema.optional(),
+  paddingY: frameSpacingSchema.optional(),
+  grow: z.number().min(1).max(10).optional(),
+  share: z.number().min(0.05).max(10).optional(),
+  width: compositeWidthSchema.optional(),
+  maxWidth: compositeMaxWidthSchema.optional(),
+  children: z.array(z.lazy(() => compositeNodeSchema)).min(1).max(12),
+};
+
+const compositeLayoutBase = {
+  type: z.literal('stack'),
+  ...compositeLayoutShape,
+};
+
+export const compositeNodeSchema: z.ZodType<CompositeNode> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.object(compositeLayoutBase),
+    z.object({ ...compositeLayoutBase, type: z.literal('row') }),
+    z.object({
+      ...compositeLayoutBase,
+      type: z.literal('grid'),
+      columns: z.number().int().min(1).max(4).optional(),
+      rows: z.number().int().min(1).max(4).optional(),
+    }),
+    z.object({
+      ...compositeLayoutBase,
+      type: z.literal('overlay'),
+      place: z.enum(['top', 'center', 'bottom']).optional(),
+    }),
+    z.object({
+      ...compositeLayoutBase,
+      type: z.literal('card'),
+      layout: z.enum(['stack', 'row']).optional(),
+      fill: z.union([compositeColorSchema, z.literal('none')]).optional(),
+      border: z.boolean().optional(),
+      radius: z.number().min(0).max(64).optional(),
+    }),
+    z.object({
+      type: z.literal('text'),
+      value: z.string().min(1).max(60),
+      token: z.enum(COMPOSITE_TOKENS),
+      weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]).optional(),
+      color: compositeColorSchema.optional(),
+      align: z.enum(['left', 'center', 'right', 'start', 'end']).optional(),
+      maxLines: z.number().int().min(1).max(8).optional(),
+      wrap: z.boolean().optional(),
+    }),
+    z.object({
+      type: z.literal('badge'),
+      value: z.string().min(1).max(40),
+      tone: z.enum(['accent', 'surface']).optional(),
+    }),
+    z
+      .object({
+        type: z.literal('icon'),
+        name: z.string().min(1).max(40).optional(),
+        emoji: z.string().min(1).max(8).optional(),
+        size: z.union([z.number().min(16).max(480), z.enum(['compact', 'regular', 'large', 'xlarge'])]),
+      })
+      .refine((node) => node.name !== undefined || node.emoji !== undefined, {
+        message: 'icon needs a name or an emoji',
+      }),
+    z.object({
+      type: z.literal('line'),
+      color: compositeColorSchema.optional(),
+      thickness: z.number().min(1).max(8).optional(),
+      axis: z.enum(['x', 'y']).optional(),
+    }),
+    z.object({ type: z.literal('spacer') }),
+  ]),
+);
+
+export const frameCompositeItemSchema = z.object({
+  id: slugSchema,
+  type: z.literal('composite'),
+  intent: z.string().min(1).max(240),
+  blueprint: compositeNodeSchema,
+  ...itemLayout,
+});
+
 export const frameItemSchema = z.discriminatedUnion('type', [
   frameThesisItemSchema,
   frameBlockItemSchema,
   frameRelationItemSchema,
   frameDecorItemSchema,
+  frameCompositeItemSchema,
 ]);
 
 /** A free shelf inside the body band: items flow vertically or side by side. */
@@ -260,11 +453,11 @@ export const framePlanSchema = z
         message: 'the header band takes only thesis and decor items',
       });
     }
-    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation')) {
+    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation' || item.type === 'composite')) {
       context.addIssue({
         code: 'custom',
         path: ['body'],
-        message: 'the body band needs at least one block or relation item',
+        message: 'the body band needs at least one block, relation or composite item',
       });
     }
   });
@@ -273,6 +466,7 @@ export type FrameThesisItem = z.infer<typeof frameThesisItemSchema>;
 export type FrameBlockItem = z.infer<typeof frameBlockItemSchema>;
 export type FrameRelationItem = z.infer<typeof frameRelationItemSchema>;
 export type FrameDecorItem = z.infer<typeof frameDecorItemSchema>;
+export type FrameCompositeItem = z.infer<typeof frameCompositeItemSchema>;
 export type FrameItem = z.infer<typeof frameItemSchema>;
 export type FrameShelf = z.infer<typeof frameShelfSchema>;
 export type FrameBand = z.infer<typeof frameBandSchema>;

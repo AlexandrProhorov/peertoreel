@@ -86,6 +86,13 @@
   у thesis-плашки (`THESIS_FILL=0.85`), центрированный `orbit` без пустой левой
   колонки и растянутых карточек, компактная карусель в фикстуре, запрет row-элементов
   с долей <34 % в проверке плана.
+- Срез `Free form`: plan-level `composite` item (`blueprint` из существующих кирпичей,
+  собирается в `scene-kit/beats/composite.ts` без Детейлера), футер без обязательного
+  `anchor+pill`, анти-повтор иконок/эмодзи по серии (гейты в Архитекторе и Детейлере),
+  `ui:beat-metrics` (семейства формы, иконки, футеры, отношения). Baseline vs новый
+  `ai-reverse-engineering` seed 7: `ledger` 7→1, все 5 битов вызывают composite
+  (ветвление, до/после, поток), `ui:lint 0`, Critic accept; контактные листы
+  `out/render/ai-reverse-engineering-seed7-{baseline-,}contact.png`.
 - Возвращено правило **3/10/3** и мёртвые зоны платформы: `FramePlan` теперь
   `header` / `body.shelves` / `footer`; Builder резервирует верх 160 px и низ 300 px,
   считает доли полос 3:10:3 (тезис в header, свободные полки в body, обязательный

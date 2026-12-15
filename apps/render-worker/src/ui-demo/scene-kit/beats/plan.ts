@@ -8,6 +8,7 @@ import {
 import type {
   FrameBand,
   FrameBlockItem,
+  FrameCompositeItem,
   FrameDecorItem,
   FrameItem,
   FramePlan,
@@ -33,8 +34,10 @@ export {
   thesisSegmentSchema,
 };
 export type {
+  CompositeNode,
   FrameBand,
   FrameBlockItem,
+  FrameCompositeItem,
   FrameDecorItem,
   FrameItem,
   FramePlan,
@@ -54,7 +57,7 @@ export interface ResolvedNodeItem<T extends FrameItem = FrameItem> {
 export type ResolvedFrameItem =
   | { readonly item: FrameThesisItem }
   | { readonly item: FrameDecorItem }
-  | ResolvedNodeItem<FrameBlockItem | FrameRelationItem>;
+  | ResolvedNodeItem<FrameBlockItem | FrameRelationItem | FrameCompositeItem>;
 
 export interface ResolvedFrameShelf {
   readonly shelf: Omit<FrameShelf, 'items'>;

@@ -9,6 +9,8 @@ import {
   type TopicBrief,
 } from '@peertoreel/contracts';
 import type { CompiledBeat } from '../scene-kit/beats/compile.js';
+import { collectPlanCompositeIcons } from '../scene-kit/beats/architect.js';
+import { collectTreeIcons } from '../scene-kit/beats/composite.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { runArchitectStage } from './architect.js';
 import { runBeatsStage } from './beats.js';
@@ -33,6 +35,7 @@ export interface BeatRun {
   readonly resolved: ResolvedFramePlan;
   readonly compiled: CompiledBeat;
   readonly signature: string;
+  readonly icons: readonly string[];
   readonly lint: string[];
   readonly repairs: string[];
   readonly attempts: { readonly architect: number; readonly detailer: number };
@@ -65,14 +68,18 @@ function constraintLines(
   seed: number,
   previous: BeatRun | undefined,
   usedSignatures: readonly string[],
+  usedIcons: readonly string[],
 ): string[] {
   const lines = [`seed ${String(seed)}: сочини композицию под содержание бита, не бери готовый шаблон из примеров`];
   if (usedSignatures.length > 0) {
     lines.push(`не повторяй макро-сигнатуры уже собранных битов: ${usedSignatures.join(' ; ')}`);
   }
+  if (usedIcons.length > 0) {
+    lines.push(`не повторяй иконки/эмодзи из других битов: ${usedIcons.join(', ')}`);
+  }
   if (previous !== undefined) {
     lines.push(`не повторяй тему предыдущего бита: ${previous.plan.themeId}`);
-    lines.push('смени композицию body-полок, угол/якорь в футере или порядок блоков относительно предыдущего бита');
+    lines.push('смени композицию body-полок, композитный приём или угол/якорь в футере относительно предыдущего бита');
   }
   return lines;
 }
@@ -113,6 +120,7 @@ export async function runTopicPipeline(
     constraints: readonly string[],
     notes: readonly string[],
     forbiddenSignatures: ReadonlySet<string>,
+    forbiddenIcons: ReadonlySet<string>,
   ): Promise<BeatRun> => {
     const baseExtra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
     const architectUsage = emptyUsage();
@@ -123,17 +131,28 @@ export async function runTopicPipeline(
 
     for (let planAttempt = 1; planAttempt <= 2; planAttempt += 1) {
       const extra = [...baseExtra, ...planFeedback];
-      const architect = await runArchitectStage(brief, extra, ctx, architectPrompts, forbiddenSignatures);
+      const architect = await runArchitectStage(brief, extra, ctx, architectPrompts, forbiddenSignatures, forbiddenIcons);
       addUsage(usage.architect, architect.usage);
       addUsage(architectUsage, architect.usage);
       architectAttempts += architect.attempts;
       for (const repair of architect.repairs) console.log(`  [${brief.id}] repair: ${repair}`);
       try {
-        const detailer = await runDetailerStage(brief, architect.plan, ctx, detailerPrompts, seriesDir);
+        const detailer = await runDetailerStage(
+          brief,
+          architect.plan,
+          ctx,
+          detailerPrompts,
+          seriesDir,
+          forbiddenIcons,
+        );
         addUsage(usage.detailer, detailer.usage);
         addUsage(detailerUsage, detailer.usage);
         detailerAttempts += detailer.attempts;
         for (const line of detailer.lint) console.log(`  [${brief.id}] lint: ${line}`);
+        const icons = new Set<string>([
+          ...collectTreeIcons(detailer.compiled.tree),
+          ...collectPlanCompositeIcons(architect.plan),
+        ]);
         console.log(
           `  beat ${brief.id}: theme=${architect.plan.themeId}, thesis=${detailer.compiled.thesis.token} (${String(
             Math.round(detailer.compiled.thesis.maxLineWidth),
@@ -149,6 +168,7 @@ export async function runTopicPipeline(
           resolved: detailer.resolved,
           compiled: detailer.compiled,
           signature: detailer.compiled.signature,
+          icons: [...icons],
           lint: detailer.lint,
           repairs: architect.repairs,
           attempts: { architect: architectAttempts, detailer: detailerAttempts },
@@ -170,11 +190,13 @@ export async function runTopicPipeline(
   // Stage 2 + 3: architect + detailer per beat; every beat must have a new macro-signature.
   const beats: BeatRun[] = [];
   const seenSignatures = new Set<string>();
+  const seenIcons = new Set<string>();
   for (const brief of series.beats) {
     const previous = beats[beats.length - 1];
-    const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures]);
-    const accepted = await designBeat(brief, constraints, [], seenSignatures);
+    const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures], [...seenIcons]);
+    const accepted = await designBeat(brief, constraints, [], seenSignatures, seenIcons);
     seenSignatures.add(accepted.signature);
+    for (const icon of accepted.icons) seenIcons.add(icon);
     beats.push(accepted);
   }
 
@@ -204,13 +226,16 @@ export async function runTopicPipeline(
       }
       console.log(`  revising ${brief.id}...`);
       const previous = revised[revised.length - 1];
-      const forbidden = new Set(beats.filter((_, position) => position !== index).map((beat) => beat.signature));
+      const otherBeats = beats.filter((_, position) => position !== index);
+      const forbidden = new Set(otherBeats.map((beat) => beat.signature));
+      const forbiddenIcons = new Set(otherBeats.flatMap((beat) => beat.icons));
       revised.push(
         await designBeat(
           brief,
-          constraintLines(Math.trunc(options.seed), previous, [...forbidden]),
+          constraintLines(Math.trunc(options.seed), previous, [...forbidden], [...forbiddenIcons]),
           notes,
           forbidden,
+          forbiddenIcons,
         ),
       );
     }

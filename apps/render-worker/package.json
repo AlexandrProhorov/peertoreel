@@ -56,6 +56,7 @@
     "ui:lab-beat-free": "tsx src/ui-demo/lab/beat-free-cli.ts",
     "ui:beat-run": "tsx src/ui-demo/lab/beat-topic-cli.ts",
     "ui:beat-recompile": "tsx src/ui-demo/lab/beat-recompile-cli.ts",
+    "ui:beat-metrics": "tsx src/ui-demo/lab/beat-metrics-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
     
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",

@@ -9,6 +9,7 @@ import {
 } from '@peertoreel/contracts';
 import { treeNodeSchema, treeIssues } from '../tree/schema.js';
 import { composeRelation, RelationSpecError } from '../relations/registry.js';
+import { collectCompositeIcons, compileCompositeNode } from './composite.js';
 import type {
   ResolvedFrameBand,
   ResolvedFrameItem,
@@ -63,6 +64,14 @@ export function contentItemIds(plan: FramePlan): { blocks: string[]; relations: 
   return { blocks, relations };
 }
 
+export function collectPlanCompositeIcons(plan: FramePlan): Set<string> {
+  const out = new Set<string>();
+  for (const item of planItems(plan)) {
+    if (item.type === 'composite') collectCompositeIcons(item.blueprint, out);
+  }
+  return out;
+}
+
 function assembleItem(
   item: FrameItem,
   fill: DetailerFill,
@@ -71,6 +80,16 @@ function assembleItem(
 ): ResolvedFrameItem {
   if (item.type === 'thesis') return { item };
   if (item.type === 'decor') return { item };
+  if (item.type === 'composite') {
+    try {
+      const node = compileCompositeNode(item.blueprint);
+      for (const issue of treeIssues(node)) issues.push(`item "${item.id}": ${issue}`);
+      return { item, node };
+    } catch (error: unknown) {
+      issues.push(`item "${item.id}": ${error instanceof Error ? error.message : String(error)}`);
+      return { item, node: { type: 'spacer' } };
+    }
+  }
   if (item.type === 'block') {
     const node = fill.blocks[item.id];
     if (node === undefined) {
@@ -131,8 +150,15 @@ export function assembleFramePlan(planInput: FramePlan, fillInput: DetailerFill)
   });
   const footer = assembleBand(plan.footer, fill, issues, used);
 
+  const compositeIds = new Set(
+    planItems(plan)
+      .filter((item) => item.type === 'composite')
+      .map((item) => item.id),
+  );
   for (const key of Object.keys(fill.blocks)) {
-    if (!used.blocks.has(key)) issues.push(`block "${key}" does not match a block item id`);
+    if (!used.blocks.has(key) && !compositeIds.has(key)) {
+      issues.push(`block "${key}" does not match a block item id`);
+    }
   }
   for (const key of Object.keys(fill.relations)) {
     if (!used.relations.has(key)) issues.push(`relation "${key}" does not match a relation item id`);

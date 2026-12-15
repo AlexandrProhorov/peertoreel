@@ -13,6 +13,7 @@ import type {
   ThesisLine,
   ThesisPlan,
 } from './plan.js';
+import { compositeSignature } from './composite.js';
 
 /**
  * The frame compiler: resolved free plan -> tree.
@@ -26,9 +27,9 @@ import type {
  * - proportional shares for the free body shelves.
  */
 
-/** The thesis should fill 80–90% of the canvas width; keep a real side margin. */
-export const THESIS_FILL = 0.85;
-export const THESIS_TOKENS: readonly TreeToken[] = ['poster', 'display', 'headline'];
+/** The thesis stays inside the 32 px band margins. */
+export const THESIS_FILL = 0.9;
+export const THESIS_TOKENS: readonly TreeToken[] = ['poster', 'display', 'headline', 'card', 'caption'];
 export const THESIS_SEGMENT_GAP = 16;
 
 /** Platform dead zones: top search bar/overlay, bottom caption/description area. */
@@ -156,6 +157,7 @@ function itemSignature(item: FrameItem): string {
   const align = item.align ?? 'auto';
   if (item.type === 'thesis') return `thesis:${align}`;
   if (item.type === 'decor') return `decor:${item.shape}:${align}`;
+  if (item.type === 'composite') return `composite:${compositeSignature(item.blueprint)}:${align}`;
   if (item.type === 'block') {
     return `block:${item.kind}:${item.count === undefined ? 'auto' : String(item.count)}:${align}`;
   }

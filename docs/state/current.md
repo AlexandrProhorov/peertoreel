@@ -66,6 +66,13 @@ header; `THESIS_FILL=0.85`, поля 32 px, перенос длинных select
 `story-2026-12-13` baseline найдена в
 `apps/render-worker/out/lab-architect/runs/story-2026-12-13` (stills/measure/script,
 без episode для повторного линта). Учтённые токены не включают упавшие попытки detailer.
+Срез `Free form` (маяк `docs/workspace/plans/2026-12-16-freeform-beacon.md`): добавлен
+plan-level `composite` из существующих кирпичей (`stack/row/grid/overlay/card/text/
+badge/icon/line/spacer`), футер без обязательного `anchor+pill`, анти-повтор иконок/
+эмодзи по серии; `ui:beat-metrics` считает семейства формы, иконки, футеры, отношения.
+Прогон `ai-reverse-engineering` seed 7: все 5 битов используют composite (граф ветвлений,
+«до/после», поток байткод→псевдокод), блокнот 7→1, `ui:lint 0`, Critic accept; baseline
+и новые метрики/контактные листы в `out/render/ai-reverse-engineering-seed7-*`.
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

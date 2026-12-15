@@ -8,6 +8,7 @@ import {
   detailerFillSchema,
 } from '../scene-kit/beats/architect.js';
 import { compileBeat, type CompiledBeat } from '../scene-kit/beats/compile.js';
+import { collectTreeIcons } from '../scene-kit/beats/composite.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
 import { beatScene, chat, makeEpisode, measureEpisode, parseJson } from './support.js';
@@ -74,14 +75,20 @@ export async function runDetailerStage(
   ctx: StageContext,
   prompts: DetailerPrompts,
   lintOutDir: string,
+  forbiddenIcons: ReadonlySet<string> = new Set(),
 ): Promise<DetailerStageResult> {
   const ids = contentItemIds(architect);
+  const iconNote =
+    (forbiddenIcons.size === 0
+      ? ''
+      : `\n\nНе повторяй иконки/эмодзи из других битов серии: ${[...forbiddenIcons].join(', ')}. Выбери другие.`) +
+    '\n\nЭлементы type:"composite" уже собраны Архитектором из примитивов — не добавляй их id в blocks/relations.';
   const base = prompts.user
     .replace('{{brief}}', JSON.stringify(brief, null, 2))
     .replace('{{plan}}', JSON.stringify(architect, null, 2))
     .replace('{{items}}', itemRequest(architect))
     .replace('{{blockIds}}', ids.blocks.join(', ') || 'нет')
-    .replace('{{relationIds}}', ids.relations.join(', ') || 'нет');
+    .replace('{{relationIds}}', ids.relations.join(', ') || 'нет') + iconNote;
   const usage = emptyUsage();
   let problems = '';
 
@@ -109,6 +116,11 @@ export async function runDetailerStage(
     try {
       const resolved = assembleFramePlan(architect, parsed.data);
       const compiled = compileBeat(resolved);
+      const repeatedIcons = [...collectTreeIcons(compiled.tree)].filter((icon) => forbiddenIcons.has(icon));
+      if (repeatedIcons.length > 0) {
+        problems = `- [icon-repeat] иконки/эмодзи уже использованы в серии: ${repeatedIcons.join(', ')}. Выбери другие или замени на текст/декор.`;
+        continue;
+      }
       const episode = makeEpisode([
         beatScene({ id: brief.id, themeId: architect.themeId, tree: compiled.tree, narration: brief.thesis }),
       ]);

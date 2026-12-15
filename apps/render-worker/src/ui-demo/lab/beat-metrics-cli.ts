@@ -1,0 +1,91 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { optionValue } from '../pipeline/support.js';
+import type { TreeNode } from '../scene-kit/tree/schema.js';
+
+interface EpisodeLike {
+  scenes: { id: string; themeId?: string; tree: TreeNode }[];
+}
+
+function shape(node: TreeNode): string {
+  if (node.type === 'text') return `text:${node.token}`;
+  if (node.type === 'badge') return 'badge';
+  if (node.type === 'icon') return 'icon';
+  if (node.type === 'line') return 'line';
+  if (node.type === 'selection') return 'selection';
+  if (node.type === 'spacer') return 'gap';
+  if (node.type === 'bar') return 'bar';
+  if (node.type === 'plot') return 'plot';
+  if (node.type === 'portal') return `portal(${node.children.map(shape).join(',')})`;
+  if (node.type === 'card') return `card(${node.children.map(shape).join(',')})`;
+  const extra = node.type === 'grid' ? `:${String(node.columns ?? '?')}x${String(node.rows ?? '?')}` : '';
+  return `${node.type}${extra}(${node.children.map(shape).join(',')})`;
+}
+
+function icons(node: TreeNode, out: Record<string, number>): void {
+  if (node.type === 'icon') {
+    const key = node.name ?? node.emoji ?? '?';
+    out[key] = (out[key] ?? 0) + 1;
+    return;
+  }
+  if ('children' in node) for (const child of node.children) icons(child, out);
+}
+
+async function main(): Promise<void> {
+  const input = optionValue('--input');
+  if (input === undefined) throw new Error('--input <episode.json> is required');
+  const out = optionValue('--out');
+  const episodePath = path.resolve(process.cwd(), input);
+  const episode = JSON.parse(await readFile(episodePath, 'utf8')) as EpisodeLike;
+  const reportPath = optionValue('--report') ?? episodePath.replace(/-episode\.json$/u, '-report.json');
+  let report: { signatures?: string[]; uniqueSignatures?: number; critic?: { verdict?: string } } = {};
+  try {
+    report = JSON.parse(await readFile(reportPath, 'utf8')) as typeof report;
+  } catch {
+    // report is optional
+  }
+  const iconCounts: Record<string, number> = {};
+  const families = new Map<string, string[]>();
+  const footerShapes = new Map<string, number>();
+  const scenes = episode.scenes.map((scene) => {
+    const treeShape = shape(scene.tree);
+    const list = families.get(treeShape) ?? [];
+    list.push(scene.id);
+    families.set(treeShape, list);
+    const root = scene.tree;
+    const footer = root.type === 'stack' ? root.children[3] : undefined;
+    const footerShape = footer === undefined ? 'none' : shape(footer);
+    footerShapes.set(footerShape, (footerShapes.get(footerShape) ?? 0) + 1);
+    icons(scene.tree, iconCounts);
+    return { id: scene.id, themeId: scene.themeId ?? null, treeShape, footerShape };
+  });
+  const signatures = report.signatures ?? [];
+  const relations = [
+    ...new Set((signatures.join(' ').match(/relation:([a-z]+)\/[a-z]+/gu) ?? []).map((match) => match.split(':')[1] ?? match)),
+  ];
+  const metrics = {
+    episode: input,
+    scenes: scenes.length,
+    scenesMeta: scenes,
+    shapeFamilies: families.size,
+    families: [...families.entries()].map(([shapeKey, ids]) => ({ shape: shapeKey, scenes: ids })),
+    icons: iconCounts,
+    repeatedIcons: Object.entries(iconCounts).filter(([, count]) => count > 1),
+    footerShapes: Object.fromEntries(footerShapes),
+    macroSignatures: report.uniqueSignatures ?? new Set(signatures).size,
+    relationsUsed: relations,
+    critic: report.critic?.verdict ?? null,
+  };
+  const text = `${JSON.stringify(metrics, null, 2)}\n`;
+  if (out !== undefined) {
+    await writeFile(path.resolve(process.cwd(), out), text, 'utf8');
+    console.log(`metrics -> ${out}`);
+  } else {
+    console.log(text);
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
