@@ -8,7 +8,7 @@ import {
   detailerFillSchema,
 } from '../scene-kit/beats/architect.js';
 import { compileBeat, type CompiledBeat } from '../scene-kit/beats/compile.js';
-import { duplicateIcons, treeIconList } from '../scene-kit/beats/composite.js';
+import { duplicateIcons, invalidIcons, treeIconList } from '../scene-kit/beats/composite.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
 import { beatScene, chat, makeEpisode, measureEpisode, parseJson } from './support.js';
@@ -125,6 +125,11 @@ export async function runDetailerStage(
       const withinIcons = duplicateIcons(iconList);
       if (withinIcons.length > 0) {
         problems = `- [icon-repeat] иконки/эмодзи повторяются внутри одного кадра: ${withinIcons.join(', ')}. Каждая иконка — не более одного раза.`;
+        continue;
+      }
+      const badIcons = invalidIcons(iconList);
+      if (badIcons.length > 0) {
+        problems = `- [icon-unknown] непроверенные иконки/эмодзи: ${badIcons.join(', ')}. Используй 3D-имена или проверенный список 💡 🔍 🤖 🧩 ✅ 📄 🔑 🌿 🛡️ ⚙️ 🔔 🔒 🧾 📝 💬.`;
         continue;
       }
       const episode = makeEpisode([

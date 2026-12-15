@@ -6,7 +6,7 @@ import {
   normalizeFramePlan,
   planCompositeIconList,
 } from '../scene-kit/beats/architect.js';
-import { duplicateIcons } from '../scene-kit/beats/composite.js';
+import { duplicateIcons, invalidIcons } from '../scene-kit/beats/composite.js';
 import { frameSignature } from '../scene-kit/beats/compile.js';
 import { RELATIONS } from '../scene-kit/relations/registry.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
@@ -92,9 +92,15 @@ export async function runArchitectStage(
       problems = `- [icon-repeat] иконки/эмодзи уже использованы в серии: ${repeatedIcons.join(', ')}. Возьми другие или замени на текст/декор.`;
       continue;
     }
-    const withinIcons = duplicateIcons(planCompositeIconList(repaired.plan));
+    const planIconList = planCompositeIconList(repaired.plan);
+    const withinIcons = duplicateIcons(planIconList);
     if (withinIcons.length > 0) {
       problems = `- [icon-repeat] иконки/эмодзи повторяются внутри одного кадра: ${withinIcons.join(', ')}. Каждая иконка — не более одного раза.`;
+      continue;
+    }
+    const badIcons = invalidIcons(planIconList);
+    if (badIcons.length > 0) {
+      problems = `- [icon-unknown] непроверенные иконки/эмодзи: ${badIcons.join(', ')}. Используй 3D-имена или проверенный список 💡 🔍 🤖 🧩 ✅ 📄 🔑 🌿 🛡️ ⚙️ 🔔 🔒 🧾 📝 💬.`;
       continue;
     }
     const family = footerFamily(repaired.plan);

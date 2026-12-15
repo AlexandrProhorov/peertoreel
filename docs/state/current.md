@@ -83,6 +83,9 @@ plan-level `text` (`quote|note|accent|voiceover-tail`, сегменты/accent �
 `ui:beat-run`/`ui:beat-recompile` версионируют рендеры (`<stem>-v3-*`, старые
 `-v1-*`/`-v2-*`/`-baseline-*` рядом). Контент header/footer центрируется по вертикали
 в своей полосе (`compileBand`), одиночные футерные формы (текст/теги) — по центру.
+Добавлены проверенные эмодзи (`SAFE_ICON_EMOJIS`, гейт `icon-unknown`) и фикстуры
+футеров `scatter`/`accent` (`lab-beat-free-v2-428/518.png`); `delivery-fees` seed 11 v2:
+5 разных футеров, 0 повторов иконок, `comparison/duel`, `ui:lint 0`.
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

@@ -130,7 +130,90 @@ const orbitPlan: { plan: FramePlan; fill: DetailerFill } = {
   },
 };
 
-const CASES = [sidePlan('anchor-left', 'start'), sidePlan('anchor-right', 'end'), carouselPlan, orbitPlan];
+const scatterPlan: { plan: FramePlan; fill: DetailerFill } = {
+  plan: framePlanSchema.parse({
+    id: 'footer-scatter',
+    themeId: 'studio-light',
+    thesis,
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'body',
+          share: 1,
+          items: [{ id: 'panel', type: 'block', kind: 'panel', intent: 'карточка' }],
+        },
+      ],
+    },
+    footer: {
+      items: [
+        {
+          id: 'scatter',
+          type: 'composite',
+          intent: 'разбросанные пилюли в невидимых ячейках',
+          blueprint: {
+            type: 'grid',
+            columns: 3,
+            rows: 2,
+            gap: 12,
+            children: [
+              { type: 'badge', value: 'доставка' },
+              { type: 'spacer' },
+              { type: 'badge', value: 'сбор', tone: 'accent' },
+              { type: 'spacer' },
+              { type: 'badge', value: 'чаевые' },
+              { type: 'spacer' },
+            ],
+          },
+        },
+      ],
+    },
+  }),
+  fill: { blocks: { panel: panelNode('сервис', '800 ₽') }, relations: {} },
+};
+
+const accentPlan: { plan: FramePlan; fill: DetailerFill } = {
+  plan: framePlanSchema.parse({
+    id: 'footer-accent',
+    themeId: 'studio-dark',
+    thesis,
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'body',
+          share: 1,
+          items: [{ id: 'panel', type: 'block', kind: 'panel', intent: 'карточка' }],
+        },
+      ],
+    },
+    footer: {
+      items: [
+        {
+          id: 'accent',
+          type: 'text',
+          role: 'accent',
+          lines: [
+            {
+              segments: [{ text: 'итог ' }, { text: 'проверен', accent: true }],
+              plate: 'none',
+            },
+          ],
+        },
+      ],
+    },
+  }),
+  fill: { blocks: { panel: panelNode('сервис', '800 ₽') }, relations: {} },
+};
+
+const CASES = [
+  sidePlan('anchor-left', 'start'),
+  sidePlan('anchor-right', 'end'),
+  carouselPlan,
+  orbitPlan,
+  scatterPlan,
+  accentPlan,
+];
 
 async function main(): Promise<void> {
   await mkdir(OUT, { recursive: true });

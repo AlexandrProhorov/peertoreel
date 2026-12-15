@@ -3,6 +3,41 @@ import type { CompositeNode } from '@peertoreel/contracts';
 import { badge, card, emojiIcon, grid, icon, line, row, spacer, stack, text } from '../frames/blocks.js';
 import type { TreeOverlay, TreeNode } from '../tree/schema.js';
 
+/** Curated emoji set verified against the bundled font/rendering; no exotic glyphs. */
+export const SAFE_ICON_EMOJIS = [
+  '💡',
+  '🔍',
+  '🤖',
+  '🧩',
+  '✅',
+  '📄',
+  '🔑',
+  '🌿',
+  '🛡️',
+  '⚙️',
+  '🔔',
+  '🔒',
+  '🧾',
+  '📝',
+  '💬',
+  '↔️',
+  '→',
+  '🚀',
+] as const;
+
+function normalizeEmoji(value: string): string {
+  return value.replace(/\uFE0F/gu, '');
+}
+
+const SAFE_EMOJI_NORMALIZED = new Set(SAFE_ICON_EMOJIS.map(normalizeEmoji));
+
+export function invalidIcons(icons: readonly string[]): string[] {
+  return icons.filter((icon) => {
+    if ((ASSET_KEYS as readonly string[]).includes(icon)) return false;
+    return !SAFE_EMOJI_NORMALIZED.has(normalizeEmoji(icon));
+  });
+}
+
 /** Compile a plan-level composite blueprint into the existing tree vocabulary. */
 export function compileCompositeNode(node: CompositeNode): TreeNode {
   switch (node.type) {

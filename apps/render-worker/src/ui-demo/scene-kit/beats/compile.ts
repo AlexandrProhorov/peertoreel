@@ -166,7 +166,7 @@ function textItemNode(item: FrameTextItem): TreeNode {
       : item.role === 'note'
         ? { token: 'caption', align: 'left', color: 'muted', weight: 500 }
         : item.role === 'accent'
-          ? { token: 'headline', align: 'left', color: 'accent', weight: 800 }
+          ? { token: 'headline', align: 'center', color: 'accent', weight: 800 }
           : { token: 'body', align: 'center', color: 'ink', weight: 600 };
   const token = fitTextToken(item.token ?? (defaults.token as TreeToken), item.lines);
   const centered = (item.align ?? defaults.align) === 'center';
@@ -300,7 +300,7 @@ function bandContent(
   const flowRow = band.flow === 'row';
   const nodes = items.map((item) => itemNode(item, thesisNode, flowRow));
   if (nodes.length === 0) return spacer();
-  if (nodes.length === 1 && !flowRow) {
+  if (nodes.length === 1) {
     const only = nodes[0];
     if (only !== undefined) return only;
   }
