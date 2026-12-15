@@ -53,8 +53,7 @@
     "ui:lab-reference": "tsx src/ui-demo/lab/reference-cli.ts",
     "ui:lab-reel": "tsx src/ui-demo/lab/reel-cli.ts",
     "ui:lab-beat": "tsx src/ui-demo/lab/beat-reel-cli.ts",
-    "ui:lab-beat-run": "tsx src/ui-demo/lab/beat-pipeline-cli.ts",
-    "ui:lab-beat-series": "tsx src/ui-demo/lab/beat-series-cli.ts",
+    "ui:beat-run": "tsx src/ui-demo/lab/beat-topic-cli.ts",
     "ui:prompts": "tsx src/ui-demo/film/print-prompts.ts",
     
     "ui:fit": "tsx src/ui-demo/fit/cli.ts",

@@ -1,8 +1,9 @@
 Бриф бита:
 {{brief}}
 
-Доступные архетипы (выбери один, полки менять нельзя):
-{{archetypes}}
+Назначенный кодом архетип (полки и kind менять нельзя):
+{{archetype}}
 
 {{revision}}
-Заполни archetypeId, themeId, thesis и intents для block-полок выбранного архетипа. Ответ — только JSON.
+Заполни archetypeId, themeId, thesis и intents для block-полок назначенного архетипа.
+Ответ — только JSON.

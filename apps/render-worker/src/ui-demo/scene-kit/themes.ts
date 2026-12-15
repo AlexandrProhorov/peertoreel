@@ -1,3 +1,5 @@
+import { BEAT_THEME_IDS } from '@peertoreel/contracts';
+
 /**
  * Theme tokens for interface scenes. Components never hardcode a color: they
  * read the theme object that the episode (or a single scene) selected.
@@ -5,7 +7,7 @@
  * `studio-dark` / `studio-light` reproduce the reference recording: a black or
  * white stage, a lime accent card, and a muted ink for secondary text.
  */
-export const UI_THEME_IDS = ['studio-dark', 'studio-light', 'studio-lime'] as const;
+export const UI_THEME_IDS = BEAT_THEME_IDS;
 
 export type UiThemeId = (typeof UI_THEME_IDS)[number];
 

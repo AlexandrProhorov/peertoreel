@@ -1,9 +1,16 @@
 import { z } from 'zod';
-import { UI_THEME_IDS } from '../themes.js';
-import { spacingSchema, treeNodeSchema, treeIssues, type TreeNode } from '../tree/schema.js';
+import {
+  architectPlanSchema,
+  architectShelfSchema,
+  BEAT_BLOCK_KINDS,
+  type ArchitectPlan,
+  type ArchitectShelf,
+  type BeatBlockKind,
+} from '@peertoreel/contracts';
+import { treeNodeSchema, treeIssues, type TreeNode } from '../tree/schema.js';
 import { TYPE_SCALE } from '../typography.js';
 import { fitThesis, THESIS_FILL } from './compile.js';
-import { beatPlanSchema, thesisPlanSchema, type BeatPlan, type ShelfPlan } from './plan.js';
+import { beatPlanSchema, type BeatPlan, type ShelfPlan } from './plan.js';
 import { CANVAS } from '../platform.js';
 
 /**
@@ -14,84 +21,8 @@ import { CANVAS } from '../platform.js';
  *    vocabulary. Builder is deterministic: assembleBeatPlan + compileBeat.
  */
 
-export const BEAT_BLOCK_KINDS = [
-  'panel',
-  'list',
-  'tiles',
-  'cards',
-  'prompt',
-  'selection',
-  'guide',
-  'anchor',
-] as const;
-
-export type BeatBlockKind = (typeof BEAT_BLOCK_KINDS)[number];
-
-const shareSchema = z.number().min(0.05).max(1.5);
-const alignSchema = z.enum(['start', 'center', 'end', 'stretch']);
-const justifySchema = z.enum(['start', 'center', 'end', 'between']);
-
-export const architectShelfSchema = z.discriminatedUnion('role', [
-  z.object({ share: shareSchema, role: z.literal('air') }),
-  z.object({ share: shareSchema, role: z.literal('thesis') }),
-  z.object({
-    share: shareSchema,
-    role: z.literal('block'),
-    kind: z.enum(BEAT_BLOCK_KINDS),
-    intent: z.string().min(1).max(240),
-    align: alignSchema.optional(),
-    justify: justifySchema.optional(),
-    padding: spacingSchema.optional(),
-    paddingX: spacingSchema.optional(),
-    paddingY: spacingSchema.optional(),
-  }),
-]);
-
-export const architectPlanSchema = z
-  .object({
-    id: z.string().min(1).max(64),
-    themeId: z.enum(UI_THEME_IDS),
-    thesis: thesisPlanSchema,
-    shelves: z.array(architectShelfSchema).min(2).max(9),
-  })
-  .superRefine((plan, context) => {
-    const theses = plan.shelves.filter((shelf) => shelf.role === 'thesis');
-    if (theses.length !== 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: `a beat plan needs exactly one thesis shelf, got ${String(theses.length)}`,
-      });
-    }
-    const blocks = plan.shelves.filter((shelf) => shelf.role === 'block');
-    if (blocks.length === 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: 'a beat plan needs at least one block shelf',
-      });
-    }
-    const total = plan.shelves.reduce((sum, shelf) => sum + shelf.share, 0);
-    if (Math.abs(total - 1) > 0.12) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: `shelf shares must add up to about 1, got ${total.toFixed(2)}`,
-      });
-    }
-    const first = plan.shelves[0];
-    const last = plan.shelves[plan.shelves.length - 1];
-    if (first?.role === 'block' || last?.role === 'block') {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: 'a block shelf never sits at the very top or bottom: leave air shelves',
-      });
-    }
-  });
-
-export type ArchitectShelf = z.infer<typeof architectShelfSchema>;
-export type ArchitectPlan = z.infer<typeof architectPlanSchema>;
+export { architectPlanSchema, architectShelfSchema, BEAT_BLOCK_KINDS };
+export type { ArchitectPlan, ArchitectShelf, BeatBlockKind };
 
 export const detailerBlocksSchema = z.object({
   blocks: z.record(z.string(), treeNodeSchema),

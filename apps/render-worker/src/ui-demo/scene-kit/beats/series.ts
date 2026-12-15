@@ -1,37 +1,27 @@
-import { z } from 'zod';
-import { UI_THEME_IDS } from '../themes.js';
-import { architectPlanSchema, type ArchitectPlan } from './architect.js';
+import {
+  architectFillSchema,
+  architectPlanSchema,
+  beatBriefSchema,
+  criticIssueSchema,
+  criticSchema,
+  seriesBriefSchema,
+  type ArchitectFill,
+  type ArchitectPlan,
+  type BeatBrief,
+  type CriticResult,
+  type SeriesBrief,
+  type TopicBrief,
+} from '@peertoreel/contracts';
 import { archetypeById, type BeatArchetype } from './archetypes.js';
-import { thesisPlanSchema } from './plan.js';
 
-export const beatBriefSchema = z.object({
-  id: z.string().min(1).max(64),
-  thesis: z.string().min(1).max(300),
-  object: z.string().min(1).max(120),
-  facts: z.array(z.string().min(1).max(200)).min(2).max(10),
-  themeHint: z.enum(UI_THEME_IDS).optional(),
-  must: z.array(z.string().min(1).max(160)).max(8).default([]),
-  never: z.array(z.string().min(1).max(160)).max(8).default([]),
-});
-
-export const seriesBriefSchema = z.object({
-  id: z.string().min(1).max(64),
-  title: z.string().min(1).max(160),
-  beats: z.array(beatBriefSchema).min(1).max(9),
-});
-
-export type BeatBrief = z.infer<typeof beatBriefSchema>;
-export type SeriesBrief = z.infer<typeof seriesBriefSchema>;
-
-/** Architect-fill: chosen archetype, theme, thesis and one intent per block shelf. */
-export const architectFillSchema = z.object({
-  archetypeId: z.string().min(1).max(64),
-  themeId: z.enum(UI_THEME_IDS),
-  thesis: thesisPlanSchema,
-  intents: z.record(z.string(), z.string().min(1).max(240)),
-});
-
-export type ArchitectFill = z.infer<typeof architectFillSchema>;
+export {
+  architectFillSchema,
+  beatBriefSchema,
+  criticIssueSchema,
+  criticSchema,
+  seriesBriefSchema,
+};
+export type { ArchitectFill, BeatBrief, CriticResult, SeriesBrief };
 
 export function blockShelfIndices(archetype: BeatArchetype): string[] {
   return archetype.shelves
@@ -85,25 +75,6 @@ export function composeArchitectPlan(id: string, archetype: BeatArchetype, fill:
   return parsed.data;
 }
 
-export const criticIssueSchema = z.object({
-  beatId: z.string().min(1).max(64),
-  kind: z.enum(['fact', 'repeat', 'logic', 'length', 'text']),
-  message: z.string().min(1).max(240),
-});
-
-export const criticSchema = z
-  .object({
-    verdict: z.enum(['accept', 'revise']),
-    issues: z.array(criticIssueSchema).max(12),
-  })
-  .superRefine((result, context) => {
-    if (result.verdict === 'revise' && result.issues.length === 0) {
-      context.addIssue({ code: 'custom', path: ['issues'], message: 'revise needs at least one issue' });
-    }
-  });
-
-export type CriticResult = z.infer<typeof criticSchema>;
-
 export function archetypeSkeleton(archetype: BeatArchetype): unknown {
   return {
     id: archetype.id,
@@ -113,6 +84,34 @@ export function archetypeSkeleton(archetype: BeatArchetype): unknown {
       .filter(({ shelf }) => shelf.role === 'block')
       .map(({ shelf, index }) => ({ index, kind: shelf.kind, hint: shelf.hint })),
   };
+}
+
+const BEAT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Semantic checks for the topic -> beats stage result beyond the Zod shape. */
+export function validateSeriesBrief(topic: TopicBrief, brief: SeriesBrief): string[] {
+  const issues: string[] = [];
+  if (brief.id !== topic.id) issues.push(`series id must be "${topic.id}", got "${brief.id}"`);
+  if (brief.beats.length !== topic.beatsCount) {
+    issues.push(`expected exactly ${String(topic.beatsCount)} beats, got ${String(brief.beats.length)}`);
+  }
+  const ids = new Set<string>();
+  const facts = new Map<string, string>();
+  for (const beat of brief.beats) {
+    if (!BEAT_SLUG.test(beat.id)) issues.push(`beat id "${beat.id}" is not a lowercase latin slug`);
+    if (ids.has(beat.id)) issues.push(`duplicate beat id "${beat.id}"`);
+    ids.add(beat.id);
+    if (beat.facts.length < 1 || beat.facts.length > 6) {
+      issues.push(`beat "${beat.id}" needs 1-6 facts, got ${String(beat.facts.length)}`);
+    }
+    for (const fact of beat.facts) {
+      const key = fact.trim().toLowerCase();
+      const previous = facts.get(key);
+      if (previous !== undefined) issues.push(`fact repeated in "${previous}" and "${beat.id}": ${fact}`);
+      else facts.set(key, beat.id);
+    }
+  }
+  return issues;
 }
 
 export function requireArchetype(id: string): BeatArchetype {

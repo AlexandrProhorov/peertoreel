@@ -86,7 +86,7 @@ export const BEAT_ARCHETYPES: readonly BeatArchetype[] = [
         share: 0.36,
         role: 'block',
         kind: 'tiles',
-        hint: 'четыре плитки 2×2: эмодзи 120 и короткая подпись',
+        hint: 'ровно 4 плитки 2×2: эмодзи 120 и подпись в 1–3 слова; без предложений',
         align: 'stretch',
         justify: 'center',
         padding: 48,
@@ -136,7 +136,7 @@ export const BEAT_ARCHETYPES: readonly BeatArchetype[] = [
         share: 0.28,
         role: 'block',
         kind: 'cards',
-        hint: 'две равные карточки в ряд: подписи, значения и статусы',
+        hint: 'две равные карточки: подпись ≤14 символов, значение ≤12, чип статуса ≤10; без списков',
         align: 'stretch',
         justify: 'center',
         paddingX: 32,
@@ -204,7 +204,7 @@ export const BEAT_ARCHETYPES: readonly BeatArchetype[] = [
         share: 0.36,
         role: 'block',
         kind: 'guide',
-        hint: 'гайд: заголовок, счётчик шагов и 3–4 нумерованные строки',
+        hint: 'гайд: заголовок ≤20 символов, счётчик шагов и 3–4 строки шагов ≤30 символов каждая',
         align: 'stretch',
         justify: 'center',
         paddingX: 32,
@@ -224,7 +224,7 @@ export const BEAT_ARCHETYPES: readonly BeatArchetype[] = [
         share: 0.28,
         role: 'block',
         kind: 'cards',
-        hint: 'три равные карточки в ряд: эмодзи, название и статус',
+        hint: 'ровно три равные карточки: название ≤12 символов, подпись ≤16, чип статуса ≤8; без кнопок и длинных строк',
         align: 'stretch',
         justify: 'center',
         paddingX: 32,
@@ -248,30 +248,35 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Seeded candidate sets: each beat gets `perBeat` archetypes to choose from, and
- * the candidate sets of two adjacent beats never intersect. Code owns the
- * palette and adjacency, the model picks the best fit for the content.
+ * Seeded shuffle-bag over all nine macro-archetypes: a series of up to nine
+ * beats uses every archetype once, and no two adjacent beats repeat one.
+ * The model fills the assigned archetype, it never chooses the order.
  */
-export function seriesArchetypeOptions(count: number, seed: number, perBeat = 3): string[][] {
+export function seriesArchetypeOrder(count: number, seed: number): string[] {
   const random = seededRandom(seed);
+  const order: string[] = [];
   const ids = BEAT_ARCHETYPES.map((archetype) => archetype.id);
-  const result: string[][] = [];
-  let previous = new Set<string>();
-
-  for (let beat = 0; beat < count; beat += 1) {
-    const candidates = ids.filter((id) => !previous.has(id));
-    for (let index = candidates.length - 1; index > 0; index -= 1) {
+  while (order.length < count) {
+    const bag = [...ids];
+    for (let index = bag.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(random() * (index + 1));
-      const current = candidates[index];
-      const other = candidates[swap];
+      const current = bag[index];
+      const other = bag[swap];
       if (current !== undefined && other !== undefined) {
-        candidates[index] = other;
-        candidates[swap] = current;
+        bag[index] = other;
+        bag[swap] = current;
       }
     }
-    const chosen = candidates.slice(0, Math.min(perBeat, candidates.length));
-    result.push(chosen);
-    previous = new Set(chosen);
+    const previous = order[order.length - 1];
+    if (bag[0] === previous && bag.length > 1) {
+      const first = bag[0];
+      const second = bag[1];
+      if (first !== undefined && second !== undefined) {
+        bag[0] = second;
+        bag[1] = first;
+      }
+    }
+    order.push(...bag);
   }
-  return result;
+  return order.slice(0, count);
 }

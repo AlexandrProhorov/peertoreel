@@ -14,8 +14,8 @@ import { beatPlanSchema, type BeatPlan, type ThesisLine, type ThesisPlan } from 
  * Nothing here knows a topic; content arrives as plan blocks.
  */
 
-/** The thesis should fill 80–95% of the canvas width; target the upper half. */
-export const THESIS_FILL = 0.92;
+/** The thesis should fill 80–95% of the canvas width; keep a real side margin. */
+export const THESIS_FILL = 0.9;
 export const THESIS_TOKENS: readonly TreeToken[] = ['poster', 'display', 'headline'];
 export const THESIS_SEGMENT_GAP = 16;
 

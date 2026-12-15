@@ -1,6 +1,7 @@
 ﻿export * from './artifact.js';
 export * from './assets.js';
 export * from './auth.js';
+export * from './beat.js';
 export * from './character.js';
 export * from './episode.js';
 export * from './errors.js';

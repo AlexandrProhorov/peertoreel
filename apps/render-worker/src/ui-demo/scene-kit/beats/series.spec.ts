@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { seriesBriefSchema, topicBriefSchema } from '@peertoreel/contracts';
 import { checkArchitectPlan, normalizeArchitectPlan } from './architect.js';
-import { BEAT_ARCHETYPES, seriesArchetypeOptions } from './archetypes.js';
+import { BEAT_ARCHETYPES, seriesArchetypeOrder } from './archetypes.js';
 import {
   architectFillSchema,
   blockShelfIndices,
   composeArchitectPlan,
   criticSchema,
   SeriesAssemblyError,
+  validateSeriesBrief,
 } from './series.js';
 
 function fillFor(archetype: (typeof BEAT_ARCHETYPES)[number]) {
@@ -18,24 +20,23 @@ function fillFor(archetype: (typeof BEAT_ARCHETYPES)[number]) {
   });
 }
 
-describe('archetype series options', () => {
-  it('is deterministic for a seed and gives three options per beat', () => {
-    const first = seriesArchetypeOptions(7, 7);
-    const again = seriesArchetypeOptions(7, 7);
-    const other = seriesArchetypeOptions(7, 11);
+describe('archetype series order', () => {
+  it('is deterministic for a seed and uses every archetype once in a nine-beat series', () => {
+    const first = seriesArchetypeOrder(BEAT_ARCHETYPES.length, 7);
+    const again = seriesArchetypeOrder(BEAT_ARCHETYPES.length, 7);
+    const other = seriesArchetypeOrder(BEAT_ARCHETYPES.length, 11);
 
     expect(first).toEqual(again);
     expect(other).not.toEqual(first);
-    expect(first).toHaveLength(7);
-    for (const options of first) expect(options).toHaveLength(3);
+    expect(first).toHaveLength(BEAT_ARCHETYPES.length);
+    expect(new Set(first).size).toBe(BEAT_ARCHETYPES.length);
   });
 
-  it('never lets two adjacent beats share an option', () => {
-    const options = seriesArchetypeOptions(9, 7);
+  it('never repeats an adjacent archetype, including across bag boundaries', () => {
+    const order = seriesArchetypeOrder(18, 7);
 
-    for (let index = 1; index < options.length; index += 1) {
-      const previous = new Set(options[index - 1]);
-      for (const id of options[index] ?? []) expect(previous.has(id)).toBe(false);
+    for (let index = 1; index < order.length; index += 1) {
+      expect(order[index]).not.toBe(order[index - 1]);
     }
   });
 });
@@ -63,6 +64,49 @@ describe('archetype skeletons', () => {
     expect(() =>
       composeArchitectPlan('demo', archetype, { ...fill, intents: { ...fill.intents, '99': 'лишний' } }),
     ).toThrow(SeriesAssemblyError);
+  });
+});
+
+describe('series brief validation', () => {
+  const topic = topicBriefSchema.parse({
+    id: 'topic',
+    title: 'Тема',
+    facts: ['один', 'два', 'три', 'четыре'],
+    beatsCount: 3,
+  });
+
+  it('accepts a brief with the exact beat count, unique slugs and unique facts', () => {
+    const brief = seriesBriefSchema.parse({
+      id: 'topic',
+      title: 'Серия',
+      beats: [
+        { id: 'first-beat', thesis: 'Тезис', object: 'объект', facts: ['один', 'два'] },
+        { id: 'second-beat', thesis: 'Тезис', object: 'объект', facts: ['три'] },
+        { id: 'third-beat', thesis: 'Тезис', object: 'объект', facts: ['четыре'] },
+      ],
+    });
+
+    expect(validateSeriesBrief(topic, brief)).toEqual([]);
+  });
+
+  it('reports wrong id, wrong count, bad slug and repeated facts', () => {
+    const brief = seriesBriefSchema.parse({
+      id: 'other',
+      title: 'Серия',
+      beats: [
+        { id: 'Bad Slug', thesis: 'Тезис', object: 'объект', facts: ['один', 'два'] },
+        { id: 'second', thesis: 'Тезис', object: 'объект', facts: ['один'] },
+        { id: 'third', thesis: 'Тезис', object: 'объект', facts: ['три'] },
+        { id: 'second', thesis: 'Тезис', object: 'объект', facts: ['четыре'] },
+      ],
+    });
+    const issues = validateSeriesBrief(topic, brief);
+
+    expect(issues.some((issue) => issue.includes('series id'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('expected exactly 3 beats'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('latin slug'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('fact repeated'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('duplicate beat id'))).toBe(true);
   });
 });
 
