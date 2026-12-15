@@ -80,7 +80,9 @@ plan-level `text` (`quote|note|accent|voiceover-tail`, сегменты/accent �
 5 разных семейств футера (`voiceover-tail`, `note`, `tags`, `icons`, `quote+anchor`),
 повторов иконок 0, `sequence/steps` и `comparison/duel`, `ui:lint 0`, Critic accept.
 Типографика/иконки/пилюли увеличены (~6–8 %, badge на `label`, padding 9/18), а
-`ui:beat-run` версионирует рендеры (`<stem>-v2-*`, старые `-v1-*`/`-baseline-*` рядом).
+`ui:beat-run`/`ui:beat-recompile` версионируют рендеры (`<stem>-v3-*`, старые
+`-v1-*`/`-v2-*`/`-baseline-*` рядом). Контент header/footer центрируется по вертикали
+в своей полосе (`compileBand`), одиночные футерные формы (текст/теги) — по центру.
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

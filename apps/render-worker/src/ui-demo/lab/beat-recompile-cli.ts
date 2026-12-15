@@ -3,7 +3,7 @@ import path from 'node:path';
 import { framePlanSchema, seriesBriefSchema } from '@peertoreel/contracts';
 import { assembleFramePlan, detailerFillSchema } from '../scene-kit/beats/architect.js';
 import { compileBeat } from '../scene-kit/beats/compile.js';
-import { beatScene, makeEpisode, optionValue, renderWorkerDir, stillFrames } from '../pipeline/support.js';
+import { beatScene, makeEpisode, nextRenderStem, optionValue, renderWorkerDir, stillFrames } from '../pipeline/support.js';
 
 /**
  * Recompile saved beat artifacts (plan + detailer fill) without any LLM call.
@@ -55,7 +55,7 @@ async function recompile(topicId: string, seedOverride: number | undefined): Pro
   const frames = stillFrames(scenes);
   const renderDir = path.join(renderWorkerDir, 'out/render');
   await mkdir(renderDir, { recursive: true });
-  const stem = `${topicId}-seed${String(seed)}`;
+  const stem = await nextRenderStem(renderDir, `${topicId}-seed${String(seed)}`);
   const episodePath = path.join(renderDir, `${stem}-episode.json`);
   await writeFile(episodePath, `${JSON.stringify(episode, null, 2)}\n`, 'utf8');
   const relativeEpisode = path.relative(renderWorkerDir, episodePath).replaceAll('\\', '/');

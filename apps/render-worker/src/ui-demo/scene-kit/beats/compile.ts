@@ -308,24 +308,25 @@ function bandContent(
     ? row(nodes, {
         gap: band.gap ?? 16,
         width: 'fill',
-        align: 'stretch',
+        align: 'center',
+        justify: band.justify ?? 'center',
       })
-    : stack(nodes, { gap: band.gap ?? 16, width: 'fill', align: 'stretch' });
+    : stack(nodes, { gap: band.gap ?? 16, width: 'fill', align: band.align ?? 'stretch' });
 }
 
 function compileBand(
   resolved: ResolvedFrameBand,
   thesisNode: TreeNode,
+  place: 'header' | 'footer',
 ): TreeNode {
   const band = resolved.band;
   const content = bandContent(band, resolved.items, thesisNode);
   const hasContent = resolved.items.length > 0;
-  const side =
-    band.paddingX ?? band.padding ?? (hasContent ? 32 : undefined);
+  const side = band.paddingX ?? band.padding ?? (hasContent ? 32 : undefined);
   return stack([content], {
     width: 'fill',
-    align: band.align ?? 'stretch',
-    justify: band.justify ?? 'center',
+    align: band.align ?? (place === 'footer' ? 'center' : 'stretch'),
+    justify: 'center',
     ...(band.padding === undefined ? {} : { padding: band.padding }),
     ...(side === undefined ? {} : { paddingX: side }),
     ...(band.paddingY === undefined ? {} : { paddingY: band.paddingY }),
@@ -383,10 +384,11 @@ export function compileBeat(input: ResolvedFramePlan): CompiledBeat {
     ...entry,
     shelf: { ...entry.shelf, share: entry.shelf.share / bodyTotal },
   }));
-  const headerNode = stack([compileBand(input.header, thesisNode)], {
+  const headerNode = stack([compileBand(input.header, thesisNode, 'header')], {
     share: shares.header,
     width: 'fill',
     align: 'stretch',
+    justify: 'center',
   });
   const bodyNode = stack(normalizedBody.map((entry) => compileShelf(entry, thesisNode)), {
     share: shares.body,
@@ -394,10 +396,11 @@ export function compileBeat(input: ResolvedFramePlan): CompiledBeat {
     align: 'stretch',
     gap: 16,
   });
-  const footerNode = stack([compileBand(input.footer, thesisNode)], {
+  const footerNode = stack([compileBand(input.footer, thesisNode, 'footer')], {
     share: shares.footer,
     width: 'fill',
     align: 'stretch',
+    justify: 'center',
   });
   const top = stack([spacer()], { share: shares.top, width: 'fill' });
   const bottom = stack([spacer()], { share: shares.bottom, width: 'fill' });

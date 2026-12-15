@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintMeasurements } from '../lint/rules.js';
@@ -37,6 +37,19 @@ export async function loadCredentials(): Promise<ParsedEnv & { DEEPSEEK_API_KEY:
   const env = parseEnv(await readFile(path.join(repoRoot, '.env'), 'utf8'));
   if (env.DEEPSEEK_API_KEY === undefined) throw new Error('DEEPSEEK_API_KEY is missing in repo .env');
   return { ...env, DEEPSEEK_API_KEY: env.DEEPSEEK_API_KEY };
+}
+
+/** Pick the next versioned stem so an existing render is never overwritten. */
+export async function nextRenderStem(renderDir: string, baseStem: string): Promise<string> {
+  const existing = await readdir(renderDir);
+  let maxVersion = 0;
+  for (const name of existing) {
+    if (name === `${baseStem}-episode.json`) maxVersion = Math.max(maxVersion, 1);
+    const match = new RegExp(`^${baseStem}-v(\\d+)-episode\\.json$`, 'u').exec(name);
+    if (match?.[1] !== undefined) maxVersion = Math.max(maxVersion, Number(match[1]));
+  }
+  const version = maxVersion + 1;
+  return version === 1 ? baseStem : `${baseStem}-v${String(version)}`;
 }
 
 export function optionValue(name: string): string | undefined {
