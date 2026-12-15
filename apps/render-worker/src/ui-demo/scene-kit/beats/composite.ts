@@ -129,28 +129,53 @@ export function compositeSignature(node: CompositeNode): string {
   }
 }
 
-/** Icons/emoji authored inside a composite blueprint. */
-export function collectCompositeIcons(node: CompositeNode, out = new Set<string>()): Set<string> {
+function iconsOf(icon: { name?: string; emoji?: string }, out: string[]): void {
+  if (icon.name !== undefined) out.push(icon.name);
+  if (icon.emoji !== undefined) out.push(icon.emoji);
+}
+
+/** Icons/emoji authored inside a composite blueprint, in traversal order. */
+export function compositeIconList(node: CompositeNode, out: string[] = []): string[] {
   if (node.type === 'icon') {
-    if (node.name !== undefined) out.add(node.name);
-    if (node.emoji !== undefined) out.add(node.emoji);
+    iconsOf(node, out);
     return out;
   }
   if ('children' in node) {
-    for (const child of node.children) collectCompositeIcons(child, out);
+    for (const child of node.children) compositeIconList(child, out);
+  }
+  return out;
+}
+
+/** Icons/emoji authored inside a composite blueprint. */
+export function collectCompositeIcons(node: CompositeNode, out = new Set<string>()): Set<string> {
+  for (const icon of compositeIconList(node)) out.add(icon);
+  return out;
+}
+
+/** Icons/emoji already rendered inside a resolved tree, in traversal order. */
+export function treeIconList(node: TreeNode, out: string[] = []): string[] {
+  if (node.type === 'icon') {
+    iconsOf(node, out);
+    return out;
+  }
+  if ('children' in node) {
+    for (const child of node.children) treeIconList(child, out);
   }
   return out;
 }
 
 /** Icons/emoji already rendered inside a resolved tree. */
 export function collectTreeIcons(node: TreeNode, out = new Set<string>()): Set<string> {
-  if (node.type === 'icon') {
-    if (node.name !== undefined) out.add(node.name);
-    if (node.emoji !== undefined) out.add(node.emoji);
-    return out;
-  }
-  if ('children' in node) {
-    for (const child of node.children) collectTreeIcons(child, out);
-  }
+  for (const icon of treeIconList(node)) out.add(icon);
   return out;
+}
+
+export function duplicateIcons(icons: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const icon of icons) {
+    if (seen.has(icon)) repeated.add(icon);
+    seen.add(icon);
+  }
+  return [...repeated];
 }

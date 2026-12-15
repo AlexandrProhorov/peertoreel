@@ -63,6 +63,7 @@ async function main(): Promise<void> {
   const relations = [
     ...new Set((signatures.join(' ').match(/relation:([a-z]+)\/[a-z]+/gu) ?? []).map((match) => match.split(':')[1] ?? match)),
   ];
+  const composites = (signatures.join(' ').match(/composite:/gu) ?? []).length;
   const metrics = {
     episode: input,
     scenes: scenes.length,
@@ -74,6 +75,7 @@ async function main(): Promise<void> {
     footerShapes: Object.fromEntries(footerShapes),
     macroSignatures: report.uniqueSignatures ?? new Set(signatures).size,
     relationsUsed: relations,
+    compositesUsed: composites,
     critic: report.critic?.verdict ?? null,
   };
   const text = `${JSON.stringify(metrics, null, 2)}\n`;

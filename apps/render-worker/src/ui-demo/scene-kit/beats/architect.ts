@@ -9,7 +9,7 @@ import {
 } from '@peertoreel/contracts';
 import { treeNodeSchema, treeIssues } from '../tree/schema.js';
 import { composeRelation, RelationSpecError } from '../relations/registry.js';
-import { collectCompositeIcons, compileCompositeNode } from './composite.js';
+import { compositeIconList, compileCompositeNode } from './composite.js';
 import type {
   ResolvedFrameBand,
   ResolvedFrameItem,
@@ -64,12 +64,16 @@ export function contentItemIds(plan: FramePlan): { blocks: string[]; relations: 
   return { blocks, relations };
 }
 
-export function collectPlanCompositeIcons(plan: FramePlan): Set<string> {
-  const out = new Set<string>();
+export function planCompositeIconList(plan: FramePlan): string[] {
+  const out: string[] = [];
   for (const item of planItems(plan)) {
-    if (item.type === 'composite') collectCompositeIcons(item.blueprint, out);
+    if (item.type === 'composite') compositeIconList(item.blueprint, out);
   }
   return out;
+}
+
+export function collectPlanCompositeIcons(plan: FramePlan): Set<string> {
+  return new Set(planCompositeIconList(plan));
 }
 
 function assembleItem(
@@ -197,7 +201,21 @@ export function checkFramePlan(planInput: FramePlan): FramePlanIssue[] {
   };
 
   if (plan.footer.items.length === 0) {
-    note('error', 'footer', 'the footer band is empty: add an anchor, summary, caption or decor to the footer');
+    note('error', 'footer', 'the footer band is empty: add a composite, summary, caption or anchor to the footer');
+  }
+  const footerIsTemplate =
+    plan.footer.items.length > 0 &&
+    plan.footer.items.every(
+      (item) =>
+        item.type === 'decor' ||
+        (item.type === 'block' && item.kind === 'anchor'),
+    );
+  if (footerIsTemplate) {
+    note(
+      'error',
+      'footer-template',
+      'footer uses only decor/anchor(s); make it a composite, selection, short list, summary or meaningful anchor with a text/fact',
+    );
   }
   for (const shelf of plan.body.shelves) {
     if (shelf.items.length === 0) note('warning', `empty-shelf:${shelf.id}`, 'empty body shelf adds air');

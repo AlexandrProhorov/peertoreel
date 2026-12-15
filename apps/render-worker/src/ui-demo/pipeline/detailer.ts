@@ -8,7 +8,7 @@ import {
   detailerFillSchema,
 } from '../scene-kit/beats/architect.js';
 import { compileBeat, type CompiledBeat } from '../scene-kit/beats/compile.js';
-import { collectTreeIcons } from '../scene-kit/beats/composite.js';
+import { duplicateIcons, treeIconList } from '../scene-kit/beats/composite.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
 import { beatScene, chat, makeEpisode, measureEpisode, parseJson } from './support.js';
@@ -82,7 +82,7 @@ export async function runDetailerStage(
     (forbiddenIcons.size === 0
       ? ''
       : `\n\nНе повторяй иконки/эмодзи из других битов серии: ${[...forbiddenIcons].join(', ')}. Выбери другие.`) +
-    '\n\nЭлементы type:"composite" уже собраны Архитектором из примитивов — не добавляй их id в blocks/relations.';
+    '\n\nЭлементы type:"composite" уже собраны Архитектором из примитивов — не добавляй их id в blocks/relations. Не повторяй одну и ту же иконку/эмодзи дважды в кадре или в серии.';
   const base = prompts.user
     .replace('{{brief}}', JSON.stringify(brief, null, 2))
     .replace('{{plan}}', JSON.stringify(architect, null, 2))
@@ -116,9 +116,15 @@ export async function runDetailerStage(
     try {
       const resolved = assembleFramePlan(architect, parsed.data);
       const compiled = compileBeat(resolved);
-      const repeatedIcons = [...collectTreeIcons(compiled.tree)].filter((icon) => forbiddenIcons.has(icon));
+      const iconList = treeIconList(compiled.tree);
+      const repeatedIcons = [...new Set(iconList)].filter((icon) => forbiddenIcons.has(icon));
       if (repeatedIcons.length > 0) {
         problems = `- [icon-repeat] иконки/эмодзи уже использованы в серии: ${repeatedIcons.join(', ')}. Выбери другие или замени на текст/декор.`;
+        continue;
+      }
+      const withinIcons = duplicateIcons(iconList);
+      if (withinIcons.length > 0) {
+        problems = `- [icon-repeat] иконки/эмодзи повторяются внутри одного кадра: ${withinIcons.join(', ')}. Каждая иконка — не более одного раза.`;
         continue;
       }
       const episode = makeEpisode([

@@ -1,5 +1,11 @@
 import { framePlanSchema, type BeatBrief, type FramePlan } from '@peertoreel/contracts';
-import { checkFramePlan, collectPlanCompositeIcons, normalizeFramePlan } from '../scene-kit/beats/architect.js';
+import {
+  checkFramePlan,
+  collectPlanCompositeIcons,
+  normalizeFramePlan,
+  planCompositeIconList,
+} from '../scene-kit/beats/architect.js';
+import { duplicateIcons } from '../scene-kit/beats/composite.js';
 import { frameSignature } from '../scene-kit/beats/compile.js';
 import { RELATIONS } from '../scene-kit/relations/registry.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
@@ -82,6 +88,11 @@ export async function runArchitectStage(
     const repeatedIcons = [...collectPlanCompositeIcons(repaired.plan)].filter((icon) => forbiddenIcons.has(icon));
     if (repeatedIcons.length > 0) {
       problems = `- [icon-repeat] иконки/эмодзи уже использованы в серии: ${repeatedIcons.join(', ')}. Возьми другие или замени на текст/декор.`;
+      continue;
+    }
+    const withinIcons = duplicateIcons(planCompositeIconList(repaired.plan));
+    if (withinIcons.length > 0) {
+      problems = `- [icon-repeat] иконки/эмодзи повторяются внутри одного кадра: ${withinIcons.join(', ')}. Каждая иконка — не более одного раза.`;
       continue;
     }
     const signature = frameSignature(repaired.plan);

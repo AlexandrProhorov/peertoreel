@@ -70,9 +70,12 @@ header; `THESIS_FILL=0.85`, поля 32 px, перенос длинных select
 plan-level `composite` из существующих кирпичей (`stack/row/grid/overlay/card/text/
 badge/icon/line/spacer`), футер без обязательного `anchor+pill`, анти-повтор иконок/
 эмодзи по серии; `ui:beat-metrics` считает семейства формы, иконки, футеры, отношения.
-Прогон `ai-reverse-engineering` seed 7: все 5 битов используют composite (граф ветвлений,
-«до/после», поток байткод→псевдокод), блокнот 7→1, `ui:lint 0`, Critic accept; baseline
-и новые метрики/контактные листы в `out/render/ai-reverse-engineering-seed7-*`.
+Прогон `ai-reverse-engineering` seed 7: футер — composite-карточки (4 формы вместо
+иконочных пар), иконки без повторов (0), использованы `relation:sequence/steps` и
+`relation:comparison/duel`, 7 composite-элементов, 5 семейств формы, `ui:lint 0`,
+Critic accept; baseline и новые метрики/контактные листы в
+`out/render/ai-reverse-engineering-seed7-*`. Анти-повтор иконок теперь и внутри кадра,
+пустой/иконочный футер без содержательного элемента отклоняется (`footer-template`).
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

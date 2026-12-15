@@ -92,7 +92,10 @@
   `ui:beat-metrics` (семейства формы, иконки, футеры, отношения). Baseline vs новый
   `ai-reverse-engineering` seed 7: `ledger` 7→1, все 5 битов вызывают composite
   (ветвление, до/после, поток), `ui:lint 0`, Critic accept; контактные листы
-  `out/render/ai-reverse-engineering-seed7-{baseline-,}contact.png`.
+  `out/render/ai-reverse-engineering-seed7-{baseline-,}contact.png`. После усиления:
+  футер только composite (4 формы), повторов иконок 0 (включая внутри кадра),
+  `relation:sequence/steps` и `relation:comparison/duel` реально вызваны,
+  `footer-template` отклоняет иконочный футер, в серии требуется хотя бы один relation.
 - Возвращено правило **3/10/3** и мёртвые зоны платформы: `FramePlan` теперь
   `header` / `body.shelves` / `footer`; Builder резервирует верх 160 px и низ 300 px,
   считает доли полос 3:10:3 (тезис в header, свободные полки в body, обязательный

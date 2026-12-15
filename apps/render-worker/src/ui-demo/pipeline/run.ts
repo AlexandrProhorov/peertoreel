@@ -194,6 +194,11 @@ export async function runTopicPipeline(
   for (const brief of series.beats) {
     const previous = beats[beats.length - 1];
     const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures], [...seenIcons]);
+    if (!beats.some((beat) => beat.signature.includes('relation:'))) {
+      constraints.push(
+        'в серии ещё не использовано ни одного relation: если смысл бита — сравнение, шаги, иерархия, одно число, диалог или набор равных — вызови подходящее relation вместо composite',
+      );
+    }
     const accepted = await designBeat(brief, constraints, [], seenSignatures, seenIcons);
     seenSignatures.add(accepted.signature);
     for (const icon of accepted.icons) seenIcons.add(icon);
