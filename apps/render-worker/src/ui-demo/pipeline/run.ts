@@ -2,17 +2,14 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   topicBriefSchema,
-  type ArchitectPlan,
   type BeatBrief,
   type CriticResult,
+  type FramePlan,
   type SeriesBrief,
   type TopicBrief,
 } from '@peertoreel/contracts';
-import { BEAT_ARCHETYPES, seriesArchetypeOrder, type BeatArchetype } from '../scene-kit/beats/archetypes.js';
 import type { CompiledBeat } from '../scene-kit/beats/compile.js';
-import type { BeatPlan } from '../scene-kit/beats/plan.js';
-import { requireArchetype } from '../scene-kit/beats/series.js';
-import type { TreeNode } from '../scene-kit/tree/schema.js';
+import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { runArchitectStage } from './architect.js';
 import { runBeatsStage } from './beats.js';
 import { addUsage, emptyUsage, tokensOf, type Credentials, type StageContext, type Usage } from './context.js';
@@ -30,11 +27,12 @@ export interface TopicPipelineOptions {
 
 export interface BeatRun {
   readonly brief: BeatBrief;
-  readonly archetype: BeatArchetype;
-  readonly architect: ArchitectPlan;
-  readonly blocks: Record<string, TreeNode>;
-  readonly beatPlan: BeatPlan;
+  readonly plan: FramePlan;
+  readonly blocks: Record<string, unknown>;
+  readonly relations: Record<string, Record<string, unknown>>;
+  readonly resolved: ResolvedFramePlan;
   readonly compiled: CompiledBeat;
+  readonly signature: string;
   readonly lint: string[];
   readonly repairs: string[];
   readonly attempts: { readonly architect: number; readonly detailer: number };
@@ -62,6 +60,17 @@ export interface TopicPipelineResult {
   readonly elapsedSec: number;
 }
 
+/** Seed only sets diversity constraints; it never picks a structural template. */
+function constraintLines(seed: number, previous: BeatRun | undefined): string[] {
+  const lines = [`seed ${String(seed)}: сочини композицию под содержание бита, не бери готовый шаблон из примеров`];
+  if (previous !== undefined) {
+    lines.push(`не повторяй макро-сигнатуру предыдущего бита: ${previous.signature}`);
+    lines.push(`не повторяй тему предыдущего бита: ${previous.plan.themeId}`);
+    lines.push('смени вид полок, угол/якорь или порядок блоков относительно предыдущего бита');
+  }
+  return lines;
+}
+
 export async function runTopicPipeline(
   topicInput: TopicBrief,
   options: TopicPipelineOptions,
@@ -73,10 +82,7 @@ export async function runTopicPipeline(
   await mkdir(seriesDir, { recursive: true });
 
   const beatsPrompts = { system: await readPrompt('beats-system.md'), user: await readPrompt('beats-user.md') };
-  const architectPrompts = {
-    system: await readPrompt('architect-fill-system.md'),
-    user: await readPrompt('architect-fill-user.md'),
-  };
+  const architectPrompts = { system: await readPrompt('architect-system.md'), user: await readPrompt('architect-user.md') };
   const detailerPrompts = {
     system: await readPrompt('detailer-system.md'),
     user: await readPrompt('detailer-user.md'),
@@ -89,16 +95,6 @@ export async function runTopicPipeline(
   await writeFile(path.join(seriesDir, 'series-brief.json'), `${JSON.stringify(series, null, 2)}\n`, 'utf8');
   console.log(`topic ${topic.id}: ${String(series.beats.length)} beat(s), title: ${series.title}`);
 
-  const deck = seriesArchetypeOrder(BEAT_ARCHETYPES.length, Math.trunc(options.seed));
-  const planned = series.beats.map((brief, index) => ({
-    brief,
-    archetype: requireArchetype(deck[index] ?? 'panel-anchor'),
-  }));
-  const fallbackPool = deck.slice(series.beats.length).map((id) => requireArchetype(id));
-  for (const [index, entry] of planned.entries()) {
-    console.log(`  ${String(index + 1)}. ${entry.brief.id}: ${entry.archetype.id}`);
-  }
-
   const usage = {
     beats: beatsStage.usage,
     architect: emptyUsage(),
@@ -108,29 +104,31 @@ export async function runTopicPipeline(
 
   const designBeat = async (
     brief: BeatBrief,
-    archetype: BeatArchetype,
+    constraints: readonly string[],
     notes: readonly string[],
   ): Promise<BeatRun> => {
-    const architect = await runArchitectStage(brief, archetype, notes, ctx, architectPrompts);
+    const extra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
+    const architect = await runArchitectStage(brief, extra, ctx, architectPrompts);
     addUsage(usage.architect, architect.usage);
     for (const repair of architect.repairs) console.log(`  [${brief.id}] repair: ${repair}`);
-    const detailer = await runDetailerStage(brief, architect.plan, architect.archetype, ctx, detailerPrompts, seriesDir);
+    const detailer = await runDetailerStage(brief, architect.plan, ctx, detailerPrompts, seriesDir);
     addUsage(usage.detailer, detailer.usage);
     for (const line of detailer.lint) console.log(`  [${brief.id}] lint: ${line}`);
     console.log(
-      `  beat ${brief.id}: archetype=${architect.archetype.id}, theme=${architect.plan.themeId}, thesis=${detailer.compiled.thesis.token} (${String(
+      `  beat ${brief.id}: theme=${architect.plan.themeId}, thesis=${detailer.compiled.thesis.token} (${String(
         Math.round(detailer.compiled.thesis.maxLineWidth),
-      )}px), attempts=${String(architect.attempts)}/${String(detailer.attempts)}, tokens=${String(
-        tokensOf(architect.usage) + tokensOf(detailer.usage),
-      )}`,
+      )}px), signature=${detailer.compiled.signature}, attempts=${String(architect.attempts)}/${String(
+        detailer.attempts,
+      )}, tokens=${String(tokensOf(architect.usage) + tokensOf(detailer.usage))}`,
     );
     return {
       brief,
-      archetype: architect.archetype,
-      architect: architect.plan,
+      plan: architect.plan,
       blocks: detailer.blocks,
-      beatPlan: detailer.beatPlan,
+      relations: detailer.relations,
+      resolved: detailer.resolved,
       compiled: detailer.compiled,
+      signature: detailer.compiled.signature,
       lint: detailer.lint,
       repairs: architect.repairs,
       attempts: { architect: architect.attempts, detailer: detailer.attempts },
@@ -138,39 +136,25 @@ export async function runTopicPipeline(
     };
   };
 
-  // Stage 2 + 3: architect + detailer per beat. If the assigned archetype cannot
-  // fit the beat at all, try the next still-unused archetype from the deck.
-  let beats: BeatRun[] = [];
-  const usedArchetypes = new Set<string>();
-  for (const [index, entry] of planned.entries()) {
-    const reserved = new Set(planned.slice(index + 1).map((item) => item.archetype.id));
-    const candidates = [
-      entry.archetype,
-      ...fallbackPool.filter((candidate) => !usedArchetypes.has(candidate.id) && !reserved.has(candidate.id)),
-    ];
-    let accepted: BeatRun | null = null;
-    let lastError: unknown = null;
-    for (const candidate of candidates) {
-      try {
-        accepted = await designBeat(entry.brief, candidate, []);
-        usedArchetypes.add(candidate.id);
-        if (candidate.id !== entry.archetype.id) {
-          console.log(`  [${entry.brief.id}] fallback archetype: ${entry.archetype.id} -> ${candidate.id}`);
-        }
-        break;
-      } catch (error: unknown) {
-        lastError = error;
-        console.log(`  [${entry.brief.id}] archetype ${candidate.id} failed: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
-      }
-    }
-    if (accepted === null) {
-      throw lastError instanceof Error ? lastError : new Error(`beat ${entry.brief.id} failed on every archetype`);
+  // Stage 2 + 3: architect + detailer per beat; adjacent beats must differ in macro-signature.
+  const beats: BeatRun[] = [];
+  for (const brief of series.beats) {
+    const previous = beats[beats.length - 1];
+    const constraints = constraintLines(Math.trunc(options.seed), previous);
+    let accepted = await designBeat(brief, constraints, []);
+    if (previous !== undefined && accepted.signature === previous.signature) {
+      console.log(`  [${brief.id}] signature repeated "${accepted.signature}", retrying with constraint`);
+      accepted = await designBeat(
+        brief,
+        [...constraints, `макро-сигнатура "${accepted.signature}" повторилась — собери другой кадр`],
+        [],
+      );
     }
     beats.push(accepted);
   }
 
   // Stage 4: critic, with one revision pass for flagged beats.
-  const criticInput = () => beats.map((beat) => ({ brief: beat.brief, architect: beat.architect }));
+  const criticInput = () => beats.map((beat) => ({ brief: beat.brief, plan: beat.plan }));
   let criticStage = await runCriticStage(series, criticInput(), ctx, criticPrompts);
   addUsage(usage.critic, criticStage.usage);
   let critic = criticStage.result;
@@ -186,18 +170,18 @@ export async function runTopicPipeline(
       byBeat.set(issue.beatId, list);
     }
     const revised: BeatRun[] = [];
-    for (const [index, entry] of planned.entries()) {
-      const notes = byBeat.get(entry.brief.id);
+    for (const [index, brief] of series.beats.entries()) {
+      const notes = byBeat.get(brief.id);
       if (notes === undefined) {
         const existing = beats[index];
         if (existing !== undefined) revised.push(existing);
         continue;
       }
-      console.log(`  revising ${entry.brief.id}...`);
-      const previous = beats[index];
-      revised.push(await designBeat(entry.brief, previous?.archetype ?? entry.archetype, notes));
+      console.log(`  revising ${brief.id}...`);
+      const previous = revised[revised.length - 1];
+      revised.push(await designBeat(brief, constraintLines(Math.trunc(options.seed), previous), notes));
     }
-    beats = revised;
+    for (const [index, beat] of revised.entries()) beats[index] = beat;
     criticRounds = 2;
     criticStage = await runCriticStage(series, criticInput(), ctx, criticPrompts);
     addUsage(usage.critic, criticStage.usage);
@@ -210,7 +194,7 @@ export async function runTopicPipeline(
   const scenes = beats.map((beat) =>
     beatScene({
       id: `${series.id}-${beat.brief.id}`,
-      themeId: beat.architect.themeId,
+      themeId: beat.plan.themeId,
       tree: beat.compiled.tree,
       narration: beat.brief.thesis,
       durationSec: options.durationSec,
@@ -226,9 +210,13 @@ export async function runTopicPipeline(
   for (const beat of beats) {
     const beatDir = path.join(seriesDir, 'beats', beat.brief.id);
     await mkdir(beatDir, { recursive: true });
-    await writeFile(path.join(beatDir, 'architect.json'), `${JSON.stringify(beat.architect, null, 2)}\n`, 'utf8');
-    await writeFile(path.join(beatDir, 'blocks.json'), `${JSON.stringify({ blocks: beat.blocks }, null, 2)}\n`, 'utf8');
-    await writeFile(path.join(beatDir, 'beat-plan.json'), `${JSON.stringify(beat.beatPlan, null, 2)}\n`, 'utf8');
+    await writeFile(path.join(beatDir, 'architect.json'), `${JSON.stringify(beat.plan, null, 2)}\n`, 'utf8');
+    await writeFile(
+      path.join(beatDir, 'blocks.json'),
+      `${JSON.stringify({ blocks: beat.blocks, relations: beat.relations }, null, 2)}\n`,
+      'utf8',
+    );
+    await writeFile(path.join(beatDir, 'resolved.json'), `${JSON.stringify(beat.resolved, null, 2)}\n`, 'utf8');
     await writeFile(path.join(beatDir, 'lint.json'), `${JSON.stringify({ violations: beat.lint, ok: true }, null, 2)}\n`, 'utf8');
   }
 
@@ -239,6 +227,7 @@ export async function runTopicPipeline(
   addUsage(total, usage.critic);
   const elapsedSec = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10;
   const reportPath = path.join(seriesDir, 'report.json');
+  const signatures = beats.map((beat) => beat.signature);
   const report = {
     id: topic.id,
     title: series.title,
@@ -246,17 +235,15 @@ export async function runTopicPipeline(
     seed: options.seed,
     think: options.think,
     beatsCount: series.beats.length,
-    archetypeDeck: deck,
-    archetypesUsed: new Set(beats.map((beat) => beat.archetype.id)).size,
-    archetypesTotal: BEAT_ARCHETYPES.length,
-    archetypes: beats.map((beat) => ({ beatId: beat.brief.id, archetypeId: beat.archetype.id })),
+    signatures,
+    uniqueSignatures: new Set(signatures).size,
     beats: beats.map((beat) => ({
       id: beat.brief.id,
-      archetype: beat.archetype.id,
-      themeId: beat.architect.themeId,
+      signature: beat.signature,
+      themeId: beat.plan.themeId,
       thesisToken: beat.compiled.thesis.token,
       thesisWidth: Math.round(beat.compiled.thesis.maxLineWidth),
-      thesisLines: beat.architect.thesis.lines.length,
+      thesisLines: beat.plan.thesis.lines.length,
       lint: beat.lint,
       repairs: beat.repairs,
       attempts: beat.attempts,

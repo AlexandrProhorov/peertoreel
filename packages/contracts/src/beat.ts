@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Beat pipeline contracts: topic -> beat briefs (series) -> architect fill ->
- * critic verdict. The frame tree itself stays in the renderer; these payloads
- * carry only plan-level data and text.
+ * Beat pipeline contracts: topic -> beat briefs (series) -> free frame plan ->
+ * detailer content -> critic verdict. The frame tree itself stays in the
+ * renderer; these payloads carry plan-level composition and text.
  */
 
 export const BEAT_THEME_IDS = ['studio-dark', 'studio-light', 'studio-lime'] as const;
@@ -52,7 +52,8 @@ export const thesisPlanSchema = z.object({
 export type ThesisLine = z.infer<typeof thesisLineSchema>;
 export type ThesisPlan = z.infer<typeof thesisPlanSchema>;
 
-export const BEAT_BLOCK_KINDS = [
+/** A free plan names block intents, never an archetype or a catalog entry. */
+export const FRAME_BLOCK_KINDS = [
   'panel',
   'list',
   'tiles',
@@ -63,83 +64,173 @@ export const BEAT_BLOCK_KINDS = [
   'anchor',
 ] as const;
 
-export type BeatBlockKind = (typeof BEAT_BLOCK_KINDS)[number];
+export type FrameBlockKind = (typeof FRAME_BLOCK_KINDS)[number];
 
-const shareSchema = z.number().min(0.05).max(1.5);
+/** Legal item-count ranges per block kind; omitted count means the kind's default. */
+export const FRAME_BLOCK_COUNTS: Record<FrameBlockKind, { readonly min: number; readonly max: number }> = {
+  panel: { min: 1, max: 1 },
+  list: { min: 2, max: 4 },
+  tiles: { min: 4, max: 4 },
+  cards: { min: 2, max: 5 },
+  prompt: { min: 1, max: 1 },
+  selection: { min: 1, max: 2 },
+  guide: { min: 3, max: 4 },
+  anchor: { min: 1, max: 2 },
+};
+
+/** Relations are the only ready-made semantic fragments a frame may call. */
+export const FRAME_RELATION_IDS = [
+  'orbit',
+  'set',
+  'sequence',
+  'comparison',
+  'hierarchy',
+  'dialogue',
+  'quantity',
+] as const;
+
+export type FrameRelationId = (typeof FRAME_RELATION_IDS)[number];
+
+const shareSchema = z.number().min(0.05).max(10);
 const alignSchema = z.enum(['start', 'center', 'end', 'stretch']);
 const justifySchema = z.enum(['start', 'center', 'end', 'between']);
+const slugSchema = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'id must be a lowercase latin slug');
 
-export const architectShelfSchema = z.discriminatedUnion('role', [
-  z.object({ share: shareSchema, role: z.literal('air') }),
-  z.object({ share: shareSchema, role: z.literal('thesis') }),
-  z.object({
-    share: shareSchema,
-    role: z.literal('block'),
-    kind: z.enum(BEAT_BLOCK_KINDS),
-    intent: z.string().min(1).max(240),
-    align: alignSchema.optional(),
-    justify: justifySchema.optional(),
-    padding: frameSpacingSchema.optional(),
-    paddingX: frameSpacingSchema.optional(),
-    paddingY: frameSpacingSchema.optional(),
-  }),
-]);
+const itemLayout = {
+  /** Share inside a row shelf; omitted keeps natural width. */
+  share: shareSchema.optional(),
+  align: alignSchema.optional(),
+  justify: justifySchema.optional(),
+  padding: frameSpacingSchema.optional(),
+  paddingX: frameSpacingSchema.optional(),
+  paddingY: frameSpacingSchema.optional(),
+};
 
-export const architectPlanSchema = z
+export const frameThesisItemSchema = z.object({
+  id: slugSchema,
+  type: z.literal('thesis'),
+  ...itemLayout,
+});
+
+export const frameBlockItemSchema = z
   .object({
-    id: z.string().min(1).max(64),
-    themeId: z.enum(BEAT_THEME_IDS),
-    thesis: thesisPlanSchema,
-    shelves: z.array(architectShelfSchema).min(2).max(9),
+    id: slugSchema,
+    type: z.literal('block'),
+    kind: z.enum(FRAME_BLOCK_KINDS),
+    intent: z.string().min(1).max(240),
+    count: z.number().int().min(1).max(5).optional(),
+    ...itemLayout,
   })
-  .superRefine((plan, context) => {
-    const theses = plan.shelves.filter((shelf) => shelf.role === 'thesis');
-    if (theses.length !== 1) {
+  .superRefine((item, context) => {
+    if (item.count === undefined) return;
+    const range = FRAME_BLOCK_COUNTS[item.kind];
+    if (item.count < range.min || item.count > range.max) {
       context.addIssue({
         code: 'custom',
-        path: ['shelves'],
-        message: `a beat plan needs exactly one thesis shelf, got ${String(theses.length)}`,
-      });
-    }
-    const blocks = plan.shelves.filter((shelf) => shelf.role === 'block');
-    if (blocks.length === 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: 'a beat plan needs at least one block shelf',
-      });
-    }
-    const total = plan.shelves.reduce((sum, shelf) => sum + shelf.share, 0);
-    if (Math.abs(total - 1) > 0.12) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: `shelf shares must add up to about 1, got ${total.toFixed(2)}`,
-      });
-    }
-    const first = plan.shelves[0];
-    const last = plan.shelves[plan.shelves.length - 1];
-    if (first?.role === 'block' || last?.role === 'block') {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: 'a block shelf never sits at the very top or bottom: leave air shelves',
+        path: ['count'],
+        message: `${item.kind} count must be ${String(range.min)}..${String(range.max)}, got ${String(item.count)}`,
       });
     }
   });
 
-export type ArchitectShelf = z.infer<typeof architectShelfSchema>;
-export type ArchitectPlan = z.infer<typeof architectPlanSchema>;
-
-/** Architect-fill: chosen archetype, theme, thesis and one intent per block shelf. */
-export const architectFillSchema = z.object({
-  archetypeId: z.string().min(1).max(64),
-  themeId: z.enum(BEAT_THEME_IDS),
-  thesis: thesisPlanSchema,
-  intents: z.record(z.string(), z.string().min(1).max(240)),
+export const frameRelationItemSchema = z.object({
+  id: slugSchema,
+  type: z.literal('relation'),
+  relation: z.enum(FRAME_RELATION_IDS),
+  variant: z.string().min(1).max(32),
+  intent: z.string().min(1).max(240),
+  ...itemLayout,
 });
 
-export type ArchitectFill = z.infer<typeof architectFillSchema>;
+export const frameDecorItemSchema = z
+  .object({
+    id: slugSchema,
+    type: z.literal('decor'),
+    shape: z.enum(['rule', 'pill', 'gap']),
+    text: z.string().min(1).max(24).optional(),
+    ...itemLayout,
+  })
+  .superRefine((item, context) => {
+    if (item.shape === 'pill' && item.text === undefined) {
+      context.addIssue({ code: 'custom', path: ['text'], message: 'a pill decor needs text' });
+    }
+    if (item.shape !== 'pill' && item.text !== undefined) {
+      context.addIssue({ code: 'custom', path: ['text'], message: 'only a pill decor takes text' });
+    }
+  });
+
+export const frameItemSchema = z.discriminatedUnion('type', [
+  frameThesisItemSchema,
+  frameBlockItemSchema,
+  frameRelationItemSchema,
+  frameDecorItemSchema,
+]);
+
+export const frameShelfSchema = z.object({
+  id: slugSchema,
+  share: shareSchema,
+  /** `stack` — items vertically, `row` — items side by side with their own shares. */
+  flow: z.enum(['stack', 'row']).default('stack'),
+  items: z.array(frameItemSchema).max(3).default([]),
+  gap: frameSpacingSchema.optional(),
+  align: alignSchema.optional(),
+  justify: justifySchema.optional(),
+  padding: frameSpacingSchema.optional(),
+  paddingX: frameSpacingSchema.optional(),
+  paddingY: frameSpacingSchema.optional(),
+});
+
+export const framePlanSchema = z
+  .object({
+    id: slugSchema.max(64),
+    themeId: z.enum(BEAT_THEME_IDS),
+    thesis: thesisPlanSchema,
+    shelves: z.array(frameShelfSchema).min(1).max(9),
+  })
+  .superRefine((plan, context) => {
+    const ids = new Set<string>();
+    const items = plan.shelves.flatMap((shelf, shelfIndex) =>
+      shelf.items.map((item) => ({ item, shelfIndex })),
+    );
+    for (const { item } of items) {
+      if (ids.has(item.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['shelves'],
+          message: `item id "${item.id}" is repeated`,
+        });
+      }
+      ids.add(item.id);
+    }
+    const theses = items.filter(({ item }) => item.type === 'thesis');
+    if (theses.length !== 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['shelves'],
+        message: `a frame plan needs exactly one thesis item, got ${String(theses.length)}`,
+      });
+    }
+    const content = items.filter(({ item }) => item.type === 'block' || item.type === 'relation');
+    if (content.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['shelves'],
+        message: 'a frame plan needs at least one block or relation item',
+      });
+    }
+  });
+
+export type FrameThesisItem = z.infer<typeof frameThesisItemSchema>;
+export type FrameBlockItem = z.infer<typeof frameBlockItemSchema>;
+export type FrameRelationItem = z.infer<typeof frameRelationItemSchema>;
+export type FrameDecorItem = z.infer<typeof frameDecorItemSchema>;
+export type FrameItem = z.infer<typeof frameItemSchema>;
+export type FrameShelf = z.infer<typeof frameShelfSchema>;
+export type FramePlan = z.infer<typeof framePlanSchema>;
 
 export const beatBriefSchema = z.object({
   id: z.string().min(1).max(64),

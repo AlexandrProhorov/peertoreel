@@ -1,8 +1,8 @@
 import {
   criticSchema,
-  type ArchitectPlan,
   type BeatBrief,
   type CriticResult,
+  type FramePlan,
   type SeriesBrief,
 } from '@peertoreel/contracts';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
@@ -15,7 +15,7 @@ export interface CriticPrompts {
 
 export interface CriticBeatInput {
   readonly brief: BeatBrief;
-  readonly architect: ArchitectPlan;
+  readonly plan: FramePlan;
 }
 
 export interface CriticStageResult {
@@ -35,7 +35,7 @@ export async function runCriticStage(
     beats.map((beat) => ({
       id: beat.brief.id,
       brief: { thesis: beat.brief.thesis, facts: beat.brief.facts, must: beat.brief.must, never: beat.brief.never },
-      architect: { themeId: beat.architect.themeId, thesis: beat.architect.thesis, shelves: beat.architect.shelves },
+      plan: { themeId: beat.plan.themeId, thesis: beat.plan.thesis, shelves: beat.plan.shelves },
     })),
     null,
     2,

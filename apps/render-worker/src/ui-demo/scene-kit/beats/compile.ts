@@ -1,17 +1,23 @@
 import { CANVAS } from '../platform.js';
-import { card, row, spacer, stack, text } from '../frames/blocks.js';
+import { badge, card, line, row, spacer, stack, text } from '../frames/blocks.js';
 import type { TreeNode, TreeToken } from '../tree/schema.js';
 import { TYPE_SCALE } from '../typography.js';
-import { beatPlanSchema, type BeatPlan, type ThesisLine, type ThesisPlan } from './plan.js';
+import type {
+  ResolvedFrameItem,
+  ResolvedFramePlan,
+  ResolvedFrameShelf,
+  ThesisLine,
+  ThesisPlan,
+} from './plan.js';
 
 /**
- * The beat compiler: plan -> tree.
+ * The frame compiler: resolved free plan -> tree.
  *
  * It owns three decisions the frame vocabulary cannot make for itself:
  * - thesis size is fitted to the frame width instead of picked from a token;
  * - shelves take exact shares of the frame height (`share` on layout nodes);
  * - a thesis may be painted as an accent plate (the lime pill).
- * Nothing here knows a topic; content arrives as plan blocks.
+ * Nothing here knows a topic; content arrives as resolved plan nodes.
  */
 
 /** The thesis should fill 80–95% of the canvas width; keep a real side margin. */
@@ -110,8 +116,14 @@ export function buildThesis(thesis: ThesisPlan, token: TreeToken): TreeNode {
   });
 }
 
+function decorNode(item: Extract<ResolvedFrameItem['item'], { type: 'decor' }>): TreeNode {
+  if (item.shape === 'rule') return line({ color: 'muted' });
+  if (item.shape === 'pill') return badge(item.text ?? '', 'surface');
+  return spacer();
+}
+
 export interface CompiledShelf {
-  readonly role: BeatPlan['shelves'][number]['role'];
+  readonly id: string;
   readonly top: number;
   readonly height: number;
 }
@@ -120,39 +132,111 @@ export interface CompiledBeat {
   readonly tree: TreeNode;
   readonly thesis: ThesisFit;
   readonly shelves: readonly CompiledShelf[];
+  readonly signature: string;
 }
 
-export function compileBeat(input: BeatPlan): CompiledBeat {
-  const plan = beatPlanSchema.parse(input);
-  const fit = fitThesis(plan.thesis.lines, CANVAS.width * THESIS_FILL);
-  const thesisNode = buildThesis(plan.thesis, fit.token);
-  const total = plan.shelves.reduce((sum, shelf) => sum + shelf.share, 0);
+function itemSignature(item: ResolvedFrameItem): string {
+  const value = item.item;
+  const align = value.align ?? 'auto';
+  if (value.type === 'thesis') return `thesis:${align}`;
+  if (value.type === 'decor') return `decor:${value.shape}:${align}`;
+  if (value.type === 'block') {
+    return `block:${value.kind}:${value.count === undefined ? 'auto' : String(value.count)}:${align}`;
+  }
+  return `relation:${value.relation}/${value.variant}:${align}`;
+}
+
+/** Macro signature is computed after assembly from the resolved plan. */
+export function macroSignature(plan: ResolvedFramePlan): string {
+  return plan.shelves
+    .map((shelf) => {
+      const items = shelf.items.map(itemSignature).join('+');
+      const flow = shelf.shelf.flow;
+      return `${flow}@${shelf.shelf.share.toFixed(1)}[${items}]`;
+    })
+    .join('/');
+}
+
+function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode): TreeNode {
+  const value = item.item;
+  const base =
+    value.type === 'thesis'
+      ? thesisNode
+      : value.type === 'decor'
+        ? decorNode(value)
+        : 'node' in item
+          ? item.node
+          : spacer();
+  const { align, justify, padding, paddingX, paddingY, share } = value;
+  return wrapItem(base, {
+    ...(align === undefined ? {} : { align }),
+    ...(justify === undefined ? {} : { justify }),
+    ...(padding === undefined ? {} : { padding }),
+    ...(paddingX === undefined ? {} : { paddingX }),
+    ...(paddingY === undefined ? {} : { paddingY }),
+    ...(share === undefined ? {} : { share }),
+  });
+}
+
+interface WrapProps {
+  readonly share?: number;
+  readonly align?: 'start' | 'center' | 'end' | 'stretch';
+  readonly justify?: 'start' | 'center' | 'end' | 'between';
+  readonly padding?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
+}
+
+function wrapItem(node: TreeNode, props: WrapProps): TreeNode {
+  if (Object.keys(props).length === 0) return node;
+  return stack([node], { width: 'fill', ...props });
+}
+
+function compileShelf(shelf: ResolvedFrameShelf, thesisNode: TreeNode): TreeNode {
+  const value = shelf.shelf;
+  const nodes = shelf.items.map((item) => itemNode(item, thesisNode));
+  const flowRow = value.flow === 'row';
+  const only = nodes[0];
+  const content =
+    nodes.length === 0
+      ? spacer()
+      : nodes.length === 1 && !flowRow && only !== undefined
+        ? only
+        : flowRow
+          ? row(nodes, {
+              gap: value.gap ?? 16,
+              width: 'fill',
+              align: 'stretch',
+              grow: 1,
+            })
+          : stack(nodes, { gap: value.gap ?? 16, width: 'fill', align: 'stretch' });
+
+  return stack([content], {
+    share: value.share,
+    width: 'fill',
+    ...(value.align === undefined ? {} : { align: value.align }),
+    ...(value.justify === undefined ? {} : { justify: value.justify }),
+    ...(value.padding === undefined ? {} : { padding: value.padding }),
+    ...(value.paddingX === undefined ? {} : { paddingX: value.paddingX }),
+    ...(value.paddingY === undefined ? {} : { paddingY: value.paddingY }),
+  });
+}
+
+export function compileBeat(input: ResolvedFramePlan): CompiledBeat {
+  const fit = fitThesis(input.thesis.lines, CANVAS.width * THESIS_FILL);
+  const thesisNode = buildThesis(input.thesis, fit.token);
+  const total = input.shelves.reduce((sum, shelf) => sum + shelf.shelf.share, 0);
 
   let cursor = 0;
-  const shelves: CompiledShelf[] = plan.shelves.map((shelf) => {
-    const height = shelf.share / total;
-    const entry: CompiledShelf = { role: shelf.role, top: cursor, height };
+  const shelves: CompiledShelf[] = input.shelves.map((entry) => {
+    const height = entry.shelf.share / total;
+    const compiled: CompiledShelf = { id: entry.shelf.id, top: cursor, height };
     cursor += height;
-    return entry;
+    return compiled;
   });
 
-  const children = plan.shelves.map((shelf) => {
-    const content =
-      shelf.role === 'thesis' ? thesisNode : shelf.role === 'air' ? spacer() : shelf.block;
-    if (content === undefined) throw new Error(`beat shelf ${shelf.role} has no content`);
-
-    return stack([content], {
-      share: shelf.share,
-      width: 'fill',
-      ...(shelf.align === undefined ? {} : { align: shelf.align }),
-      ...(shelf.justify === undefined ? {} : { justify: shelf.justify }),
-      ...(shelf.padding === undefined ? {} : { padding: shelf.padding }),
-      ...(shelf.paddingX === undefined ? {} : { paddingX: shelf.paddingX }),
-      ...(shelf.paddingY === undefined ? {} : { paddingY: shelf.paddingY }),
-    });
-  });
-
+  const children = input.shelves.map((shelf) => compileShelf(shelf, thesisNode));
   const tree = stack(children, { width: 'fill', grow: 1, align: 'stretch' });
 
-  return { tree, thesis: fit, shelves };
+  return { tree, thesis: fit, shelves, signature: macroSignature(input) };
 }

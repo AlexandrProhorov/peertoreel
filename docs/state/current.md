@@ -35,23 +35,21 @@
 
 ## Активная работа
 
-**Beat-конвейер и поворот к свободной композиции (2026-12-15).**
-Ветка `feat/beat-pipeline` (от `feat/frame-engine` @ `87bd93a`).
-Сделано: 9 эталонных битов-кадров (панели/списки/сетки/selection/якоря) проходят `ui:lint 0`;
-движок получил `share` полок, `paddingX/Y`, веса текста, `selection`, `card.border`,
-`alert/signal`, 3D-ассеты `bell/locked/gear`; контракты стадий в
-`packages/contracts/src/beat.ts` (`TopicBrief`, `SeriesBrief`, `ArchitectPlan`,
-`ArchitectFill`, `CriticResult`); конвейер `ui:beat-run` (тема → биты → architect-fill →
-detailer с DOM-линтом → critic → episode) прогнан на `spam-calls`, `delivery-fees`,
-`job-offer` (по 5 битов, Critic accept, `ui:lint 0`; 855 + 202 тестов).
-Разнообразие: seeded shuffle-bag на 9 архетипов; но 3 темы на seed 7 дали одну и ту же
-колоду и структуру — это шаблонный конвейер, а не генерация.
-**Вывод:** архетип-шаблоны убрать из рантайма в few-shot/фикстуры; следующий срез —
-свободный `FramePlan` (LLM сочиняет кадр с нуля из примитивов и отношений; якорь в любом
-углу, 2–5 карточек, произвольные полки/слои/группы), гейты + Critic + метрика сигнатур.
-Изменения конвейера/контрактов/разнообразия после `87bd93a` **не закоммичены**.
-Следующий план: `docs/workspace/plans/2026-12-16-free-frame-composition.md`.
-См. `docs/sessions/2026-12/2026-12-15-01-beat-pipeline.md`.
+**Свободная композиция `FramePlan` (2026-12-16).**
+Ветка `feat/beat-pipeline`; чекпоинт архетип-конвейера — `98d8c1c`, поверх него рефактор.
+Сделано: архетипы вынесены из рантайма в фикстуру `lab/beat-archetypes.ts` (ядро
+`scene-kit/beats` и `pipeline` их не импортируют); контракт `framePlanSchema` в
+`packages/contracts/src/beat.ts` (полки с `flow stack|row`, до 3 элементов: `thesis`, `block`
+с `kind/count/intent`, `relation` с `relation/variant/intent`, `decor`; без `archetypeId` и
+колоды); Архитектор пишет план с нуля по промпту `architect-system.md`; Detailer заполняет
+блоки по `id` элемента и слоты отношений; Билдер детерминирован, считает макро-сигнатуру
+после сборки; seed — только ограничения (не повторять сигнатуру/тему/угол соседа); добавлено
+отношение `orbit` (сетка 3×3 вокруг центрального значения); старые 9 эталонов проходят
+`ui:lint 0`, новые фикстуры `anchor-left`, `anchor-right`, `carousel-4`, `orbit` —
+`ui:lint 0` (`ui:lab-beat-free`). Тесты: contracts 203, render-worker 838; старые
+архитектор/компилятор/серия-спеки заменены одним `frame-plan.spec.ts`.
+Не проверено вживую: ≥3 seed на одной теме через LLM (нет замера стоимости/сигнатур).
+См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран
 (тема `studio-crt`, роли `signal`/`alert`, слой экрана, Avrile Condensed +

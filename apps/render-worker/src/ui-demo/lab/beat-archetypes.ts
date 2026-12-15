@@ -1,9 +1,9 @@
-import type { BeatBlockKind } from './architect.js';
+import type { FrameBlockKind as BeatBlockKind } from '@peertoreel/contracts';
 
 /**
- * Code-owned macro-archetypes from the reference reel. The Architect model does
- * not invent shelf geometry: code assigns an archetype from the series bag and
- * the model only fills theme, thesis and block intents.
+ * FIXTURE ONLY: the nine reference macro-archetypes from the beat-lab reel.
+ * They are kept as examples/few-shot material and are never imported by the
+ * runtime (scene-kit or pipeline); the architect composes frames from scratch.
  */
 
 export interface ArchetypeShelf {

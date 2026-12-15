@@ -2,7 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
 import { badge, card, emojiIcon, grid, icon, row, selection, stack } from '../scene-kit/frames/blocks.js';
 import { compileBeat } from '../scene-kit/beats/compile.js';
-import type { BeatPlan, ThesisPlan } from '../scene-kit/beats/plan.js';
+import type {
+  ResolvedFrameItem,
+  ResolvedFramePlan,
+  ResolvedFrameShelf,
+  ThesisPlan,
+} from '../scene-kit/beats/plan.js';
 import type { TreeNode, TreeColor, TreeToken } from '../scene-kit/tree/schema.js';
 import type { UiThemeId } from '../scene-kit/themes.js';
 
@@ -93,12 +98,56 @@ function thesis(
   };
 }
 
+interface LegacyShelf {
+  readonly share: number;
+  readonly role: 'air' | 'thesis' | 'block';
+  readonly align?: 'start' | 'center' | 'end' | 'stretch';
+  readonly justify?: 'start' | 'center' | 'end' | 'between';
+  readonly padding?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
+  readonly block?: TreeNode;
+}
+
+interface LegacyPlan {
+  readonly thesis: ThesisPlan;
+  readonly shelves: readonly LegacyShelf[];
+}
+
+/** Fixture helper: turns the reference reel's simple shelves into a resolved free plan. */
+function resolveLegacyPlan(id: string, themeId: UiThemeId, legacy: LegacyPlan): ResolvedFramePlan {
+  const shelves: ResolvedFrameShelf[] = legacy.shelves.map((shelf, index) => {
+    const shelfId = `${id}-s${String(index)}`;
+    const layout = {
+      ...(shelf.align === undefined ? {} : { align: shelf.align }),
+      ...(shelf.justify === undefined ? {} : { justify: shelf.justify }),
+      ...(shelf.padding === undefined ? {} : { padding: shelf.padding }),
+      ...(shelf.paddingX === undefined ? {} : { paddingX: shelf.paddingX }),
+      ...(shelf.paddingY === undefined ? {} : { paddingY: shelf.paddingY }),
+    };
+    const items: ResolvedFrameItem[] = [];
+    if (shelf.role === 'thesis') {
+      items.push({ item: { id: `${shelfId}-thesis`, type: 'thesis' } });
+    } else if (shelf.role === 'block' && shelf.block !== undefined) {
+      items.push({
+        item: { id: `${shelfId}-block`, type: 'block', kind: 'panel', intent: 'fixture' },
+        node: shelf.block,
+      });
+    }
+    return {
+      shelf: { id: shelfId, share: shelf.share, flow: 'stack', ...layout },
+      items,
+    };
+  });
+  return { id, themeId, thesis: legacy.thesis, shelves };
+}
+
 function beat(
   id: string,
   themeId: UiThemeId,
-  plan: BeatPlan,
-): { id: string; themeId: UiThemeId; plan: BeatPlan } {
-  return { id, themeId, plan };
+  plan: LegacyPlan,
+): { id: string; themeId: UiThemeId; plan: ResolvedFramePlan } {
+  return { id, themeId, plan: resolveLegacyPlan(id, themeId, plan) };
 }
 
 // 1. Wide app card + corner object (America).

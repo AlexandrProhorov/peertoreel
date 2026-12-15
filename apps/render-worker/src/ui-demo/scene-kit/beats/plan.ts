@@ -1,65 +1,64 @@
-import { z } from 'zod';
-import { thesisPlanSchema } from '@peertoreel/contracts';
-import { spacingSchema, treeNodeSchema } from '../tree/schema.js';
+import {
+  framePlanSchema,
+  thesisLineSchema,
+  thesisPlanSchema,
+  thesisSegmentSchema,
+  type FrameBlockItem,
+  type FrameDecorItem,
+  type FrameItem,
+  type FramePlan,
+  type FrameRelationItem,
+  type FrameShelf,
+  type FrameThesisItem,
+} from '@peertoreel/contracts';
+import type { TreeNode } from '../tree/schema.js';
 
 /**
- * A beat plan is the vertical architecture of one frame: a thesis and a list of
- * shelves that split the frame by proportion. The plan never names coordinates
- * or colours; the compiler turns it into the layout tree. Plan-level schemas
- * live in `@peertoreel/contracts`; the block tree stays renderer-internal.
+ * A frame plan is the vertical and horizontal architecture of one frame:
+ * shelves split the frame by proportion, each shelf holds up to three items
+ * (thesis, block, relation call or decor). The plan never names coordinates or
+ * colours; the compiler turns the resolved plan into the layout tree.
+ * Plan-level schemas live in `@peertoreel/contracts`; resolved nodes stay
+ * renderer-internal.
  */
 
-export { thesisLineSchema, thesisPlanSchema, thesisSegmentSchema } from '@peertoreel/contracts';
-export type { ThesisLine, ThesisPlan } from '@peertoreel/contracts';
+export {
+  framePlanSchema,
+  thesisLineSchema,
+  thesisPlanSchema,
+  thesisSegmentSchema,
+};
+export type {
+  FrameBlockItem,
+  FrameDecorItem,
+  FrameItem,
+  FramePlan,
+  FrameRelationItem,
+  FrameShelf,
+  FrameThesisItem,
+  ThesisLine,
+  ThesisPlan,
+} from '@peertoreel/contracts';
 
-export const shelfRoleSchema = z.enum(['thesis', 'air', 'block']);
+/** A block or relation item after the detailer supplied its tree. */
+export interface ResolvedNodeItem<T extends FrameItem = FrameItem> {
+  readonly item: T;
+  readonly node: TreeNode;
+}
 
-export const shelfSchema = z
-  .object({
-    /** Share of the vertical space; shelf heights are proportional to shares. */
-    share: z.number().min(0.05).max(10),
-    role: shelfRoleSchema,
-    /** Cross-axis alignment inside a column shelf (horizontal). */
-    align: z.enum(['start', 'center', 'end', 'stretch']).optional(),
-    /** Main-axis alignment inside a column shelf (vertical). */
-    justify: z.enum(['start', 'center', 'end', 'between']).optional(),
-    padding: spacingSchema.optional(),
-    paddingX: spacingSchema.optional(),
-    paddingY: spacingSchema.optional(),
-    block: treeNodeSchema.optional(),
-  })
-  .superRefine((shelf, context) => {
-    if (shelf.role === 'block' && shelf.block === undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['block'],
-        message: 'a block shelf needs a block',
-      });
-    }
-    if (shelf.role !== 'block' && shelf.block !== undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: ['block'],
-        message: `a ${shelf.role} shelf does not take a block`,
-      });
-    }
-  });
+export type ResolvedFrameItem =
+  | { readonly item: FrameThesisItem }
+  | { readonly item: FrameDecorItem }
+  | ResolvedNodeItem<FrameBlockItem | FrameRelationItem>;
 
-export const beatPlanSchema = z
-  .object({
-    thesis: thesisPlanSchema,
-    shelves: z.array(shelfSchema).min(2).max(9),
-  })
-  .superRefine((plan, context) => {
-    const thesisShelves = plan.shelves.filter((shelf) => shelf.role === 'thesis');
-    if (thesisShelves.length !== 1) {
-      context.addIssue({
-        code: 'custom',
-        path: ['shelves'],
-        message: `a beat plan needs exactly one thesis shelf, got ${String(thesisShelves.length)}`,
-      });
-    }
-  });
+export interface ResolvedFrameShelf {
+  readonly shelf: Omit<FrameShelf, 'items'>;
+  readonly items: readonly ResolvedFrameItem[];
+}
 
-export type ShelfPlan = z.infer<typeof shelfSchema>;
-export type BeatPlan = z.infer<typeof beatPlanSchema>;
+export interface ResolvedFramePlan {
+  readonly id: string;
+  readonly themeId: FramePlan['themeId'];
+  readonly thesis: FramePlan['thesis'];
+  readonly shelves: readonly ResolvedFrameShelf[];
+}

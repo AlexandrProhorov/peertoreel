@@ -1,6 +1,7 @@
 import { comparison } from './comparison.js';
 import { dialogue } from './dialogue.js';
 import { hierarchy } from './hierarchy.js';
+import { orbit } from './orbit.js';
 import { quantity } from './quantity.js';
 import { sequence } from './sequence.js';
 import { set } from './set.js';
@@ -19,6 +20,7 @@ import { RELATION_UNIT, UNIT_STYLES, type UnitScale, type UnitStyle } from '../t
  */
 
 export const RELATIONS = {
+  orbit,
   set,
   sequence,
   hierarchy,

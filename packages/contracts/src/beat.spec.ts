@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  architectFillSchema,
-  architectPlanSchema,
   beatBriefSchema,
   criticSchema,
+  framePlanSchema,
   seriesBriefSchema,
   thesisPlanSchema,
   topicBriefSchema,
 } from './beat.js';
+
+const thesis = { lines: [{ segments: [{ text: 'тест' }] }] };
 
 describe('beat contracts', () => {
   it('gives topic briefs sane defaults and requires raw facts', () => {
@@ -32,7 +33,7 @@ describe('beat contracts', () => {
     ).toBe(false);
   });
 
-  it('parses a series brief and applies beat defaults', () => {
+  it('parses a series brief and validates beat facts', () => {
     const parsed = seriesBriefSchema.parse({
       id: 'series',
       title: 'Серия',
@@ -48,42 +49,68 @@ describe('beat contracts', () => {
     expect(beatBriefSchema.safeParse({ id: 'b', thesis: 't', object: 'o', facts: [] }).success).toBe(false);
   });
 
-  it('validates architect fills and plans', () => {
-    const fill = architectFillSchema.parse({
-      archetypeId: 'table',
-      themeId: 'studio-dark',
-      thesis: { lines: [{ segments: [{ text: 'тест' }] }] },
-      intents: { '3': 'таблица' },
-    });
-    expect(fill.intents['3']).toBe('таблица');
-
-    const plan = architectPlanSchema.parse({
+  it('accepts a free frame plan with shelves, blocks, relations and decor', () => {
+    const plan = framePlanSchema.parse({
       id: 'demo',
       themeId: 'studio-dark',
-      thesis: { lines: [{ segments: [{ text: 'тест' }] }] },
+      thesis,
       shelves: [
-        { share: 0.2, role: 'air' },
-        { share: 0.1, role: 'thesis' },
-        { share: 0.2, role: 'air' },
-        { share: 0.3, role: 'block', kind: 'panel', intent: 'карточка', align: 'stretch', paddingX: 32, paddingY: 0 },
-        { share: 0.2, role: 'air' },
+        {
+          id: 'head',
+          share: 0.2,
+          items: [
+            { id: 'title', type: 'thesis' },
+            { id: 'cards', type: 'block', kind: 'cards', intent: 'две карточки', count: 2 },
+          ],
+        },
+        {
+          id: 'side',
+          share: 0.8,
+          flow: 'row',
+          items: [
+            { id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три луча' },
+            { id: 'pill', type: 'decor', shape: 'pill', text: 'new' },
+          ],
+        },
       ],
     });
-    expect(plan.shelves).toHaveLength(5);
-    expect(
-      architectPlanSchema.safeParse({
-        id: 'bad',
-        themeId: 'studio-dark',
-        thesis: { lines: [{ segments: [{ text: 'тест' }] }] },
-        shelves: [
-          { share: 0.5, role: 'thesis' },
-          { share: 0.5, role: 'block', kind: 'panel', intent: 'x' },
-        ],
-      }).success,
-    ).toBe(false);
+
+    expect(plan.shelves[1]?.flow).toBe('row');
+    expect(plan.shelves[0]?.items).toHaveLength(2);
   });
 
-  it('requires issues for a revise critic verdict', () => {
+  it('rejects bad counts, repeated ids, missing thesis and missing content', () => {
+    const parse = (shelves: unknown[]) => framePlanSchema.safeParse({ id: 'demo', themeId: 'studio-dark', thesis, shelves });
+
+    expect(
+      parse([
+        {
+          id: 'one',
+          share: 1,
+          items: [
+            { id: 'title', type: 'thesis' },
+            { id: 'b', type: 'block', kind: 'cards', intent: 'x', count: 6 },
+          ],
+        },
+      ]).success,
+    ).toBe(false);
+    expect(
+      parse([
+        {
+          id: 'one',
+          share: 1,
+          items: [
+            { id: 'title', type: 'thesis' },
+            { id: 'title', type: 'decor', shape: 'rule' },
+          ],
+        },
+      ]).success,
+    ).toBe(false);
+    expect(parse([{ id: 'one', share: 1, items: [{ id: 'title', type: 'thesis' }] }]).success).toBe(false);
+    expect(parse([{ id: 'one', share: 1, items: [] }]).success).toBe(false);
+  });
+
+  it('requires issues when the critic asks for a revision', () => {
     expect(criticSchema.safeParse({ verdict: 'accept', issues: [] }).success).toBe(true);
     expect(criticSchema.safeParse({ verdict: 'revise', issues: [] }).success).toBe(false);
     expect(
