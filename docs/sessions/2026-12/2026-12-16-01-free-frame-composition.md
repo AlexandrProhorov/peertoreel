@@ -85,8 +85,14 @@
   selection), перенос длинных selection в узкой колонке + правило промпта, поля 32 px
   у thesis-плашки (`THESIS_FILL=0.85`), центрированный `orbit` без пустой левой
   колонки и растянутых карточек, компактная карусель в фикстуре, запрет row-элементов
-  с долей <34 % в проверке плана. Темы `delivery-fees`/`job-offer` перепрогнаны с seed 11:
-  Critic accept, `uniqueSignatures` 5/5, `ui:lint 0`; все рендеры в `out/render`.
+  с долей <34 % в проверке плана.
+- Возвращено правило **3/10/3** и мёртвые зоны платформы: `FramePlan` теперь
+  `header` / `body.shelves` / `footer`; Builder резервирует верх 160 px и низ 300 px,
+  считает доли полос 3:10:3 (тезис в header, свободные полки в body, обязательный
+  непустой footer), центрирует содержимое полок, а `fitThesis` учитывает высоту header.
+  Темы `spam-calls`, `delivery-fees`, `job-offer` перепрогнаны с seed 11 на новом
+  контракте: Critic accept, `uniqueSignatures` 5/5, `ui:lint 0`; 9 эталонов и
+  `lab-beat-free` также `ui:lint 0`; все рендеры в `out/render`.
 
 ## Не проверено
 

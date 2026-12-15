@@ -42,27 +42,18 @@ function cardNode(label: string, value: string): TreeNode {
 }
 
 function sidePlan(id: string, side: 'start' | 'end'): { plan: FramePlan; fill: DetailerFill } {
-  const reverse = side === 'end';
-  const panel = { id: 'panel', type: 'block' as const, kind: 'panel' as const, intent: 'карточка', share: 1.4 };
-  const anchor = { id: 'anchor', type: 'block' as const, kind: 'anchor' as const, count: 1, intent: 'объект', share: 0.6, align: side };
+  const panel = { id: 'panel', type: 'block' as const, kind: 'panel' as const, intent: 'карточка' };
+  const anchor = { id: 'anchor', type: 'block' as const, kind: 'anchor' as const, count: 1, intent: 'объект', align: side };
   return {
     plan: framePlanSchema.parse({
       id,
       themeId: 'studio-light',
       thesis,
-      shelves: [
-        { id: 'title', share: 0.15, items: [{ id: 'thesis', type: 'thesis' }] },
-        {
-          id: 'body',
-          share: 0.35,
-          flow: 'row',
-          gap: 24,
-          paddingX: 32,
-          align: 'stretch',
-          items: reverse ? [panel, anchor] : [anchor, panel],
-        },
-        { id: 'air', share: 0.5, items: [] },
-      ],
+      header: { items: [{ id: 'thesis', type: 'thesis' }] },
+      body: {
+        shelves: [{ id: 'body', share: 1, items: [panel] }],
+      },
+      footer: { items: [anchor] },
     }),
     fill: {
       blocks: {
@@ -79,16 +70,17 @@ const carouselPlan: { plan: FramePlan; fill: DetailerFill } = {
     id: 'carousel-4',
     themeId: 'studio-dark',
     thesis,
-    shelves: [
-      { id: 'title', share: 0.15, items: [{ id: 'thesis', type: 'thesis' }] },
-      {
-        id: 'body',
-        share: 0.35,
-        paddingX: 32,
-        items: [{ id: 'cards', type: 'block', kind: 'cards', count: 4, intent: 'четыре карточки' }],
-      },
-      { id: 'air', share: 0.5, items: [] },
-    ],
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'body',
+          share: 1,
+          items: [{ id: 'cards', type: 'block', kind: 'cards', count: 4, intent: 'четыре карточки' }],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'footer-pill', type: 'decor', shape: 'pill', text: '4 карточки' }] },
   }),
   fill: {
     blocks: {
@@ -111,16 +103,17 @@ const orbitPlan: { plan: FramePlan; fill: DetailerFill } = {
     id: 'orbit',
     themeId: 'studio-dark',
     thesis,
-    shelves: [
-      { id: 'title', share: 0.2, items: [{ id: 'thesis', type: 'thesis' }] },
-      {
-        id: 'ring',
-        share: 0.8,
-        paddingX: 32,
-        paddingY: 24,
-        items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три спутника' }],
-      },
-    ],
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'ring',
+          share: 1,
+          items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три спутника' }],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'footer-pill', type: 'decor', shape: 'pill', text: '4 звонка' }] },
   }),
   fill: {
     blocks: {},

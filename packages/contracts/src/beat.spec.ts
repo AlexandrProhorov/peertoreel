@@ -19,7 +19,7 @@ describe('beat contracts', () => {
     expect(topicBriefSchema.safeParse({ id: 't', title: 'Тема', facts: ['раз'] }).success).toBe(false);
   });
 
-  it('limits a thesis line to 28 characters and fills plate defaults', () => {
+  it('limits a thesis line to 36 characters and fills plate defaults', () => {
     const parsed = thesisPlanSchema.parse({
       lines: [{ segments: [{ text: 'В' }, { text: 'Америке', accent: true }] }],
     });
@@ -28,8 +28,9 @@ describe('beat contracts', () => {
     expect(parsed.plate).toBe('none');
     expect(parsed.lines[0]?.plate).toBe('none');
     expect(
-      thesisPlanSchema.safeParse({ lines: [{ segments: [{ text: 'эта строка явно длиннее двадцати восьми' }] }] })
-        .success,
+      thesisPlanSchema.safeParse({
+        lines: [{ segments: [{ text: 'эта строка явно длиннее тридцати шести знаков!' }] }],
+      }).success,
     ).toBe(false);
   });
 
@@ -49,65 +50,97 @@ describe('beat contracts', () => {
     expect(beatBriefSchema.safeParse({ id: 'b', thesis: 't', object: 'o', facts: [] }).success).toBe(false);
   });
 
-  it('accepts a free frame plan with shelves, blocks, relations and decor', () => {
-    const plan = framePlanSchema.parse({
-      id: 'demo',
-      themeId: 'studio-dark',
-      thesis,
+  const basePlan = {
+    id: 'demo',
+    themeId: 'studio-dark',
+    thesis,
+    header: { items: [{ id: 'title', type: 'thesis' }] },
+    body: {
       shelves: [
         {
-          id: 'head',
-          share: 0.2,
-          items: [
-            { id: 'title', type: 'thesis' },
-            { id: 'cards', type: 'block', kind: 'cards', intent: 'две карточки', count: 2 },
-          ],
-        },
-        {
-          id: 'side',
-          share: 0.8,
-          flow: 'row',
-          items: [
-            { id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три луча' },
-            { id: 'pill', type: 'decor', shape: 'pill', text: 'new' },
-          ],
+          id: 'main',
+          share: 1,
+          items: [{ id: 'cards', type: 'block', kind: 'cards', intent: 'две карточки', count: 2 }],
         },
       ],
+    },
+    footer: { items: [{ id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект' }] },
+  };
+
+  it('accepts a free frame plan inside the 3/10/3 bands', () => {
+    const plan = framePlanSchema.parse({
+      ...basePlan,
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1.4,
+            flow: 'row',
+            items: [
+              { id: 'panel', type: 'block', kind: 'panel', intent: 'карточка', share: 1.2 },
+              { id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три луча', share: 0.8 },
+            ],
+          },
+        ],
+      },
+      footer: {
+        flow: 'row',
+        justify: 'between',
+        items: [
+          { id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект слева' },
+          { id: 'pill', type: 'decor', shape: 'pill', text: 'new' },
+        ],
+      },
     });
 
-    expect(plan.shelves[1]?.flow).toBe('row');
-    expect(plan.shelves[0]?.items).toHaveLength(2);
+    expect(plan.body.shelves[0]?.flow).toBe('row');
+    expect(plan.footer.items).toHaveLength(2);
   });
 
-  it('rejects bad counts, repeated ids, missing thesis and missing content', () => {
-    const parse = (shelves: unknown[]) => framePlanSchema.safeParse({ id: 'demo', themeId: 'studio-dark', thesis, shelves });
+  it('rejects bad counts, repeated ids, missing thesis and misplaced bands', () => {
+    const parse = (patch: Record<string, unknown>) => framePlanSchema.safeParse({ ...basePlan, ...patch });
 
     expect(
-      parse([
-        {
-          id: 'one',
-          share: 1,
-          items: [
-            { id: 'title', type: 'thesis' },
-            { id: 'b', type: 'block', kind: 'cards', intent: 'x', count: 6 },
+      parse({
+        body: {
+          shelves: [
+            {
+              id: 'main',
+              share: 1,
+              items: [{ id: 'b', type: 'block', kind: 'cards', intent: 'x', count: 6 }],
+            },
           ],
         },
-      ]).success,
+      }).success,
     ).toBe(false);
     expect(
-      parse([
-        {
-          id: 'one',
-          share: 1,
-          items: [
-            { id: 'title', type: 'thesis' },
-            { id: 'title', type: 'decor', shape: 'rule' },
+      parse({
+        body: {
+          shelves: [
+            {
+              id: 'main',
+              share: 1,
+              items: [
+                { id: 'cards', type: 'block', kind: 'panel', intent: 'x' },
+                { id: 'cards', type: 'decor', shape: 'rule' },
+              ],
+            },
           ],
         },
-      ]).success,
+      }).success,
     ).toBe(false);
-    expect(parse([{ id: 'one', share: 1, items: [{ id: 'title', type: 'thesis' }] }]).success).toBe(false);
-    expect(parse([{ id: 'one', share: 1, items: [] }]).success).toBe(false);
+    expect(
+      parse({
+        header: { items: [{ id: 'cards', type: 'block', kind: 'panel', intent: 'x' }] },
+        body: { shelves: [{ id: 'main', share: 1, items: [] }] },
+      }).success,
+    ).toBe(false);
+    expect(
+      parse({
+        header: { items: [] },
+        body: { shelves: [{ id: 'main', share: 1, items: [{ id: 'title', type: 'thesis' }] }] },
+      }).success,
+    ).toBe(false);
   });
 
   it('requires issues when the critic asks for a revision', () => {

@@ -23,36 +23,41 @@ function plan(overrides: Partial<FramePlan> = {}): FramePlan {
     id: 'demo',
     themeId: 'studio-dark',
     thesis,
-    shelves: [
-      { id: 'title', share: 0.2, items: [{ id: 'thesis', type: 'thesis' }] },
-      {
-        id: 'body',
-        share: 0.5,
-        flow: 'row',
-        items: [
-          { id: 'panel', type: 'block', kind: 'panel', intent: 'карточка', share: 1.4 },
-          { id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект слева', share: 0.6, align: 'start' },
-        ],
-      },
-      { id: 'air', share: 0.3, items: [] },
-    ],
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'main',
+          share: 1,
+          flow: 'row',
+          items: [
+            { id: 'panel', type: 'block', kind: 'panel', intent: 'карточка', share: 1.4 },
+            { id: 'list', type: 'block', kind: 'list', count: 3, intent: 'список', share: 0.6 },
+          ],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект', align: 'start' }] },
     ...overrides,
   });
 }
 
-function orbitPlan(themeId: FramePlan['themeId'] = 'studio-dark'): FramePlan {
+function orbitPlan(): FramePlan {
   return framePlanSchema.parse({
     id: 'orbit',
-    themeId,
+    themeId: 'studio-dark',
     thesis,
-    shelves: [
-      { id: 'title', share: 0.2, items: [{ id: 'thesis', type: 'thesis' }, { id: 'rule', type: 'decor', shape: 'rule' }] },
-      {
-        id: 'ring',
-        share: 0.8,
-        items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'четыре спутника' }],
-      },
-    ],
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'ring',
+          share: 1,
+          items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три спутника' }],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: '4 звонка' }] },
   });
 }
 
@@ -66,27 +71,44 @@ const orbitSlots = {
 };
 
 describe('free frame plan assembly', () => {
-  it('merges blocks by item id and compiles a deterministic tree', () => {
-    const resolved = assembleFramePlan(plan(), { blocks: { panel: block, obj: block }, relations: {} });
+  it('merges blocks by item id, compiles deterministically and keeps the 3/10/3 skeleton', () => {
+    const resolved = assembleFramePlan(plan(), { blocks: { panel: block, list: block, obj: block }, relations: {} });
     const compiled = compileBeat(resolved);
+    const root = compiled.tree;
 
     expect(treeIssues(compiled.tree)).toEqual([]);
     expect(treeNodeSchema.safeParse(compiled.tree).success).toBe(true);
     expect(JSON.stringify(compileBeat(resolved).tree)).toBe(JSON.stringify(compiled.tree));
-    expect(compiled.shelves.map((shelf) => shelf.id)).toEqual(['title', 'body', 'air']);
     expect(frameSignature(plan())).toBe(compiled.signature);
-    const root = compiled.tree;
     if (root.type !== 'stack') throw new Error('root is not a stack');
-    const body = root.children[1];
-    expect(body?.type === 'stack' ? body.paddingX : undefined).toBe(32);
+    expect(root.children).toHaveLength(5);
+    expect(root.children.map((child) => (child.type === 'stack' ? child.share : undefined))).toHaveLength(5);
+    const body = root.children[2];
+    if (body?.type !== 'stack') throw new Error('body is not a stack');
+    const shelf = body.children[0];
+    expect(shelf?.type === 'stack' ? shelf.paddingX : undefined).toBe(32);
+  });
+
+  it('keeps both item shares in a row shelf', () => {
+    const resolved = assembleFramePlan(plan(), { blocks: { panel: block, list: block, obj: block }, relations: {} });
+    const root = compileBeat(resolved).tree;
+    if (root.type !== 'stack') throw new Error('root is not a stack');
+    const body = root.children[2];
+    if (body?.type !== 'stack') throw new Error('body is not a stack');
+    const shelf = body.children[0];
+    if (shelf?.type !== 'stack') throw new Error('shelf is not a stack');
+    const row = shelf.children[0];
+    if (row?.type !== 'row') throw new Error('shelf content is not a row');
+    expect(row.children.map((child) => (child.type === 'stack' ? child.share : undefined))).toEqual([1.4, 0.6]);
+    expect(row.children.every((child) => child.type === 'stack' && child.width === undefined)).toBe(true);
   });
 
   it('fails loudly on missing, extra or invalid content', () => {
-    expect(() => assembleFramePlan(plan(), { blocks: { panel: block }, relations: {} })).toThrow(
+    expect(() => assembleFramePlan(plan(), { blocks: { panel: block, list: block }, relations: {} })).toThrow(
       BeatAssemblyError,
     );
     expect(() =>
-      assembleFramePlan(plan(), { blocks: { panel: block, obj: block, extra: block }, relations: {} }),
+      assembleFramePlan(plan(), { blocks: { panel: block, list: block, obj: block, extra: block }, relations: {} }),
     ).toThrow(BeatAssemblyError);
     expect(() =>
       assembleFramePlan(orbitPlan(), { blocks: {}, relations: { orbit: { center: { value: '1', label: 'x' }, items: [] } } }),
@@ -102,62 +124,51 @@ describe('free frame plan assembly', () => {
     expect(JSON.stringify(compiled.tree)).toContain('"role":"value"');
   });
 
-  it('supports a left, right or centre anchor and arbitrary shelf order', () => {
-    const left = assembleFramePlan(plan(), { blocks: { panel: block, obj: block }, relations: {} });
+  it('supports left/right anchor in the footer and differs by signature', () => {
+    const left = assembleFramePlan(plan(), { blocks: { panel: block, list: block, obj: block }, relations: {} });
     const right = assembleFramePlan(
       plan({
-        shelves: [
-          { id: 'title', share: 0.2, flow: 'stack', items: [{ id: 'thesis', type: 'thesis' }] },
-          {
-            id: 'body',
-            share: 0.5,
-            flow: 'row',
-            items: [
-              { id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект справа', share: 0.6, align: 'end' },
-              { id: 'panel', type: 'block', kind: 'panel', intent: 'карточка', share: 1.4 },
-            ],
-          },
-          { id: 'air', share: 0.3, flow: 'stack', items: [] },
-        ],
+        footer: {
+          flow: 'stack',
+          items: [{ id: 'obj', type: 'block', kind: 'anchor', count: 1, intent: 'объект', align: 'end' }],
+        },
       }),
-      { blocks: { panel: block, obj: block }, relations: {} },
+      { blocks: { panel: block, list: block, obj: block }, relations: {} },
     );
 
     expect(macroSignature(left)).not.toBe(macroSignature(right));
     expect(JSON.stringify(compileBeat(right).tree)).toContain('"align":"end"');
   });
 
-  it('normalizes shelf shares and warns about degenerate composition', () => {
+  it('normalizes body shares and requires a footer', () => {
     const heavy = framePlanSchema.parse({
       ...plan(),
-      shelves: [
-        { id: 'title', share: 2, flow: 'stack', items: [{ id: 'thesis', type: 'thesis' }] },
-        { id: 'body', share: 6, flow: 'stack', items: [{ id: 'panel', type: 'block', kind: 'panel', intent: 'x' }] },
-      ],
+      body: {
+        shelves: [
+          { id: 'a', share: 3, flow: 'stack', items: [{ id: 'panel', type: 'block', kind: 'panel', intent: 'x' }] },
+          { id: 'b', share: 1, flow: 'stack', items: [{ id: 'list', type: 'block', kind: 'list', intent: 'y' }] },
+        ],
+      },
     });
     const normalized = normalizeFramePlan(heavy);
 
     expect(normalized.repairs).toHaveLength(1);
-    expect(normalized.plan.shelves[0]?.share).toBeCloseTo(0.25);
-    expect(checkFramePlan(heavy).map((issue) => issue.rule)).toContain('air');
+    expect(normalized.plan.body.shelves[0]?.share).toBeCloseTo(0.75);
+    expect(checkFramePlan(plan({ footer: { flow: 'stack', items: [] } })).map((issue) => issue.rule)).toContain('footer');
   });
 
-  it('accepts decor and 2–5 cards in the plan contract', () => {
+  it('accepts 2–5 cards in the plan contract', () => {
     const parsed = framePlanSchema.safeParse({
-      id: 'cards',
-      themeId: 'studio-light',
-      thesis,
-      shelves: [
-        { id: 'title', share: 0.2, items: [{ id: 'thesis', type: 'thesis' }] },
-        {
-          id: 'body',
-          share: 0.8,
-          items: [
-            { id: 'cards', type: 'block', kind: 'cards', intent: 'пять карточек', count: 5 },
-            { id: 'pill', type: 'decor', shape: 'pill', text: 'new' },
-          ],
-        },
-      ],
+      ...plan(),
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [{ id: 'cards', type: 'block', kind: 'cards', intent: 'пять карточек', count: 5 }],
+          },
+        ],
+      },
     });
 
     expect(parsed.success).toBe(true);

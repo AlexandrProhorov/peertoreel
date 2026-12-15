@@ -33,11 +33,11 @@ export const thesisLineSchema = z
   })
   .superRefine((line, context) => {
     const length = line.segments.reduce((sum, segment) => sum + segment.text.length, 0);
-    if (length > 28) {
+    if (length > 36) {
       context.addIssue({
         code: 'custom',
         path: ['segments'],
-        message: `thesis line is limited to 28 characters, got ${String(length)}`,
+        message: `thesis line is limited to 36 characters, got ${String(length)}`,
       });
     }
   });
@@ -170,6 +170,7 @@ export const frameItemSchema = z.discriminatedUnion('type', [
   frameDecorItemSchema,
 ]);
 
+/** A free shelf inside the body band: items flow vertically or side by side. */
 export const frameShelfSchema = z.object({
   id: slugSchema,
   share: shareSchema,
@@ -184,42 +185,86 @@ export const frameShelfSchema = z.object({
   paddingY: frameSpacingSchema.optional(),
 });
 
+/** Header/footer band: the frame keeps the 3/10/3 vertical weights around them. */
+export const frameBandSchema = z.object({
+  flow: z.enum(['stack', 'row']).default('stack'),
+  items: z.array(frameItemSchema).max(3).default([]),
+  gap: frameSpacingSchema.optional(),
+  align: alignSchema.optional(),
+  justify: justifySchema.optional(),
+  padding: frameSpacingSchema.optional(),
+  paddingX: frameSpacingSchema.optional(),
+  paddingY: frameSpacingSchema.optional(),
+});
+
+/**
+ * Free frame composition inside the fixed 3/10/3 frame skeleton:
+ * - header (weight 3) holds the thesis and optional decor;
+ * - body (weight 10) is the free area: 1–4 shelves with arbitrary order/shares;
+ * - footer (weight 3) holds an anchor, summary, caption or decor and is never
+ *   inside the top-only zone.
+ */
 export const framePlanSchema = z
   .object({
     id: slugSchema.max(64),
     themeId: z.enum(BEAT_THEME_IDS),
     thesis: thesisPlanSchema,
-    shelves: z.array(frameShelfSchema).min(1).max(9),
+    header: frameBandSchema,
+    body: z.object({
+      shelves: z.array(frameShelfSchema).min(1).max(4),
+    }),
+    footer: frameBandSchema,
   })
   .superRefine((plan, context) => {
     const ids = new Set<string>();
-    const items = plan.shelves.flatMap((shelf, shelfIndex) =>
-      shelf.items.map((item) => ({ item, shelfIndex })),
-    );
-    for (const { item } of items) {
+    const headerItems = plan.header.items;
+    const bodyItems = plan.body.shelves.flatMap((shelf) => shelf.items);
+    const footerItems = plan.footer.items;
+    const allItems = [...headerItems, ...bodyItems, ...footerItems];
+    for (const item of allItems) {
       if (ids.has(item.id)) {
         context.addIssue({
           code: 'custom',
-          path: ['shelves'],
+          path: ['header'],
           message: `item id "${item.id}" is repeated`,
         });
       }
       ids.add(item.id);
     }
-    const theses = items.filter(({ item }) => item.type === 'thesis');
+    const theses = allItems.filter((item) => item.type === 'thesis');
     if (theses.length !== 1) {
       context.addIssue({
         code: 'custom',
-        path: ['shelves'],
+        path: ['header'],
         message: `a frame plan needs exactly one thesis item, got ${String(theses.length)}`,
       });
     }
-    const content = items.filter(({ item }) => item.type === 'block' || item.type === 'relation');
-    if (content.length === 0) {
+    if (!headerItems.some((item) => item.type === 'thesis')) {
       context.addIssue({
         code: 'custom',
-        path: ['shelves'],
-        message: 'a frame plan needs at least one block or relation item',
+        path: ['header'],
+        message: 'the thesis item belongs to the header band',
+      });
+    }
+    if ([...bodyItems, ...footerItems].some((item) => item.type === 'thesis')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['body'],
+        message: 'thesis is only allowed in the header band',
+      });
+    }
+    if (headerItems.some((item) => item.type !== 'thesis' && item.type !== 'decor')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['header'],
+        message: 'the header band takes only thesis and decor items',
+      });
+    }
+    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['body'],
+        message: 'the body band needs at least one block or relation item',
       });
     }
   });
@@ -230,6 +275,7 @@ export type FrameRelationItem = z.infer<typeof frameRelationItemSchema>;
 export type FrameDecorItem = z.infer<typeof frameDecorItemSchema>;
 export type FrameItem = z.infer<typeof frameItemSchema>;
 export type FrameShelf = z.infer<typeof frameShelfSchema>;
+export type FrameBand = z.infer<typeof frameBandSchema>;
 export type FramePlan = z.infer<typeof framePlanSchema>;
 
 export const beatBriefSchema = z.object({

@@ -46,7 +46,7 @@ export async function runArchitectStage(
   const usage = emptyUsage();
   let problems = '';
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
     const user =
       problems.length === 0
         ? userBase

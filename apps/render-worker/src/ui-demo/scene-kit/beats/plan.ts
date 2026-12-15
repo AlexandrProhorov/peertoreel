@@ -1,34 +1,39 @@
 import {
   framePlanSchema,
+  frameShelfSchema,
   thesisLineSchema,
   thesisPlanSchema,
   thesisSegmentSchema,
-  type FrameBlockItem,
-  type FrameDecorItem,
-  type FrameItem,
-  type FramePlan,
-  type FrameRelationItem,
-  type FrameShelf,
-  type FrameThesisItem,
+} from '@peertoreel/contracts';
+import type {
+  FrameBand,
+  FrameBlockItem,
+  FrameDecorItem,
+  FrameItem,
+  FramePlan,
+  FrameRelationItem,
+  FrameShelf,
+  FrameThesisItem,
 } from '@peertoreel/contracts';
 import type { TreeNode } from '../tree/schema.js';
 
 /**
- * A frame plan is the vertical and horizontal architecture of one frame:
- * shelves split the frame by proportion, each shelf holds up to three items
- * (thesis, block, relation call or decor). The plan never names coordinates or
- * colours; the compiler turns the resolved plan into the layout tree.
- * Plan-level schemas live in `@peertoreel/contracts`; resolved nodes stay
- * renderer-internal.
+ * A frame plan is the vertical architecture of one frame inside the fixed
+ * 3/10/3 bands: header (thesis + optional decor), free body shelves, footer
+ * (anchor/summary/decor). The plan never names coordinates or colours; the
+ * compiler turns the resolved plan into the layout tree. Plan-level schemas
+ * live in `@peertoreel/contracts`; resolved nodes stay renderer-internal.
  */
 
 export {
   framePlanSchema,
+  frameShelfSchema,
   thesisLineSchema,
   thesisPlanSchema,
   thesisSegmentSchema,
 };
 export type {
+  FrameBand,
   FrameBlockItem,
   FrameDecorItem,
   FrameItem,
@@ -56,9 +61,16 @@ export interface ResolvedFrameShelf {
   readonly items: readonly ResolvedFrameItem[];
 }
 
+export interface ResolvedFrameBand {
+  readonly band: Omit<FrameBand, 'items'>;
+  readonly items: readonly ResolvedFrameItem[];
+}
+
 export interface ResolvedFramePlan {
   readonly id: string;
   readonly themeId: FramePlan['themeId'];
   readonly thesis: FramePlan['thesis'];
-  readonly shelves: readonly ResolvedFrameShelf[];
+  readonly header: ResolvedFrameBand;
+  readonly body: readonly ResolvedFrameShelf[];
+  readonly footer: ResolvedFrameBand;
 }

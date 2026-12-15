@@ -1,10 +1,12 @@
-import { CANVAS } from '../platform.js';
+import { CANVAS, PLATFORM_OVERLAY } from '../platform.js';
 import { badge, card, line, row, spacer, stack, text } from '../frames/blocks.js';
 import type { TreeNode, TreeToken } from '../tree/schema.js';
 import { TYPE_SCALE } from '../typography.js';
 import type {
+  FrameBand,
   FrameItem,
   FramePlan,
+  ResolvedFrameBand,
   ResolvedFrameItem,
   ResolvedFramePlan,
   ResolvedFrameShelf,
@@ -15,17 +17,24 @@ import type {
 /**
  * The frame compiler: resolved free plan -> tree.
  *
- * It owns three decisions the frame vocabulary cannot make for itself:
- * - thesis size is fitted to the frame width instead of picked from a token;
- * - shelves take exact shares of the frame height (`share` on layout nodes);
- * - a thesis may be painted as an accent plate (the lime pill).
- * Nothing here knows a topic; content arrives as resolved plan nodes.
+ * It owns the frame skeleton the model cannot change:
+ * - dead zones at the top and bottom (platform UI overlays);
+ * - the 3/10/3 vertical weights: header thesis, body content, footer anchor;
+ * - thesis size fitted to the frame width instead of picked from a token;
+ * - an accent thesis plate (the lime pill) with real side margins;
+ * - default horizontal padding for content shelves;
+ * - proportional shares for the free body shelves.
  */
 
 /** The thesis should fill 80–90% of the canvas width; keep a real side margin. */
 export const THESIS_FILL = 0.85;
 export const THESIS_TOKENS: readonly TreeToken[] = ['poster', 'display', 'headline'];
 export const THESIS_SEGMENT_GAP = 16;
+
+/** Platform dead zones: top search bar/overlay, bottom caption/description area. */
+export const FRAME_SAFE_TOP = 160;
+export const FRAME_SAFE_BOTTOM = PLATFORM_OVERLAY.bottom;
+export const FRAME_BAND_WEIGHTS = { header: 3, body: 10, footer: 3 } as const;
 
 /** Onest ExtraBold advance estimate, in em; calibrated against rendered stills. */
 const NARROW = new Set([' ', '.', ',', ':', ';', '!', '?', '·', '-', '—', '/', '«', '»', '1', 'l', 'i', 'I', '|']);
@@ -52,12 +61,18 @@ export interface ThesisFit {
   readonly maxLineWidth: number;
 }
 
-export function fitThesis(lines: readonly ThesisLine[], maxWidth: number): ThesisFit {
+export function fitThesis(
+  lines: readonly ThesisLine[],
+  maxWidth: number,
+  maxHeight = Number.POSITIVE_INFINITY,
+): ThesisFit {
   for (const token of THESIS_TOKENS) {
-    const fontSize = TYPE_SCALE[token as keyof typeof TYPE_SCALE].fontSize;
+    const scale = TYPE_SCALE[token as keyof typeof TYPE_SCALE];
+    const fontSize = scale.fontSize;
     const widths = lines.map((line) => lineWidth(line, fontSize));
     const widest = Math.max(...widths);
-    if (widest <= maxWidth) {
+    const height = lines.length * fontSize * scale.lineHeight;
+    if (widest <= maxWidth && height <= maxHeight) {
       return { token, fontSize, maxLineWidth: widest };
     }
   }
@@ -118,7 +133,7 @@ export function buildThesis(thesis: ThesisPlan, token: TreeToken): TreeNode {
   });
 }
 
-function decorNode(item: Extract<ResolvedFrameItem['item'], { type: 'decor' }>): TreeNode {
+function decorNode(item: Extract<FrameItem, { type: 'decor' }>): TreeNode {
   if (item.shape === 'rule') return line({ color: 'muted' });
   if (item.shape === 'pill') return badge(item.text ?? '', 'surface');
   return spacer();
@@ -149,19 +164,22 @@ function itemSignature(item: FrameItem): string {
 
 /** Iconic composition signature of a plan; available before the detailer runs. */
 export function frameSignature(plan: FramePlan): string {
-  return plan.shelves
+  const header = `header[${plan.header.items.map(itemSignature).join('+')}]`;
+  const body = plan.body.shelves
     .map((shelf) => `${shelf.flow}@${shelf.share.toFixed(1)}[${shelf.items.map(itemSignature).join('+')}]`)
-    .join('/');
+    .join(';');
+  const footer = `footer[${plan.footer.items.map(itemSignature).join('+')}]`;
+  return `${header}/${body}/${footer}`;
 }
 
 /** Macro signature is computed after assembly from the resolved plan. */
 export function macroSignature(plan: ResolvedFramePlan): string {
-  return plan.shelves
-    .map(
-      (shelf) =>
-        `${shelf.shelf.flow}@${shelf.shelf.share.toFixed(1)}[${shelf.items.map((item) => itemSignature(item.item)).join('+')}]`,
-    )
-    .join('/');
+  const header = `header[${plan.header.items.map((item) => itemSignature(item.item)).join('+')}]`;
+  const body = plan.body
+    .map((shelf) => `${shelf.shelf.flow}@${shelf.shelf.share.toFixed(1)}[${shelf.items.map((item) => itemSignature(item.item)).join('+')}]`)
+    .join(';');
+  const footer = `footer[${plan.footer.items.map((item) => itemSignature(item.item)).join('+')}]`;
+  return `${header}/${body}/${footer}`;
 }
 
 function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode, inRow: boolean): TreeNode {
@@ -204,57 +222,121 @@ function wrapItem(node: TreeNode, props: WrapProps, inRow: boolean): TreeNode {
   return stack([node], { ...width, ...props });
 }
 
+function bandContent(
+  band: Omit<FrameBand, 'items'>,
+  items: readonly ResolvedFrameItem[],
+  thesisNode: TreeNode,
+): TreeNode {
+  const flowRow = band.flow === 'row';
+  const nodes = items.map((item) => itemNode(item, thesisNode, flowRow));
+  if (nodes.length === 0) return spacer();
+  if (nodes.length === 1 && !flowRow) {
+    const only = nodes[0];
+    if (only !== undefined) return only;
+  }
+  return flowRow
+    ? row(nodes, {
+        gap: band.gap ?? 16,
+        width: 'fill',
+        align: 'stretch',
+      })
+    : stack(nodes, { gap: band.gap ?? 16, width: 'fill', align: 'stretch' });
+}
+
+function compileBand(
+  resolved: ResolvedFrameBand,
+  thesisNode: TreeNode,
+): TreeNode {
+  const band = resolved.band;
+  const content = bandContent(band, resolved.items, thesisNode);
+  const hasContent = resolved.items.length > 0;
+  const side =
+    band.paddingX ?? band.padding ?? (hasContent ? 32 : undefined);
+  return stack([content], {
+    width: 'fill',
+    align: band.align ?? 'stretch',
+    justify: band.justify ?? 'center',
+    ...(band.padding === undefined ? {} : { padding: band.padding }),
+    ...(side === undefined ? {} : { paddingX: side }),
+    ...(band.paddingY === undefined ? {} : { paddingY: band.paddingY }),
+  });
+}
+
 function compileShelf(shelf: ResolvedFrameShelf, thesisNode: TreeNode): TreeNode {
   const value = shelf.shelf;
-  const flowRow = value.flow === 'row';
-  const nodes = shelf.items.map((item) => itemNode(item, thesisNode, flowRow));
-  const only = nodes[0];
-  const content =
-    nodes.length === 0
-      ? spacer()
-      : nodes.length === 1 && !flowRow && only !== undefined
-        ? only
-        : flowRow
-          ? row(nodes, {
-              gap: value.gap ?? 16,
-              width: 'fill',
-              align: 'stretch',
-              grow: 1,
-            })
-          : stack(nodes, { gap: value.gap ?? 16, width: 'fill', align: 'stretch' });
-
-  const defaultSidePadding =
-    value.padding === undefined && value.paddingX === undefined && shelf.items.length > 0
-      ? { paddingX: 32 }
-      : {};
+  const content = bandContent(value, shelf.items, thesisNode);
+  const side = value.paddingX ?? value.padding ?? (shelf.items.length > 0 ? 32 : undefined);
 
   return stack([content], {
     share: value.share,
     width: 'fill',
-    ...(value.align === undefined ? {} : { align: value.align }),
-    ...(value.justify === undefined ? {} : { justify: value.justify }),
+    align: value.align ?? 'stretch',
+    justify: value.justify ?? 'center',
     ...(value.padding === undefined ? {} : { padding: value.padding }),
-    ...defaultSidePadding,
-    ...(value.paddingX === undefined ? {} : { paddingX: value.paddingX }),
+    ...(side === undefined ? {} : { paddingX: side }),
     ...(value.paddingY === undefined ? {} : { paddingY: value.paddingY }),
   });
 }
 
-export function compileBeat(input: ResolvedFramePlan): CompiledBeat {
-  const fit = fitThesis(input.thesis.lines, CANVAS.width * THESIS_FILL);
-  const thesisNode = buildThesis(input.thesis, fit.token);
-  const total = input.shelves.reduce((sum, shelf) => sum + shelf.shelf.share, 0);
+function bandShares(): { top: number; header: number; body: number; footer: number; bottom: number } {
+  const usable = CANVAS.height - FRAME_SAFE_TOP - FRAME_SAFE_BOTTOM;
+  const weightTotal = FRAME_BAND_WEIGHTS.header + FRAME_BAND_WEIGHTS.body + FRAME_BAND_WEIGHTS.footer;
+  const header = (usable * FRAME_BAND_WEIGHTS.header) / weightTotal;
+  const body = (usable * FRAME_BAND_WEIGHTS.body) / weightTotal;
+  const footer = (usable * FRAME_BAND_WEIGHTS.footer) / weightTotal;
+  return {
+    top: FRAME_SAFE_TOP / CANVAS.height,
+    header: header / CANVAS.height,
+    body: body / CANVAS.height,
+    footer: footer / CANVAS.height,
+    bottom: FRAME_SAFE_BOTTOM / CANVAS.height,
+  };
+}
 
-  let cursor = 0;
-  const shelves: CompiledShelf[] = input.shelves.map((entry) => {
-    const height = entry.shelf.share / total;
-    const compiled: CompiledShelf = { id: entry.shelf.id, top: cursor, height };
+export function compileBeat(input: ResolvedFramePlan): CompiledBeat {
+  const shares = bandShares();
+  const fit = fitThesis(input.thesis.lines, CANVAS.width * THESIS_FILL, shares.header * CANVAS.height);
+  const thesisNode = buildThesis(input.thesis, fit.token);
+  const bodyTotal = input.body.reduce((sum, shelf) => sum + shelf.shelf.share, 0) || 1;
+
+  const bodyTop = shares.top + shares.header;
+  let cursor = bodyTop;
+  const shelfInfo: CompiledShelf[] = [{ id: 'header', top: shares.top, height: shares.header }];
+  for (const entry of input.body) {
+    const height = (entry.shelf.share / bodyTotal) * shares.body;
+    shelfInfo.push({ id: entry.shelf.id, top: cursor, height });
     cursor += height;
-    return compiled;
+  }
+  shelfInfo.push({ id: 'footer', top: shares.top + shares.header + shares.body, height: shares.footer });
+
+  const normalizedBody = input.body.map((entry) => ({
+    ...entry,
+    shelf: { ...entry.shelf, share: entry.shelf.share / bodyTotal },
+  }));
+  const headerNode = stack([compileBand(input.header, thesisNode)], {
+    share: shares.header,
+    width: 'fill',
+    align: 'stretch',
+  });
+  const bodyNode = stack(normalizedBody.map((entry) => compileShelf(entry, thesisNode)), {
+    share: shares.body,
+    width: 'fill',
+    align: 'stretch',
+    gap: 16,
+  });
+  const footerNode = stack([compileBand(input.footer, thesisNode)], {
+    share: shares.footer,
+    width: 'fill',
+    align: 'stretch',
+  });
+  const top = stack([spacer()], { share: shares.top, width: 'fill' });
+  const bottom = stack([spacer()], { share: shares.bottom, width: 'fill' });
+
+  const tree = stack([top, headerNode, bodyNode, footerNode, bottom], {
+    width: 'fill',
+    grow: 1,
+    align: 'stretch',
   });
 
-  const children = input.shelves.map((shelf) => compileShelf(shelf, thesisNode));
-  const tree = stack(children, { width: 'fill', grow: 1, align: 'stretch' });
-
-  return { tree, thesis: fit, shelves, signature: macroSignature(input) };
+  return { tree, thesis: fit, shelves: shelfInfo, signature: macroSignature(input) };
 }

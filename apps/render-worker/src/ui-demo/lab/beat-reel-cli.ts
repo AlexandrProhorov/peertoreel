@@ -116,32 +116,76 @@ interface LegacyPlan {
   readonly shelves: readonly LegacyShelf[];
 }
 
-/** Fixture helper: turns the reference reel's simple shelves into a resolved free plan. */
+function isAnchorNode(node: TreeNode): boolean {
+  if (node.type === 'icon') return true;
+  if (node.type === 'row' || node.type === 'stack') {
+    return node.children.length > 0 && node.children.every(isAnchorNode);
+  }
+  return false;
+}
+
+/** Fixture helper: turns the reference reel's shelves into the 3/10/3 resolved plan. */
 function resolveLegacyPlan(id: string, themeId: UiThemeId, legacy: LegacyPlan): ResolvedFramePlan {
-  const shelves: ResolvedFrameShelf[] = legacy.shelves.map((shelf, index) => {
+  const bodyShelves: ResolvedFrameShelf[] = [];
+  const footerItems: ResolvedFrameItem[] = [];
+  let headerThesis: ResolvedFrameItem | undefined;
+
+  legacy.shelves.forEach((shelf, index) => {
     const shelfId = `${id}-s${String(index)}`;
-    const layout = {
-      ...(shelf.align === undefined ? {} : { align: shelf.align }),
-      ...(shelf.justify === undefined ? {} : { justify: shelf.justify }),
-      ...(shelf.padding === undefined ? {} : { padding: shelf.padding }),
-      ...(shelf.paddingX === undefined ? {} : { paddingX: shelf.paddingX }),
-      ...(shelf.paddingY === undefined ? {} : { paddingY: shelf.paddingY }),
-    };
-    const items: ResolvedFrameItem[] = [];
     if (shelf.role === 'thesis') {
-      items.push({ item: { id: `${shelfId}-thesis`, type: 'thesis' } });
-    } else if (shelf.role === 'block' && shelf.block !== undefined) {
-      items.push({
-        item: { id: `${shelfId}-block`, type: 'block', kind: 'panel', intent: 'fixture' },
-        node: shelf.block,
-      });
+      headerThesis = { item: { id: `${shelfId}-thesis`, type: 'thesis' } };
+      return;
     }
-    return {
-      shelf: { id: shelfId, share: shelf.share, flow: 'stack', ...layout },
-      items,
-    };
+    if (shelf.role !== 'block' || shelf.block === undefined) return;
+    const node = shelf.block;
+    if (isAnchorNode(node)) {
+      footerItems.push({
+        item: {
+          id: `${shelfId}-block`,
+          type: 'block',
+          kind: 'anchor',
+          intent: 'fixture',
+          ...(shelf.align === undefined ? {} : { align: shelf.align }),
+          ...(shelf.justify === undefined ? {} : { justify: shelf.justify }),
+        },
+        node,
+      });
+      return;
+    }
+    bodyShelves.push({
+      shelf: {
+        id: shelfId,
+        share: shelf.share,
+        flow: 'stack',
+        ...(shelf.align === undefined ? {} : { align: shelf.align }),
+        ...(shelf.justify === undefined ? {} : { justify: shelf.justify }),
+        ...(shelf.padding === undefined ? {} : { padding: shelf.padding }),
+        ...(shelf.paddingX === undefined ? {} : { paddingX: shelf.paddingX }),
+        ...(shelf.paddingY === undefined ? {} : { paddingY: shelf.paddingY }),
+      },
+      items: [{ item: { id: `${shelfId}-block`, type: 'block', kind: 'panel', intent: 'fixture' }, node }],
+    });
   });
-  return { id, themeId, thesis: legacy.thesis, shelves };
+
+  if (bodyShelves.length === 0 && footerItems.length > 0) {
+    const [first, ...rest] = footerItems;
+    if (first !== undefined) {
+      bodyShelves.push({ shelf: { id: `${id}-body`, share: 1, flow: 'stack' }, items: [first] });
+      footerItems.length = 0;
+      footerItems.push(...rest);
+    }
+  }
+  const thesisItem: ResolvedFrameItem = headerThesis ?? {
+    item: { id: `${id}-thesis`, type: 'thesis' },
+  };
+  return {
+    id,
+    themeId,
+    thesis: legacy.thesis,
+    header: { band: { flow: 'stack' }, items: [thesisItem] },
+    body: bodyShelves,
+    footer: { band: { flow: 'stack', gap: 16, align: 'stretch' }, items: footerItems },
+  };
 }
 
 function beat(
@@ -193,7 +237,7 @@ const america = beat('01-america', 'studio-dark', {
       align: 'stretch',
       justify: 'center',
       padding: 48,
-      block: row([icon('airplane', 300), icon('coin', 160)], {
+      block: row([icon('airplane', 220), icon('coin', 120)], {
         width: 'fill',
         justify: 'between',
         align: 'center',

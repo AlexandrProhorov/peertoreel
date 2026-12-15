@@ -27,7 +27,9 @@ export interface DetailerStageResult {
   readonly attempts: number;
 }
 
-function slotsSchemaHint(relation: FramePlan['shelves'][number]['items'][number] & { type: 'relation' }): string {
+type RelationPlanItem = Extract<FramePlan['body']['shelves'][number]['items'][number], { type: 'relation' }>;
+
+function slotsSchemaHint(relation: RelationPlanItem): string {
   try {
     return JSON.stringify(z.toJSONSchema(RELATIONS[relation.relation].slots));
   } catch {
@@ -36,29 +38,32 @@ function slotsSchemaHint(relation: FramePlan['shelves'][number]['items'][number]
 }
 
 function itemRequest(plan: FramePlan): string {
-  return plan.shelves
-    .flatMap((shelf) =>
-      shelf.items.flatMap((item) => {
-        if (item.type === 'block') {
-          return [
-            `- blocks["${item.id}"]: ${item.kind}${item.count === undefined ? '' : ` ×${String(item.count)}`} — ${item.intent}`,
-          ];
-        }
-        if (item.type === 'relation') {
-          const schema = slotsSchemaHint(item);
-          const contractHint =
-            item.relation === 'quantity'
-              ? '  контракт: value обязан содержать цифру (число или диапазон), иначе это не quantity; label и title — текст.'
-              : '';
-          return [
-            `- relations["${item.id}"]: ${item.relation}/${item.variant} — ${item.intent}`,
-            ...(schema.length === 0 ? [] : [`  слоты (JSON Schema): ${schema}`]),
-            ...(contractHint.length === 0 ? [] : [contractHint]),
-          ];
-        }
-        return [];
-      }),
-    )
+  const items = [
+    ...plan.header.items,
+    ...plan.body.shelves.flatMap((shelf) => shelf.items),
+    ...plan.footer.items,
+  ];
+  return items
+    .flatMap((item) => {
+      if (item.type === 'block') {
+        return [
+          `- blocks["${item.id}"]: ${item.kind}${item.count === undefined ? '' : ` ×${String(item.count)}`} — ${item.intent}`,
+        ];
+      }
+      if (item.type === 'relation') {
+        const schema = slotsSchemaHint(item);
+        const contractHint =
+          item.relation === 'quantity'
+            ? '  контракт: value обязан содержать цифру (число или диапазон), иначе это не quantity; label и title — текст.'
+            : '';
+        return [
+          `- relations["${item.id}"]: ${item.relation}/${item.variant} — ${item.intent}`,
+          ...(schema.length === 0 ? [] : [`  слоты (JSON Schema): ${schema}`]),
+          ...(contractHint.length === 0 ? [] : [contractHint]),
+        ];
+      }
+      return [];
+    })
     .join('\n');
 }
 

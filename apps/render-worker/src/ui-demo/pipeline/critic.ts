@@ -35,7 +35,13 @@ export async function runCriticStage(
     beats.map((beat) => ({
       id: beat.brief.id,
       brief: { thesis: beat.brief.thesis, facts: beat.brief.facts, must: beat.brief.must, never: beat.brief.never },
-      plan: { themeId: beat.plan.themeId, thesis: beat.plan.thesis, shelves: beat.plan.shelves },
+      plan: {
+        themeId: beat.plan.themeId,
+        thesis: beat.plan.thesis,
+        header: beat.plan.header,
+        body: beat.plan.body,
+        footer: beat.plan.footer,
+      },
     })),
     null,
     2,
