@@ -15,6 +15,7 @@ import type {
   TreePlotPoint,
   TreePortal,
   TreeRow,
+  TreeSelection,
   TreeSpacer,
   TreeStack,
   TreeText,
@@ -37,6 +38,8 @@ export interface TextProps {
   readonly maxLines?: number;
   readonly role?: 'title';
   readonly reveal?: number;
+  readonly wrap?: boolean;
+  readonly weight?: TreeText['weight'];
 }
 
 /** A text leaf; the token owns the size and the copy limit. */
@@ -107,10 +110,13 @@ export function plot(props: {
 
 export interface SpacingProps {
   readonly padding?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
   readonly grow?: number;
+  readonly share?: number;
   readonly shrink?: number;
   readonly width?: TreeWidth;
   readonly maxWidth?: number;
@@ -138,12 +144,18 @@ export function spacer(): TreeSpacer {
   return { type: 'spacer' };
 }
 
+/** A selected phrase with accent edges and range handles. */
+export function selection(value: string, token: TreeSelection['token'] = 'headline'): TreeSelection {
+  return { type: 'selection', value, token };
+}
+
 export interface CardProps extends SpacingProps {
   readonly layout?: 'stack' | 'row';
   readonly fill?: TreeFill;
   readonly radius?: number;
   readonly paddingX?: number;
   readonly paddingY?: number;
+  readonly border?: boolean;
   readonly role?: 'bubble' | 'step' | 'side' | 'value' | 'root' | 'part' | 'object' | 'criterion' | 'cell';
   readonly side?: 'start' | 'end';
   readonly order?: number;

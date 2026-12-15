@@ -106,6 +106,7 @@ function treeText(node: TreeNode): string {
   switch (node.type) {
     case 'text':
     case 'badge':
+    case 'selection':
       return node.value;
     case 'icon':
     case 'line':

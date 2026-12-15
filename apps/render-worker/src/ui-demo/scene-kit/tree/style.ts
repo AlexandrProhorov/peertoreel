@@ -13,6 +13,7 @@ import type {
   TreeLine,
   TreeText,
   TreePortal,
+  TreeSelection,
 } from './schema.js';
 
 /**
@@ -107,7 +108,7 @@ export function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
     lineHeight: scale.lineHeight,
     letterSpacing: scale.letterSpacing,
     fontFamily: FONT_FAMILY,
-    fontWeight: scale.weight,
+    fontWeight: node.weight ?? scale.weight,
     color: themeColor(theme, node.color, theme.ink),
     textAlign: TEXT_ALIGN[node.align ?? 'left'],
     whiteSpace: wraps ? 'pre-wrap' : 'nowrap',
@@ -120,23 +121,32 @@ export function textStyle(node: TreeText, theme: UiTheme): CSSProperties {
 function flowStyle(node: {
   readonly gap?: number;
   readonly padding?: number;
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly align?: LayoutNode['align'];
   readonly justify?: TreeJustify;
   readonly grow?: number;
+  readonly share?: number;
   readonly layout?: 'stack' | 'row';
   readonly band?: 'header' | 'body' | 'footer';
   readonly type: string;
 }): CSSProperties {
   const direction = node.type === 'row' || node.layout === 'row' ? 'row' : 'column';
+  const paddingY = node.paddingY ?? node.padding ?? 0;
+  const paddingX = node.paddingX ?? node.padding ?? 0;
 
   return {
     display: 'flex',
     flexDirection: direction,
     gap: node.gap ?? 0,
-    padding: node.padding ?? 0,
+    padding:
+      node.paddingX === undefined && node.paddingY === undefined
+        ? (node.padding ?? 0)
+        : `${String(paddingY)}px ${String(paddingX)}px`,
     justifyContent: JUSTIFY[node.justify ?? 'start'],
     alignItems: ALIGN[node.align ?? (direction === 'row' ? 'center' : 'stretch')],
-    flexGrow: node.grow ?? 0,
+    flexGrow: node.share ?? node.grow ?? 0,
+    ...(node.share === undefined ? {} : { flexBasis: '0%', flexShrink: 1 }),
     /* A band is a share of the frame, never its content: basis 0 keeps the
        3/10/3 split even when a body is taller than the frame, so the overflow
        shows up as text outside the band instead of a pushed-out footer. */
@@ -191,8 +201,63 @@ export function cardStyle(node: TreeCard, theme: UiTheme): CSSProperties {
         ? 'transparent'
         : themeColor(theme, node.fill, theme[TREE_STYLE.card.fill]),
     borderRadius: node.radius ?? TREE_STYLE.card.radius,
+    ...(node.border === true ? { border: `1px solid ${theme.border}` } : {}),
     ...(node.marker === 'start' ? { borderLeft: `4px solid ${theme.accent}` } : {}),
     ...(node.marker === 'end' ? { borderRight: `4px solid ${theme.accent}` } : {}),
+  };
+}
+
+export interface SelectionStyles {
+  readonly box: CSSProperties;
+  readonly label: CSSProperties;
+  readonly handle: CSSProperties;
+}
+
+/** A selected phrase: translucent accent plate, accent edges and two range handles. */
+export function selectionStyle(node: TreeSelection, theme: UiTheme): SelectionStyles {
+  const token = node.token ?? 'headline';
+  const scale = TYPE_SCALE[token];
+  const accentRgb = hexToRgb(theme.accent);
+
+  return {
+    box: {
+      position: 'relative',
+      display: 'flex',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      padding: '8px 24px',
+      background: `rgba(${String(accentRgb.r)}, ${String(accentRgb.g)}, ${String(accentRgb.b)}, 0.22)`,
+      borderLeft: `4px solid ${theme.accent}`,
+      borderRight: `4px solid ${theme.accent}`,
+      boxSizing: 'border-box',
+      maxWidth: '100%',
+    },
+    label: {
+      fontSize: scale.fontSize,
+      lineHeight: Math.max(scale.lineHeight, 1.34),
+      letterSpacing: scale.letterSpacing,
+      fontFamily: FONT_FAMILY,
+      fontWeight: 800,
+      color: theme.ink,
+      whiteSpace: 'nowrap',
+    },
+    handle: {
+      position: 'absolute',
+      width: 20,
+      height: 20,
+      borderRadius: 999,
+      background: theme.accent,
+      boxShadow: `0 0 0 3px ${theme.background}`,
+    },
+  };
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const value = hex.replace('#', '');
+  return {
+    r: Number.parseInt(value.slice(0, 2), 16),
+    g: Number.parseInt(value.slice(2, 4), 16),
+    b: Number.parseInt(value.slice(4, 6), 16),
   };
 }
 
@@ -319,7 +384,8 @@ export function emojiStyle(node: TreeIcon): CSSProperties {
 
   return {
     fontSize: size,
-    lineHeight: 1,
+    /* Emoji fonts paint a taller glyph box than 1em; 1.12 keeps it inside the node. */
+    lineHeight: 1.12,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',

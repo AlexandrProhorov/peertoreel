@@ -22,6 +22,9 @@ export const ASSET_KEYS = [
   'coin',
   'full-moon',
   'red-heart',
+  'locked',
+  'bell',
+  'gear',
 ] as const;
 
 export type UiAssetKey = (typeof ASSET_KEYS)[number];
@@ -111,6 +114,27 @@ export const LOCAL_ASSETS: Record<UiAssetKey, LocalAsset> = {
     contentHash:
       '7218cb9f08ed1ef38fcd83fe699a1125d07f50725f4c87a68cb7c9f4efb3c32b',
     alt: 'Сердце',
+  },
+  locked: {
+    key: 'locked',
+    file: 'assets/ui-emoji/locked-3d.png',
+    contentHash:
+      '8c8e9209b8420ac7caf8c94fde6586044d9b91e85728aaaf4b98c2482761ea16',
+    alt: 'Замок',
+  },
+  bell: {
+    key: 'bell',
+    file: 'assets/ui-emoji/bell-3d.png',
+    contentHash:
+      'e1c9efed838326cb746462b824456ef382742237017871f4d0fe54c407a9d5bf',
+    alt: 'Колокольчик',
+  },
+  gear: {
+    key: 'gear',
+    file: 'assets/ui-emoji/gear-3d.png',
+    contentHash:
+      '415296d4fadabc2e0f6593143ea632948fef20a1cd73fbbc3dbda571f0421988',
+    alt: 'Шестерёнка',
   },
 };
 

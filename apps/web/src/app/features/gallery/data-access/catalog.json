@@ -18,7 +18,10 @@
     "envelope",
     "coin",
     "full-moon",
-    "red-heart"
+    "red-heart",
+    "locked",
+    "bell",
+    "gear"
   ],
   "themes": [
     {

@@ -32,6 +32,8 @@ export const TREE_COLORS = [
   'surface',
   'surfaceInk',
   'background',
+  'signal',
+  'alert',
 ] as const;
 
 export const TREE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'caption'] as const;
@@ -56,7 +58,7 @@ export function resolveIconSize(size: IconSize): number {
 
 /** The two kinds of node; a frame is a tree of both, never a third kind. */
 export const LAYOUT_TYPES = ['stack', 'row', 'grid', 'overlay'] as const;
-export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar', 'plot'] as const;
+export const ELEMENT_TYPES = ['card', 'text', 'badge', 'icon', 'line', 'bar', 'plot', 'selection'] as const;
 
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 export type ElementType = (typeof ELEMENT_TYPES)[number];
@@ -94,12 +96,23 @@ interface SizeProps {
   readonly reveal?: number;
 }
 
+/**
+ * A shelf takes an exact share of the free space on the main axis (basis 0),
+ * so a beat plan can place vertical shelves by proportion instead of by content.
+ */
+export type TreeShare = number;
+
 /** Spacing properties a layout node owns. */
 interface LayoutProps extends SizeProps {
   readonly padding?: number;
+  /** Per-axis padding; overrides `padding` on that axis. */
+  readonly paddingX?: number;
+  readonly paddingY?: number;
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
+  /** Exact share of the main-axis space; basis 0, grows by this weight. */
+  readonly share?: TreeShare;
   /** Frame band: lets the linter measure header/body/footer as regions. */
   readonly band?: 'header' | 'body' | 'footer';
   readonly children: readonly TreeNode[];
@@ -133,6 +146,8 @@ export interface TreeText {
   readonly type: 'text';
   readonly value: string;
   readonly token: TreeToken;
+  /** Optional weight override (same ladder as the type scale). */
+  readonly weight?: 400 | 500 | 600 | 700 | 800;
   readonly color?: TreeColor;
   readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
   /** Accepted for tolerance, ignored by the renderer: width belongs to containers. */
@@ -222,6 +237,16 @@ export interface TreeSpacer {
 }
 
 /**
+ * A selected phrase: a text range with accent brackets and two range handles.
+ * It is a decorative emphasis primitive, not an input control.
+ */
+export interface TreeSelection {
+  readonly type: 'selection';
+  readonly value: string;
+  readonly token?: 'headline' | 'card' | 'body' | 'caption';
+}
+
+/**
  * A portal is a frame region that hosts one content block and presents it as an
  * object: a border, an optional label, and an optional shrink that behaves like
  * a screenshot. It is a container, not a reading: its content may be a form, a
@@ -250,6 +275,8 @@ export interface TreeCard extends SizeProps {
   /** Per-axis padding; overrides `padding` on that axis. */
   readonly paddingX?: number;
   readonly paddingY?: number;
+  /** A hairline plate border from the theme: makes a panel, not a blob. */
+  readonly border?: boolean;
   readonly gap?: number;
   readonly align?: TreeAlign;
   readonly justify?: TreeJustify;
@@ -276,6 +303,7 @@ export type ElementNode =
   | TreeCard
   | TreePortal
   | TreeSpacer
+  | TreeSelection
   | TreeText
   | TreeBadge
   | TreeIcon
@@ -292,7 +320,7 @@ export function isLayoutNode(node: TreeNode): node is LayoutNode {
 
 export function isLeafNode(
   node: TreeNode,
-): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar | TreePlot | TreeSpacer {
+): node is TreeText | TreeIcon | TreeLine | TreeBadge | TreeBar | TreePlot | TreeSpacer | TreeSelection {
   return (
     node.type === 'text' ||
     node.type === 'icon' ||
@@ -300,7 +328,8 @@ export function isLeafNode(
     node.type === 'badge' ||
     node.type === 'bar' ||
     node.type === 'plot' ||
-    node.type === 'spacer'
+    node.type === 'spacer' ||
+    node.type === 'selection'
   );
 }
 
@@ -319,6 +348,9 @@ const textSchema: z.ZodType<TreeText> = z
     type: z.literal('text'),
     value: z.string().min(1).max(200),
     token,
+    weight: z
+      .union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)])
+      .optional(),
     color: color.optional(),
     align: z.enum(['left', 'center', 'right', 'start', 'end']).optional(),
     width: width.optional(),
@@ -409,11 +441,14 @@ const badgeSchema: z.ZodType<TreeBadge> = z.object({
 
 const layoutShape = {
   padding: spacingSchema.optional(),
+  paddingX: spacingSchema.optional(),
+  paddingY: spacingSchema.optional(),
   gap: spacingSchema.optional(),
   align: align.optional(),
   justify: justify.optional(),
   band: z.enum(['header', 'body', 'footer']).optional(),
   grow: z.number().min(1).max(10).optional(),
+  share: z.number().min(0.05).max(10).optional(),
   shrink: z.number().min(0).max(1).optional(),
   reveal: z.number().int().min(0).max(8).optional(),
   width: width.optional(),
@@ -462,10 +497,17 @@ const cardSchema: z.ZodType<TreeCard> = z.object({
   /* A table cell needs a tall row without a wide one: padding per axis. */
   paddingX: spacingSchema.optional(),
   paddingY: spacingSchema.optional(),
+  border: z.boolean().optional(),
   children: z.array(z.lazy(() => treeNodeSchema)).min(1).max(21),
 });
 
 const spacerSchema: z.ZodType<TreeSpacer> = z.object({ type: z.literal('spacer') });
+
+const selectionSchema: z.ZodType<TreeSelection> = z.object({
+  type: z.literal('selection'),
+  value: z.string().min(1).max(40),
+  token: z.enum(['headline', 'card', 'body', 'caption']).optional(),
+});
 
 const portalSchema: z.ZodType<TreePortal> = z.object({
   type: z.literal('portal'),
@@ -488,6 +530,7 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.lazy(() =>
     cardSchema,
     portalSchema,
     spacerSchema,
+    selectionSchema,
     textSchema,
     badgeSchema,
     iconSchema,

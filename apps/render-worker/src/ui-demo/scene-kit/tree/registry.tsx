@@ -14,6 +14,7 @@ import type {
   TreePlot,
   TreePortal,
   TreeRow,
+  TreeSelection,
   TreeSpacer,
   TreeStack,
   TreeText,
@@ -30,6 +31,7 @@ import {
   lineStyle,
   plotStyles,
   portalStyle,
+  selectionStyle,
   sizingStyle,
   textStyle,
 } from './style.js';
@@ -79,6 +81,7 @@ interface ElementRegistry {
   readonly card: (node: TreeCard, context: RenderContext) => ReactElement;
   readonly portal: (node: TreePortal, context: RenderContext) => ReactElement;
   readonly spacer: (node: TreeSpacer, context: RenderContext) => ReactElement;
+  readonly selection: (node: TreeSelection, context: RenderContext) => ReactElement;
   readonly text: (node: TreeText, context: RenderContext) => ReactElement;
   readonly badge: (node: TreeBadge, context: RenderContext) => ReactElement;
   readonly icon: (node: TreeIcon, context: RenderContext) => ReactElement;
@@ -174,6 +177,23 @@ const ELEMENTS: ElementRegistry = {
     );
   },
   spacer: () => <div data-tree-spacer="" style={{ minWidth: 0, minHeight: 0 }} />,
+  selection: (node, context) => {
+    const styles = selectionStyle(node, context.theme);
+
+    return (
+      <div data-tree-selection="" style={styles.box}>
+        <span
+          data-tree-text=""
+          data-tree-token={node.token ?? 'headline'}
+          style={styles.label}
+        >
+          {node.value}
+        </span>
+        <span style={{ ...styles.handle, top: -4, left: -4 }} aria-hidden="true" />
+        <span style={{ ...styles.handle, bottom: -4, right: -4 }} aria-hidden="true" />
+      </div>
+    );
+  },
   text: (node, context) => (
     <div
       data-tree-text=""
@@ -330,6 +350,8 @@ export function renderNode(
       return ELEMENTS.portal(node, context);
     case 'spacer':
       return ELEMENTS.spacer(node, context);
+    case 'selection':
+      return ELEMENTS.selection(node, context);
     case 'text':
       return ELEMENTS.text(node, context);
     case 'badge':

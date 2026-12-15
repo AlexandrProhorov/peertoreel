@@ -21,6 +21,10 @@ export interface UiTheme {
   readonly accentInk: string;
   readonly border: string;
   readonly skeleton: string;
+  /** Normal signal: the colour of "system is talking". */
+  readonly signal: string;
+  /** Warning/attention: never decoration, always a state. */
+  readonly alert: string;
 }
 
 export const UI_THEMES: Record<UiThemeId, UiTheme> = {
@@ -36,6 +40,8 @@ export const UI_THEMES: Record<UiThemeId, UiTheme> = {
     accentInk: '#0B0B0C',
     border: 'rgba(255, 255, 255, 0.14)',
     skeleton: '#1E1E21',
+    signal: '#5AC8FA',
+    alert: '#FF3B30',
   },
   'studio-light': {
     id: 'studio-light',
@@ -51,6 +57,8 @@ export const UI_THEMES: Record<UiThemeId, UiTheme> = {
     accentInk: '#0B0B0C',
     border: 'rgba(10, 10, 12, 0.10)',
     skeleton: '#EFEFF2',
+    signal: '#0E7490',
+    alert: '#DC2626',
   },
   'studio-lime': {
     id: 'studio-lime',
@@ -64,6 +72,8 @@ export const UI_THEMES: Record<UiThemeId, UiTheme> = {
     accentInk: '#0B0B0C',
     border: 'rgba(11, 11, 12, 0.14)',
     skeleton: 'rgba(11, 11, 12, 0.08)',
+    signal: '#0E7490',
+    alert: '#C81E1E',
   },
 };
 
@@ -113,6 +123,8 @@ export const COLOR_ROLES = [
   'muted',
   'accent',
   'accentInk',
+  'signal',
+  'alert',
 ] as const;
 
 export type ColorRole = (typeof COLOR_ROLES)[number];
