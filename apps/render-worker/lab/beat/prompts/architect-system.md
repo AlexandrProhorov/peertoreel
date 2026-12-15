@@ -20,6 +20,7 @@
 ```json
 {
   "id": "<id из брифа>",
+  "category": "explainer | visual-helper | relation-template",
   "themeId": "studio-dark | studio-light | studio-lime",
   "thesis": {
     "lines": [{ "segments": [{ "text": "В" }, { "text": "Америке", "accent": true }], "plate": "none" }],
@@ -53,6 +54,11 @@
 
 Правила:
 - `id` — уникальный slug латиницей (`^[a-z0-9-]+$`), у каждого элемента свой.
+- `category` — категория кадра: `explainer` («кадр-объясняльщик»: свободный
+  композит/диаграмма/текст), `visual-helper` («кадр-визуальный помогатор»: имитация
+  знакомого UI — чек, чат, табло, уведомление, форма), `relation-template`
+  («кадр-отношение / трафарет»: orbit, comparison, sequence, hierarchy, quantity и т.п.).
+  Выбирай категорию по смыслу бита.
 - `header.items`: ровно один элемент `type: "thesis"` + при желании `decor`. Блоки/отношения
   в шапку не ставятся.
 - `body.shelves`: 1–4 полки; у каждой `share` (доля внутри body), `flow: "stack" | "row"`,

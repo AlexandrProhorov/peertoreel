@@ -8,10 +8,11 @@ import { FRAME_FITS } from './frame.js';
 import type { RelationModule } from './relation.js';
 
 /**
- * `orbit` — one central value with 3–6 satellites around it.
+ * `orbit` — one central value with six satellites around it (hexagonal ring).
  *
  * The ring is a 3×3 grid without coordinates: the centre cell holds the value
- * plate, the remaining cells hold satellite cards in reading order. The model
+ * plate, the six corner/side cells hold satellite cards; top-centre and
+ * bottom-centre stay empty so the silhouette reads as an orbit. The model
  * never places pixels; the relation owns the arrangement.
  */
 
@@ -28,8 +29,7 @@ export const orbitSlotsSchema = z.object({
         icon: z.enum(ASSET_KEYS).optional(),
       }),
     )
-    .min(3)
-    .max(6),
+    .length(6),
 });
 
 export type OrbitSlots = z.infer<typeof orbitSlotsSchema>;
@@ -73,20 +73,14 @@ function centerPlate(slots: OrbitSlots, unit: UnitStyle): TreeCard {
   );
 }
 
-/** Symmetric ring cells around the centre (grid index 4) for 3–6 satellites. */
-const RING_CELLS: Record<number, readonly number[]> = {
-  3: [1, 6, 8],
-  4: [1, 3, 5, 7],
-  5: [1, 3, 5, 7, 0],
-  6: [1, 3, 5, 7, 0, 8],
-};
+/** Six ring cells around the centre (index 4): four corners + left/right sides. */
+const RING_CELLS: readonly number[] = [0, 2, 3, 5, 6, 8];
 
 function composeOrbit(slots: OrbitSlots, _variation: TreeVariation = {}, unit: UnitStyle = UNIT_STYLES[RELATION_UNIT]): TreeNode {
   const cells: TreeNode[] = Array.from({ length: 9 }, () => spacer());
   cells[4] = centerPlate(slots, unit);
-  const ring = RING_CELLS[slots.items.length] ?? RING_CELLS[6] ?? [];
   slots.items.forEach((item, index) => {
-    const cell = ring[index];
+    const cell = RING_CELLS[index];
     if (cell !== undefined) cells[cell] = satellite(item, unit);
   });
   return grid(cells, { columns: 3, rows: 3, gap: unit.gap, width: 'fill', align: 'center' });
@@ -97,8 +91,8 @@ export function orbitContract(tree: TreeNode, _variation: TreeVariation = {}): s
   const facts = factsOf(tree);
   const values = facts.cards.filter((entry) => entry.role === 'value');
   if (values.length !== 1) issues.push(`orbit needs exactly one centre value, got ${String(values.length)}`);
-  if (facts.cards.length < 4 || facts.cards.length > 7) {
-    issues.push(`orbit needs 3-6 satellites around the centre, got ${String(facts.cards.length - values.length)}`);
+  if (facts.cards.length !== 7) {
+    issues.push(`orbit needs exactly 6 satellites around the centre, got ${String(facts.cards.length - values.length)}`);
   }
   if (!values.some((value) => value.texts >= 2)) issues.push('orbit needs a centre value and label');
   return issues;
@@ -110,7 +104,7 @@ export const orbit: RelationModule<OrbitSlots> = {
   variants: {
     ring: {
       compose: composeOrbit,
-      capacity: { minUnits: 3, maxUnits: 6 },
+      capacity: { minUnits: 6, maxUnits: 6 },
       fit: FRAME_FITS.panel,
     },
   },

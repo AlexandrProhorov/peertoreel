@@ -86,6 +86,11 @@ plan-level `text` (`quote|note|accent|voiceover-tail`, сегменты/accent �
 Добавлены проверенные эмодзи (`SAFE_ICON_EMOJIS`, гейт `icon-unknown`) и фикстуры
 футеров `scatter`/`accent` (`lab-beat-free-v2-428/518.png`); `delivery-fees` seed 11 v2:
 5 разных футеров, 0 повторов иконок, `comparison/duel`, `ui:lint 0`.
+Введена таксономия кадров в `FramePlan.category`: `explainer` (кадр-объясняльщик),
+`visual-helper` (кадр-визуальный помогатор — имитация UI), `relation-template`
+(кадр-отношение/трафарет). `orbit` исправлен: ровно 6 спутников по кольцу (углы +
+бока, центр — value). Озвучка отложена; следующий срез — фильм по смысловым ролям
+(варианты хуков, битовые текстовые и композитные кадры).
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

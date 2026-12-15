@@ -333,6 +333,7 @@ export async function runTopicPipeline(
     footerFamilies: beats.map((beat) => beat.footerFamily),
     beats: beats.map((beat) => ({
       id: beat.brief.id,
+      category: beat.plan.category,
       signature: beat.signature,
       footerFamily: beat.footerFamily,
       themeId: beat.plan.themeId,

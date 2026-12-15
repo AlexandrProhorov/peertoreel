@@ -54,7 +54,7 @@ function orbitPlan(): FramePlan {
         {
           id: 'ring',
           share: 1,
-          items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'три спутника' }],
+          items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'шесть спутников' }],
         },
       ],
     },
@@ -68,6 +68,9 @@ const orbitSlots = {
     { title: 'Банк', note: 'кредит' },
     { title: 'Салон', note: 'окна' },
     { title: 'Клиника', note: 'услуги' },
+    { title: 'Банкомат', note: 'комиссия' },
+    { title: 'Оператор', note: 'тариф' },
+    { title: 'Курьер', note: 'заказ' },
   ],
 };
 

@@ -91,6 +91,15 @@ export const FRAME_RELATION_IDS = [
 
 export type FrameRelationId = (typeof FRAME_RELATION_IDS)[number];
 
+/** Visual taxonomy of beat frames. */
+export const FRAME_CATEGORIES = ['explainer', 'visual-helper', 'relation-template'] as const;
+export type FrameCategory = (typeof FRAME_CATEGORIES)[number];
+export const FRAME_CATEGORY_TITLES: Record<FrameCategory, string> = {
+  explainer: 'кадр-объясняльщик',
+  'visual-helper': 'кадр-визуальный помогатор',
+  'relation-template': 'кадр-отношение / трафарет',
+};
+
 const shareSchema = z.number().min(0.05).max(10);
 const alignSchema = z.enum(['start', 'center', 'end', 'stretch']);
 const justifySchema = z.enum(['start', 'center', 'end', 'between']);
@@ -420,6 +429,8 @@ export const frameBandSchema = z.object({
 export const framePlanSchema = z
   .object({
     id: slugSchema.max(64),
+    /** explainer — свободный объясняющий кадр; visual-helper — имитация UI; relation-template — трафарет-отношение. */
+    category: z.enum(FRAME_CATEGORIES).default('explainer'),
     themeId: z.enum(BEAT_THEME_IDS),
     thesis: thesisPlanSchema,
     header: frameBandSchema,
