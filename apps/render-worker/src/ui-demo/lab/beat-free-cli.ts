@@ -11,7 +11,9 @@ import type { TreeNode } from '../scene-kit/tree/schema.js';
  * anchor left/right, four-card carousel and the orbit relation.
  */
 
-const OUT = 'out/lab-beat-free';
+const OUT = 'out/render';
+const EPISODE = `${OUT}/lab-beat-free-episode.json`;
+const SUMMARY = `${OUT}/lab-beat-free-summary.json`;
 const DURATION_SEC = 3;
 const SCENE_FRAMES = DURATION_SEC * SCENE_FPS;
 
@@ -159,12 +161,12 @@ async function main(): Promise<void> {
   }));
   const stills = built.map((_, index) => index * SCENE_FRAMES + Math.round(SCENE_FRAMES * 0.75));
   await writeFile(
-    `${OUT}/episode.json`,
+    EPISODE,
     `${JSON.stringify({ schemaVersion: 1, themeId: 'studio-dark', captions: false, speech: [], scenes }, null, 2)}\n`,
     'utf8',
   );
   await writeFile(
-    `${OUT}/summary.json`,
+    SUMMARY,
     `${JSON.stringify(
       {
         cases: built.map(({ plan, compiled, signature }) => ({
@@ -180,7 +182,10 @@ async function main(): Promise<void> {
     )}\n`,
     'utf8',
   );
-  console.log(`beat-free: ${String(built.length)} frames -> ${OUT}/episode.json`);
+  console.log(`beat-free: ${String(built.length)} frames -> ${EPISODE}`);
+  console.log(
+    `stills: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${EPISODE} --out ${OUT} --name lab-beat-free --stills ${stills.join(',')} --stills-only`,
+  );
 }
 
 void main();

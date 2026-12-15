@@ -17,7 +17,9 @@ import type { UiThemeId } from '../scene-kit/themes.js';
  * surfaces, corner anchors, thesis filling the width) before any LLM or style.
  */
 
-const OUT = 'out/lab-beat';
+const OUT = 'out/render';
+const EPISODE = `${OUT}/lab-beat-episode.json`;
+const SUMMARY = `${OUT}/lab-beat-summary.json`;
 const DURATION_SEC = 3;
 const SCENE_FRAMES = DURATION_SEC * SCENE_FPS;
 
@@ -490,13 +492,13 @@ async function main(): Promise<void> {
   const stills = built.map((_, index) => index * SCENE_FRAMES + Math.round(SCENE_FRAMES * 0.75));
 
   await writeFile(
-    `${OUT}/episode.json`,
+    EPISODE,
     `${JSON.stringify({ schemaVersion: 1, themeId: 'studio-dark', captions: false, speech: [], scenes }, null, 2)}\n`,
     'utf8',
   );
 
   await writeFile(
-    `${OUT}/summary.json`,
+    SUMMARY,
     `${JSON.stringify(
       {
         beats: built.map(({ id, compiled }) => ({
@@ -516,9 +518,9 @@ async function main(): Promise<void> {
   for (const { id, compiled } of built) {
     console.log(`  ${id}: thesis=${compiled.thesis.token} (${String(Math.round(compiled.thesis.maxLineWidth))}px)`);
   }
-  console.log(`lint: pnpm --filter @peertoreel/render-worker ui:lint -- --input ${OUT}/episode.json`);
+  console.log(`lint: pnpm --filter @peertoreel/render-worker ui:lint -- --input ${EPISODE}`);
   console.log(
-    `stills: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${OUT}/episode.json --out ${OUT}/render --stills ${stills.join(',')} --stills-only`,
+    `stills: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${EPISODE} --out ${OUT} --name lab-beat --stills ${stills.join(',')} --stills-only`,
   );
 }
 

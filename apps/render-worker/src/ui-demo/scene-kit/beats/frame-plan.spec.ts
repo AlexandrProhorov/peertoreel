@@ -75,6 +75,10 @@ describe('free frame plan assembly', () => {
     expect(JSON.stringify(compileBeat(resolved).tree)).toBe(JSON.stringify(compiled.tree));
     expect(compiled.shelves.map((shelf) => shelf.id)).toEqual(['title', 'body', 'air']);
     expect(frameSignature(plan())).toBe(compiled.signature);
+    const root = compiled.tree;
+    if (root.type !== 'stack') throw new Error('root is not a stack');
+    const body = root.children[1];
+    expect(body?.type === 'stack' ? body.paddingX : undefined).toBe(32);
   });
 
   it('fails loudly on missing, extra or invalid content', () => {

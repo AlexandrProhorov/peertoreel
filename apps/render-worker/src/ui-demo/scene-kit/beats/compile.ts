@@ -218,12 +218,19 @@ function compileShelf(shelf: ResolvedFrameShelf, thesisNode: TreeNode): TreeNode
             })
           : stack(nodes, { gap: value.gap ?? 16, width: 'fill', align: 'stretch' });
 
+  const hasContent = shelf.items.some(
+    (item) => item.item.type === 'block' || item.item.type === 'relation' || item.item.type === 'decor',
+  );
+  const defaultSidePadding =
+    value.padding === undefined && value.paddingX === undefined && hasContent ? { paddingX: 32 } : {};
+
   return stack([content], {
     share: value.share,
     width: 'fill',
     ...(value.align === undefined ? {} : { align: value.align }),
     ...(value.justify === undefined ? {} : { justify: value.justify }),
     ...(value.padding === undefined ? {} : { padding: value.padding }),
+    ...defaultSidePadding,
     ...(value.paddingX === undefined ? {} : { paddingX: value.paddingX }),
     ...(value.paddingY === undefined ? {} : { paddingY: value.paddingY }),
   });

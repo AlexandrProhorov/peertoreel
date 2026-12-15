@@ -53,8 +53,13 @@
 5/5, 5/5, 5/5, 5/5; все Critic `accept` с первого раунда, `ui:lint 0`.
 Повтор сигнатуры теперь режется детерминированно в стадии Архитектора по всей серии
 (не только сосед), а при провале Детейлера Архитектор пересобирает план; Детейлер получает
-JSON Schema и контрактные подсказки выбранного отношения. `story-2026-12-13` baseline
-найдена в `apps/render-worker/out/lab-architect/runs/story-2026-12-13` (stills/measure/script,
+JSON Schema и контрактные подсказки выбранного отношения. Билдер даёт боковые поля 32 px
+полкам с контентом по умолчанию (если модель не задала `padding`/`paddingX`). Все новые
+рендеры складываются плоско в `apps/render-worker/out/render`: `<stem>-episode.json`,
+`<stem>-report.json`, `<stem>-<frame>.png`, `<stem>.mp4`; добавлены `ui:demo --name` и
+`ui:beat-recompile` (пересборка сохранённых артефактов темы без LLM).
+`story-2026-12-13` baseline найдена в
+`apps/render-worker/out/lab-architect/runs/story-2026-12-13` (stills/measure/script,
 без episode для повторного линта). Учтённые токены не включают упавшие попытки detailer.
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 

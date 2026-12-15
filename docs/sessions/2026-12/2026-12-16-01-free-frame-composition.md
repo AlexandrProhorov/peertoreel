@@ -77,6 +77,10 @@
   (все биты прошли тот же DOM-линт в стадии detailer).
 - Счётчик токенов в отчёте не включает упавшие попытки detailer (их usage теряется
   при исключении из `runDetailerStage`).
+- Рендеры перенесены в плоскую `apps/render-worker/out/render`; старые дубли
+  `out/lab-beat/render`, `out/lab-beat/topics/*/render`, `out/lab-beat-free` удалены.
+  `ui:beat-recompile` пересобирает эпизоды тем из сохранённых артефактов без LLM;
+  `compileShelf` даёт `paddingX: 32` полкам с контентом по умолчанию.
 
 ## Не проверено
 

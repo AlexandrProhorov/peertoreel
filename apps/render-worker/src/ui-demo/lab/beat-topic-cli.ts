@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { topicBriefSchema } from '@peertoreel/contracts';
 import { runTopicPipeline } from '../pipeline/run.js';
@@ -40,17 +40,23 @@ async function main(): Promise<void> {
     credentials,
   });
 
-  const relativeEpisode = path.relative(renderWorkerDir, result.episodePath).replaceAll('\\', '/');
-  const relativeRender = path.relative(renderWorkerDir, path.join(result.seriesDir, 'render')).replaceAll('\\', '/');
+  const renderDir = path.join(renderWorkerDir, 'out/render');
+  await mkdir(renderDir, { recursive: true });
+  const stem = `${topic.id}-seed${String(Math.trunc(seed))}`;
+  const renderEpisode = path.join(renderDir, `${stem}-episode.json`);
+  const renderReport = path.join(renderDir, `${stem}-report.json`);
+  await copyFile(result.episodePath, renderEpisode);
+  await copyFile(result.reportPath, renderReport);
+  const relativeEpisode = path.relative(renderWorkerDir, renderEpisode).replaceAll('\\', '/');
   console.log(
     `pipeline ${think ? 'think' : 'normal'} / ${topic.id}: ${String(result.elapsedSec)}s, beats=${String(
       result.beats.length,
     )}, critic=${result.critic.verdict} (${String(result.criticRounds)} round(s)), tokens=${String(tokensOf(result.usage.total))}`,
   );
-  console.log(`report: ${result.reportPath}`);
-  console.log(`episode: ${result.episodePath}`);
-  console.log(`stills: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${relativeEpisode} --out ${relativeRender} --stills ${result.frames.join(',')} --stills-only`);
-  console.log(`video: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${relativeEpisode} --out ${relativeRender} --stills ${result.frames.join(',')}`);
+  console.log(`report: ${renderReport}`);
+  console.log(`episode: ${renderEpisode}`);
+  console.log(`stills: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${relativeEpisode} --out out/render --name ${stem} --stills ${result.frames.join(',')} --stills-only`);
+  console.log(`video: pnpm --filter @peertoreel/render-worker ui:demo -- --input ${relativeEpisode} --out out/render --name ${stem} --stills ${result.frames.join(',')}`);
 }
 
 main().catch((error: unknown) => {
