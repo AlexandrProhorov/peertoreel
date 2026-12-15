@@ -96,6 +96,11 @@
   футер только composite (4 формы), повторов иконок 0 (включая внутри кадра),
   `relation:sequence/steps` и `relation:comparison/duel` реально вызваны,
   `footer-template` отклоняет иконочный футер, в серии требуется хотя бы один relation.
+- Срез «футерный язык»: снят `footer-template`, добавлен plan-level `text`
+  (`quote|note|accent|voiceover-tail`, сегменты/accent), гейт `footer-family` запрещает
+  повтор семейства футера в серии. Прогон `ai-reverse-engineering` seed 7: 5 разных
+  семейств (`text:voiceover-tail`, `text:note`, `tags`, `icons`, `text:quote+block:anchor`),
+  иконок-повторов 0, `sequence/steps` + `comparison/duel`, `ui:lint 0`, Critic accept.
 - Возвращено правило **3/10/3** и мёртвые зоны платформы: `FramePlan` теперь
   `header` / `body.shelves` / `footer`; Builder резервирует верх 160 px и низ 300 px,
   считает доли полос 3:10:3 (тезис в header, свободные полки в body, обязательный

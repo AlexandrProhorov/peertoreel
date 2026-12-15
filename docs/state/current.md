@@ -74,8 +74,11 @@ badge/icon/line/spacer`), футер без обязательного `anchor+p
 иконочных пар), иконки без повторов (0), использованы `relation:sequence/steps` и
 `relation:comparison/duel`, 7 composite-элементов, 5 семейств формы, `ui:lint 0`,
 Critic accept; baseline и новые метрики/контактные листы в
-`out/render/ai-reverse-engineering-seed7-*`. Анти-повтор иконок теперь и внутри кадра,
-пустой/иконочный футер без содержательного элемента отклоняется (`footer-template`).
+`out/render/ai-reverse-engineering-seed7-*`. Анти-повтор иконок теперь и внутри кадра; `footer-template` снят, вместо него
+plan-level `text` (`quote|note|accent|voiceover-tail`, сегменты/accent как у тезиса) и
+гейт «семейство футера не повторяется в серии». Прогон `ai-reverse-engineering` seed 7:
+5 разных семейств футера (`voiceover-tail`, `note`, `tags`, `icons`, `quote+anchor`),
+повторов иконок 0, `sequence/steps` и `comparison/duel`, `ui:lint 0`, Critic accept.
 См. `docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md`.
 
 **Стиль припаркован, начата дизайн-система (2026-12-14).** Стиль 80-х собран

@@ -355,8 +355,28 @@ export const frameCompositeItemSchema = z.object({
   ...itemLayout,
 });
 
+export const FRAME_TEXT_ROLES = ['quote', 'note', 'accent', 'voiceover-tail'] as const;
+export type FrameTextRole = (typeof FRAME_TEXT_ROLES)[number];
+
+export const frameTextItemSchema = z.object({
+  id: slugSchema,
+  type: z.literal('text'),
+  role: z.enum(FRAME_TEXT_ROLES),
+  lines: z.array(thesisLineSchema).min(1).max(3),
+  token: z.enum(['display', 'headline', 'card', 'body', 'caption']).optional(),
+  align: z.enum(['left', 'center']).optional(),
+  color: z.enum(['ink', 'muted', 'accent', 'accentInk']).optional(),
+  weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]).optional(),
+  share: shareSchema.optional(),
+  justify: justifySchema.optional(),
+  padding: frameSpacingSchema.optional(),
+  paddingX: frameSpacingSchema.optional(),
+  paddingY: frameSpacingSchema.optional(),
+});
+
 export const frameItemSchema = z.discriminatedUnion('type', [
   frameThesisItemSchema,
+  frameTextItemSchema,
   frameBlockItemSchema,
   frameRelationItemSchema,
   frameDecorItemSchema,
@@ -463,6 +483,7 @@ export const framePlanSchema = z
   });
 
 export type FrameThesisItem = z.infer<typeof frameThesisItemSchema>;
+export type FrameTextItem = z.infer<typeof frameTextItemSchema>;
 export type FrameBlockItem = z.infer<typeof frameBlockItemSchema>;
 export type FrameRelationItem = z.infer<typeof frameRelationItemSchema>;
 export type FrameDecorItem = z.infer<typeof frameDecorItemSchema>;

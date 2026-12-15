@@ -9,7 +9,7 @@ import {
   type TopicBrief,
 } from '@peertoreel/contracts';
 import type { CompiledBeat } from '../scene-kit/beats/compile.js';
-import { collectPlanCompositeIcons } from '../scene-kit/beats/architect.js';
+import { collectPlanCompositeIcons, footerFamily } from '../scene-kit/beats/architect.js';
 import { collectTreeIcons } from '../scene-kit/beats/composite.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { runArchitectStage } from './architect.js';
@@ -35,6 +35,7 @@ export interface BeatRun {
   readonly resolved: ResolvedFramePlan;
   readonly compiled: CompiledBeat;
   readonly signature: string;
+  readonly footerFamily: string;
   readonly icons: readonly string[];
   readonly lint: string[];
   readonly repairs: string[];
@@ -121,6 +122,7 @@ export async function runTopicPipeline(
     notes: readonly string[],
     forbiddenSignatures: ReadonlySet<string>,
     forbiddenIcons: ReadonlySet<string>,
+    forbiddenFooterFamilies: ReadonlySet<string>,
   ): Promise<BeatRun> => {
     const baseExtra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
     const architectUsage = emptyUsage();
@@ -131,7 +133,15 @@ export async function runTopicPipeline(
 
     for (let planAttempt = 1; planAttempt <= 2; planAttempt += 1) {
       const extra = [...baseExtra, ...planFeedback];
-      const architect = await runArchitectStage(brief, extra, ctx, architectPrompts, forbiddenSignatures, forbiddenIcons);
+      const architect = await runArchitectStage(
+        brief,
+        extra,
+        ctx,
+        architectPrompts,
+        forbiddenSignatures,
+        forbiddenIcons,
+        forbiddenFooterFamilies,
+      );
       addUsage(usage.architect, architect.usage);
       addUsage(architectUsage, architect.usage);
       architectAttempts += architect.attempts;
@@ -168,6 +178,7 @@ export async function runTopicPipeline(
           resolved: detailer.resolved,
           compiled: detailer.compiled,
           signature: detailer.compiled.signature,
+          footerFamily: footerFamily(architect.plan),
           icons: [...icons],
           lint: detailer.lint,
           repairs: architect.repairs,
@@ -191,16 +202,30 @@ export async function runTopicPipeline(
   const beats: BeatRun[] = [];
   const seenSignatures = new Set<string>();
   const seenIcons = new Set<string>();
+  const seenFooterFamilies = new Set<string>();
   for (const brief of series.beats) {
     const previous = beats[beats.length - 1];
     const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures], [...seenIcons]);
+    if (seenFooterFamilies.size > 0) {
+      constraints.push(
+        `не повторяй семейства футера: ${[...seenFooterFamilies].join(' ; ')}. Выбери другое семейство (text:quote/note/accent/voiceover-tail, tags, scatter, icons, composite-card, selection, list, anchor).`,
+      );
+    }
     if (!beats.some((beat) => beat.signature.includes('relation:'))) {
       constraints.push(
         'в серии ещё не использовано ни одного relation: если смысл бита — сравнение, шаги, иерархия, одно число, диалог или набор равных — вызови подходящее relation вместо composite',
       );
     }
-    const accepted = await designBeat(brief, constraints, [], seenSignatures, seenIcons);
+    const accepted = await designBeat(
+      brief,
+      constraints,
+      [],
+      seenSignatures,
+      seenIcons,
+      seenFooterFamilies,
+    );
     seenSignatures.add(accepted.signature);
+    if (accepted.footerFamily.length > 0) seenFooterFamilies.add(accepted.footerFamily);
     for (const icon of accepted.icons) seenIcons.add(icon);
     beats.push(accepted);
   }
@@ -234,13 +259,18 @@ export async function runTopicPipeline(
       const otherBeats = beats.filter((_, position) => position !== index);
       const forbidden = new Set(otherBeats.map((beat) => beat.signature));
       const forbiddenIcons = new Set(otherBeats.flatMap((beat) => beat.icons));
+      const forbiddenFooters = new Set(otherBeats.map((beat) => beat.footerFamily));
       revised.push(
         await designBeat(
           brief,
-          constraintLines(Math.trunc(options.seed), previous, [...forbidden], [...forbiddenIcons]),
+          [
+            ...constraintLines(Math.trunc(options.seed), previous, [...forbidden], [...forbiddenIcons]),
+            `не повторяй семейства футера: ${[...forbiddenFooters].join(' ; ')}`,
+          ],
           notes,
           forbidden,
           forbiddenIcons,
+          forbiddenFooters,
         ),
       );
     }
@@ -300,9 +330,11 @@ export async function runTopicPipeline(
     beatsCount: series.beats.length,
     signatures,
     uniqueSignatures: new Set(signatures).size,
+    footerFamilies: beats.map((beat) => beat.footerFamily),
     beats: beats.map((beat) => ({
       id: beat.brief.id,
       signature: beat.signature,
+      footerFamily: beat.footerFamily,
       themeId: beat.plan.themeId,
       thesisToken: beat.compiled.thesis.token,
       thesisWidth: Math.round(beat.compiled.thesis.maxLineWidth),

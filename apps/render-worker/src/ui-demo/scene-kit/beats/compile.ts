@@ -10,6 +10,7 @@ import type {
   ResolvedFrameItem,
   ResolvedFramePlan,
   ResolvedFrameShelf,
+  FrameTextItem,
   ThesisLine,
   ThesisPlan,
 } from './plan.js';
@@ -140,6 +141,62 @@ function decorNode(item: Extract<FrameItem, { type: 'decor' }>): TreeNode {
   return spacer();
 }
 
+const TEXT_TOKEN_ORDER: readonly TreeToken[] = ['display', 'headline', 'card', 'body', 'caption'];
+
+function fitTextToken(
+  preferred: TreeToken,
+  lines: readonly ThesisLine[],
+): TreeToken {
+  let start = TEXT_TOKEN_ORDER.indexOf(preferred);
+  if (start < 0) start = 0;
+  for (let index = start; index < TEXT_TOKEN_ORDER.length; index += 1) {
+    const token = TEXT_TOKEN_ORDER[index];
+    if (token === undefined) continue;
+    const fontSize = TYPE_SCALE[token as keyof typeof TYPE_SCALE].fontSize;
+    const widest = Math.max(...lines.map((line) => lineWidth(line, fontSize)));
+    if (widest <= CANVAS.width * 0.84) return token;
+  }
+  return 'caption';
+}
+
+function textItemNode(item: FrameTextItem): TreeNode {
+  const defaults =
+    item.role === 'quote'
+      ? { token: 'display', align: 'center', color: 'ink', weight: 800 }
+      : item.role === 'note'
+        ? { token: 'caption', align: 'left', color: 'muted', weight: 500 }
+        : item.role === 'accent'
+          ? { token: 'headline', align: 'left', color: 'accent', weight: 800 }
+          : { token: 'body', align: 'center', color: 'ink', weight: 600 };
+  const token = fitTextToken(item.token ?? (defaults.token as TreeToken), item.lines);
+  const centered = (item.align ?? defaults.align) === 'center';
+  const color = item.color ?? (defaults.color as 'ink' | 'muted' | 'accent' | 'accentInk');
+  const weight = item.weight ?? (defaults.weight as 400 | 500 | 600 | 700 | 800);
+  const lines = item.lines.map((entry) => {
+    const onPlate = entry.plate === 'accent';
+    const label = row(
+      entry.segments.map((segment) =>
+        text(segment.text, token, {
+          color: onPlate ? 'accentInk' : segment.accent === true ? 'accent' : color,
+          weight,
+          align: centered ? 'center' : 'left',
+          maxLines: 1,
+        }),
+      ),
+      {
+        gap: 16,
+        justify: centered ? 'center' : 'start',
+        align: 'center',
+        ...(onPlate ? {} : { width: 'fill' as const }),
+      },
+    );
+    return onPlate
+      ? card([label], { fill: 'accent', radius: 64, paddingX: 48, paddingY: 12, width: 'fill' })
+      : label;
+  });
+  return stack(lines, { gap: 0, align: centered ? 'center' : 'start', width: 'fill' });
+}
+
 export interface CompiledShelf {
   readonly id: string;
   readonly top: number;
@@ -156,6 +213,7 @@ export interface CompiledBeat {
 function itemSignature(item: FrameItem): string {
   const align = item.align ?? 'auto';
   if (item.type === 'thesis') return `thesis:${align}`;
+  if (item.type === 'text') return `text:${item.role}:${align}`;
   if (item.type === 'decor') return `decor:${item.shape}:${align}`;
   if (item.type === 'composite') return `composite:${compositeSignature(item.blueprint)}:${align}`;
   if (item.type === 'block') {
@@ -189,12 +247,22 @@ function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode, inRow: boolean)
   const base =
     value.type === 'thesis'
       ? thesisNode
-      : value.type === 'decor'
-        ? decorNode(value)
-        : 'node' in item
-          ? item.node
-          : spacer();
-  const { align, justify, padding, paddingX, paddingY, share } = value;
+      : value.type === 'text'
+        ? textItemNode(value)
+        : value.type === 'decor'
+          ? decorNode(value)
+          : 'node' in item
+            ? item.node
+            : spacer();
+  const { justify, padding, paddingX, paddingY, share } = value;
+  const align =
+    value.type === 'text'
+      ? value.align === 'center'
+        ? 'center'
+        : value.align === 'left'
+          ? 'start'
+          : undefined
+      : value.align;
   return wrapItem(
     base,
     {

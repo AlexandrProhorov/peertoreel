@@ -10,6 +10,7 @@ import {
   assembleFramePlan,
   checkFramePlan,
   detailerFillSchema,
+  footerFamily,
   normalizeFramePlan,
 } from './architect.js';
 import { compileBeat, frameSignature, macroSignature } from './compile.js';
@@ -173,6 +174,34 @@ describe('free frame plan assembly', () => {
 
     expect(parsed.success).toBe(true);
     expect(detailerFillSchema.parse({ blocks: {} }).relations).toEqual({});
+  });
+
+  it('compiles text footer roles with accent segments and exposes a footer family', () => {
+    const textPlan = framePlanSchema.parse({
+      ...plan(),
+      footer: {
+        items: [
+          {
+            id: 'tail',
+            type: 'text',
+            role: 'voiceover-tail',
+            lines: [
+              {
+                segments: [{ text: 'ошибку ' }, { text: 'проверяют', accent: true }, { text: ' трассом' }],
+                plate: 'none',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const resolved = assembleFramePlan(textPlan, { blocks: { panel: block, list: block }, relations: {} });
+    const compiled = compileBeat(resolved);
+
+    expect(treeIssues(compiled.tree)).toEqual([]);
+    expect(treeNodeSchema.safeParse(compiled.tree).success).toBe(true);
+    expect(JSON.stringify(compiled.tree)).toContain('"color":"accent"');
+    expect(footerFamily(textPlan)).toBe('text:voiceover-tail');
   });
 
   it('compiles a composite item from existing primitives without detailer fill', () => {

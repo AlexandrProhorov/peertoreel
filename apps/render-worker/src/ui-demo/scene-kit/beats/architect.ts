@@ -72,6 +72,49 @@ export function planCompositeIconList(plan: FramePlan): string[] {
   return out;
 }
 
+function blueprintFamily(node: import('@peertoreel/contracts').CompositeNode): string {
+  switch (node.type) {
+    case 'card':
+      return 'composite-card';
+    case 'badge':
+      return 'tags';
+    case 'icon':
+      return 'icons';
+    case 'text':
+      return 'text';
+    case 'line':
+      return 'rule';
+    case 'spacer':
+      return 'gap';
+    case 'grid':
+      return 'scatter';
+    case 'overlay':
+      return 'overlay';
+    case 'row':
+    case 'stack': {
+      const types = node.children.map((child) => child.type);
+      if (types.every((type) => type === 'badge')) return 'tags';
+      if (types.every((type) => type === 'icon')) return 'icons';
+      if (types.some((type) => type === 'badge') && types.some((type) => type === 'spacer')) return 'scatter';
+      return `flow:${types.join('+')}`;
+    }
+  }
+}
+
+/** Coarse visual family of the footer; used to prevent one footer template in a series. */
+export function footerFamily(plan: FramePlan): string {
+  return plan.footer.items
+    .map((item) => {
+      if (item.type === 'text') return `text:${item.role}`;
+      if (item.type === 'decor') return `decor:${item.shape}`;
+      if (item.type === 'block') return `block:${item.kind}`;
+      if (item.type === 'relation') return `relation:${item.relation}`;
+      if (item.type === 'composite') return blueprintFamily(item.blueprint);
+      return item.type;
+    })
+    .join('+');
+}
+
 export function collectPlanCompositeIcons(plan: FramePlan): Set<string> {
   return new Set(planCompositeIconList(plan));
 }
@@ -83,6 +126,7 @@ function assembleItem(
   used: { blocks: Set<string>; relations: Set<string> },
 ): ResolvedFrameItem {
   if (item.type === 'thesis') return { item };
+  if (item.type === 'text') return { item };
   if (item.type === 'decor') return { item };
   if (item.type === 'composite') {
     try {
@@ -201,21 +245,7 @@ export function checkFramePlan(planInput: FramePlan): FramePlanIssue[] {
   };
 
   if (plan.footer.items.length === 0) {
-    note('error', 'footer', 'the footer band is empty: add a composite, summary, caption or anchor to the footer');
-  }
-  const footerIsTemplate =
-    plan.footer.items.length > 0 &&
-    plan.footer.items.every(
-      (item) =>
-        item.type === 'decor' ||
-        (item.type === 'block' && item.kind === 'anchor'),
-    );
-  if (footerIsTemplate) {
-    note(
-      'error',
-      'footer-template',
-      'footer uses only decor/anchor(s); make it a composite, selection, short list, summary or meaningful anchor with a text/fact',
-    );
+    note('error', 'footer', 'the footer band is empty: add text, tags, icons, composite, selection or anchor to the footer');
   }
   for (const shelf of plan.body.shelves) {
     if (shelf.items.length === 0) note('warning', `empty-shelf:${shelf.id}`, 'empty body shelf adds air');

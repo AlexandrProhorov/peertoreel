@@ -2,6 +2,7 @@ import { framePlanSchema, type BeatBrief, type FramePlan } from '@peertoreel/con
 import {
   checkFramePlan,
   collectPlanCompositeIcons,
+  footerFamily,
   normalizeFramePlan,
   planCompositeIconList,
 } from '../scene-kit/beats/architect.js';
@@ -37,6 +38,7 @@ export async function runArchitectStage(
   prompts: ArchitectPrompts,
   forbiddenSignatures: ReadonlySet<string> = new Set(),
   forbiddenIcons: ReadonlySet<string> = new Set(),
+  forbiddenFooterFamilies: ReadonlySet<string> = new Set(),
 ): Promise<ArchitectStageResult> {
   const briefJson = JSON.stringify(brief, null, 2);
   const constraintBlock =
@@ -93,6 +95,11 @@ export async function runArchitectStage(
     const withinIcons = duplicateIcons(planCompositeIconList(repaired.plan));
     if (withinIcons.length > 0) {
       problems = `- [icon-repeat] иконки/эмодзи повторяются внутри одного кадра: ${withinIcons.join(', ')}. Каждая иконка — не более одного раза.`;
+      continue;
+    }
+    const family = footerFamily(repaired.plan);
+    if (forbiddenFooterFamilies.has(family)) {
+      problems = `- [footer-family] семейство футера «${family}» уже было в серии. Выбери другое: text:quote, text:note, text:accent, text:voiceover-tail, tags, scatter, icons, composite-card, selection, list, decor или anchor.`;
       continue;
     }
     const signature = frameSignature(repaired.plan);
