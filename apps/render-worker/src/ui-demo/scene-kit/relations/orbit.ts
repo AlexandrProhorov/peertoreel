@@ -73,17 +73,23 @@ function centerPlate(slots: OrbitSlots, unit: UnitStyle): TreeCard {
   );
 }
 
-/** Reading order around the centre, starting at top-centre clockwise. */
-const RING_CELLS = [1, 2, 5, 8, 7, 6, 3, 0] as const;
+/** Symmetric ring cells around the centre (grid index 4) for 3–6 satellites. */
+const RING_CELLS: Record<number, readonly number[]> = {
+  3: [1, 6, 8],
+  4: [1, 3, 5, 7],
+  5: [1, 3, 5, 7, 0],
+  6: [1, 3, 5, 7, 0, 8],
+};
 
 function composeOrbit(slots: OrbitSlots, _variation: TreeVariation = {}, unit: UnitStyle = UNIT_STYLES[RELATION_UNIT]): TreeNode {
   const cells: TreeNode[] = Array.from({ length: 9 }, () => spacer());
   cells[4] = centerPlate(slots, unit);
+  const ring = RING_CELLS[slots.items.length] ?? RING_CELLS[6] ?? [];
   slots.items.forEach((item, index) => {
-    const cell = RING_CELLS[index];
+    const cell = ring[index];
     if (cell !== undefined) cells[cell] = satellite(item, unit);
   });
-  return grid(cells, { columns: 3, rows: 3, gap: unit.gap, width: 'fill', align: 'stretch', grow: 1 });
+  return grid(cells, { columns: 3, rows: 3, gap: unit.gap, width: 'fill', align: 'center' });
 }
 
 export function orbitContract(tree: TreeNode, _variation: TreeVariation = {}): string[] {

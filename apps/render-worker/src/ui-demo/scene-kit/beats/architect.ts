@@ -165,5 +165,19 @@ export function checkFramePlan(planInput: FramePlan): FramePlanIssue[] {
       note('warning', `row:${shelf.id}`, 'a row shelf with several items should set item shares');
     }
   }
+  for (const shelf of rowShelves) {
+    const total = shelf.items.reduce((sum, item) => sum + (item.share ?? 1), 0);
+    for (const item of shelf.items) {
+      if (item.type !== 'block' && item.type !== 'relation') continue;
+      const ratio = (item.share ?? 1) / total;
+      if (ratio < 0.34) {
+        note(
+          'error',
+          `narrow:${shelf.id}:${item.id}`,
+          `row item "${item.id}" takes only ${(ratio * 100).toFixed(0)}% of the shelf; give it at least ~40% or move it to a stack shelf`,
+        );
+      }
+    }
+  }
   return issues;
 }

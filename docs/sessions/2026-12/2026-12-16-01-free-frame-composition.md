@@ -81,6 +81,12 @@
   `out/lab-beat/render`, `out/lab-beat/topics/*/render`, `out/lab-beat-free` удалены.
   `ui:beat-recompile` пересобирает эпизоды тем из сохранённых артефактов без LLM;
   `compileShelf` даёт `paddingX: 32` полкам с контентом по умолчанию.
+- По ревью стиллов исправлены: игнор `share` в row-полках (перекрытие карточки и
+  selection), перенос длинных selection в узкой колонке + правило промпта, поля 32 px
+  у thesis-плашки (`THESIS_FILL=0.85`), центрированный `orbit` без пустой левой
+  колонки и растянутых карточек, компактная карусель в фикстуре, запрет row-элементов
+  с долей <34 % в проверке плана. Темы `delivery-fees`/`job-offer` перепрогнаны с seed 11:
+  Critic accept, `uniqueSignatures` 5/5, `ui:lint 0`; все рендеры в `out/render`.
 
 ## Не проверено
 

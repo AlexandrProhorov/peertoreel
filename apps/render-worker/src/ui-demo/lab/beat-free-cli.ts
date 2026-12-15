@@ -99,7 +99,7 @@ const carouselPlan: { plan: FramePlan; fill: DetailerFill } = {
           cardNode('салон', 'окна'),
           cardNode('клиника', 'услуги'),
         ],
-        { gap: 16, width: 'fill', align: 'stretch', grow: 1 },
+        { gap: 16, width: 'fill', align: 'center', grow: 1 },
       ),
     },
     relations: {},

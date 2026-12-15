@@ -22,8 +22,8 @@ import type {
  * Nothing here knows a topic; content arrives as resolved plan nodes.
  */
 
-/** The thesis should fill 80–95% of the canvas width; keep a real side margin. */
-export const THESIS_FILL = 0.9;
+/** The thesis should fill 80–90% of the canvas width; keep a real side margin. */
+export const THESIS_FILL = 0.85;
 export const THESIS_TOKENS: readonly TreeToken[] = ['poster', 'display', 'headline'];
 export const THESIS_SEGMENT_GAP = 16;
 
@@ -164,7 +164,7 @@ export function macroSignature(plan: ResolvedFramePlan): string {
     .join('/');
 }
 
-function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode): TreeNode {
+function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode, inRow: boolean): TreeNode {
   const value = item.item;
   const base =
     value.type === 'thesis'
@@ -175,14 +175,18 @@ function itemNode(item: ResolvedFrameItem, thesisNode: TreeNode): TreeNode {
           ? item.node
           : spacer();
   const { align, justify, padding, paddingX, paddingY, share } = value;
-  return wrapItem(base, {
-    ...(align === undefined ? {} : { align }),
-    ...(justify === undefined ? {} : { justify }),
-    ...(padding === undefined ? {} : { padding }),
-    ...(paddingX === undefined ? {} : { paddingX }),
-    ...(paddingY === undefined ? {} : { paddingY }),
-    ...(share === undefined ? {} : { share }),
-  });
+  return wrapItem(
+    base,
+    {
+      ...(align === undefined ? {} : { align }),
+      ...(justify === undefined ? {} : { justify }),
+      ...(padding === undefined ? {} : { padding }),
+      ...(paddingX === undefined ? {} : { paddingX }),
+      ...(paddingY === undefined ? {} : { paddingY }),
+      ...(share === undefined ? {} : { share }),
+    },
+    inRow,
+  );
 }
 
 interface WrapProps {
@@ -194,15 +198,16 @@ interface WrapProps {
   readonly paddingY?: number;
 }
 
-function wrapItem(node: TreeNode, props: WrapProps): TreeNode {
+function wrapItem(node: TreeNode, props: WrapProps, inRow: boolean): TreeNode {
   if (Object.keys(props).length === 0) return node;
-  return stack([node], { width: 'fill', ...props });
+  const width = inRow && props.share !== undefined ? {} : { width: 'fill' as const };
+  return stack([node], { ...width, ...props });
 }
 
 function compileShelf(shelf: ResolvedFrameShelf, thesisNode: TreeNode): TreeNode {
   const value = shelf.shelf;
-  const nodes = shelf.items.map((item) => itemNode(item, thesisNode));
   const flowRow = value.flow === 'row';
+  const nodes = shelf.items.map((item) => itemNode(item, thesisNode, flowRow));
   const only = nodes[0];
   const content =
     nodes.length === 0
@@ -218,11 +223,10 @@ function compileShelf(shelf: ResolvedFrameShelf, thesisNode: TreeNode): TreeNode
             })
           : stack(nodes, { gap: value.gap ?? 16, width: 'fill', align: 'stretch' });
 
-  const hasContent = shelf.items.some(
-    (item) => item.item.type === 'block' || item.item.type === 'relation' || item.item.type === 'decor',
-  );
   const defaultSidePadding =
-    value.padding === undefined && value.paddingX === undefined && hasContent ? { paddingX: 32 } : {};
+    value.padding === undefined && value.paddingX === undefined && shelf.items.length > 0
+      ? { paddingX: 32 }
+      : {};
 
   return stack([content], {
     share: value.share,

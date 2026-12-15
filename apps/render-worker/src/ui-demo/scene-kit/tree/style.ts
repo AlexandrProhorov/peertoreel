@@ -239,7 +239,8 @@ export function selectionStyle(node: TreeSelection, theme: UiTheme): SelectionSt
       fontFamily: FONT_FAMILY,
       fontWeight: 800,
       color: theme.ink,
-      whiteSpace: 'nowrap',
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
     },
     handle: {
       position: 'absolute',
