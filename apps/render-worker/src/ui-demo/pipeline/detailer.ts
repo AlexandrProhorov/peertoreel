@@ -63,7 +63,7 @@ export async function runDetailerStage(
   const usage = emptyUsage();
   let problems = '';
 
-  for (let attempt = 1; attempt <= 4; attempt += 1) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
     const user =
       problems.length === 0
         ? base
@@ -104,7 +104,7 @@ export async function runDetailerStage(
           const hint = violation.message.includes('tall')
             ? ' — уменьши высоту содержимого: padding карточки до 32, gap до 16, иконку до 120 или убери строку'
             : violation.message.includes('wide')
-              ? ' — сократи строку или уменьши кегль на шаг'
+              ? ' — сократи строку, разбей её на две строки короче 18 символов или включи wrap:true и maxLines:2; в узкой колонке row используй body/caption вместо card'
               : '';
           lines.push(`- [${violation.rule}] ${shelf === undefined ? 'кадр' : `полка ${shelf.id}`}: ${violation.message}${rect}${hint}`);
         }

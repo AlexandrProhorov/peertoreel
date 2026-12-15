@@ -32,6 +32,10 @@
   добавлен один `frame-plan.spec.ts` (сборка, ошибки, орбита, левый/правый якорь,
   нормализация долей, граница фикстур) + обновлён `packages/contracts/src/beat.spec.ts`.
   Проверки: contracts 203, render-worker 838, typecheck/lint зелёные.
+- Живой прогон `spam-calls` × seed 7 / 11 / 23: Critic `accept` с 1 раунда, DOM-линт 0;
+  уникальных макро-сигнатур 4/5, 5/5, 5/5; токены 77 032 / 89 399 / 57 835; стиллы
+  seed 23 отрендерены, 2 кадра (ad-tag, revoke-consent) проверены глазами. Для широких
+  строк в узких карточках усилена диагностика detailer (5 попыток, wrap/split hint).
 
 ## Изменённые файлы
 
@@ -41,7 +45,8 @@
 - `apps/render-worker/src/ui-demo/pipeline/{architect,detailer,critic,run}.ts`.
 - `apps/render-worker/src/ui-demo/lab/{beat-archetypes.ts,beat-free-cli.ts,beat-reel-cli.ts}`.
 - `apps/render-worker/lab/beat/prompts/{architect-system,architect-user,detailer-user,detailer-system}.md`;
-  удалены `architect-fill-{system,user}.md`.
+  удалены `architect-fill-{system,user}.md`; `pipeline/detailer.ts` — 5 попыток и
+  hint про split/wrap для широких строк.
 - `apps/render-worker/package.json` (`ui:lab-beat-free`), `docs/state/current.md`.
 
 ## Решения
@@ -55,16 +60,20 @@
 
 ## Отклонения от плана
 
-- Живой прогон LLM «одна тема × ≥3 seed» не выполнялся (стоимость/внешний API);
-  проверены контракт, детерминизм, фикстуры и линт.
 - `story-2026-12-13` baseline-каталог в рабочем дереве отсутствует — не проверялся.
+- На seed 7 ретрай по повтору сигнатуры не сменил структуру (`revoke-consent` осталась
+  с тем же `row@0.6[panel+anchor]`): ограничение в промпте мягкое.
+- Отдельный `ui:lint` CLI прогнан на эпизодах seed 11 и 23; у seed 7 эпизод перезаписан
+  до CLI-проверки (все биты прошли тот же DOM-линт в стадии detailer).
 
 ## Не проверено
 
-- Разные макро-сигнатуры на одной теме через ≥3 seed вживую.
-- Визуальная оценка 2–3 новых кадров глазами (есть только `ui:lint 0`).
+- Остальные новые кадры кроме 2 просмотренных (`ad-tag`, `revoke-consent`).
+- Общий просмотр стиллов всех тем.
 
 ## Блокеры и следующий шаг
 
-- Прогнать `ui:beat-run` на `spam-calls` × 3 seed, сравнить `uniqueSignatures` в `report.json`.
+- Убрать «шаблонную» тягу модели к `0.2/0.6/0.2` и `row[panel+anchor]` жёстче:
+  проверка сигнатур серии (не только соседних) или seed-вариация ограничений.
+- Прогнать остальные темы (`delivery-fees`, `job-offer`) на 2–3 seed.
 - Добавить проверенный список эмодзи/иконок (пустые квадраты глифов).
