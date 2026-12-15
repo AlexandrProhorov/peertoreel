@@ -1,5 +1,6 @@
 import { framePlanSchema, type BeatBrief, type FramePlan } from '@peertoreel/contracts';
 import { checkFramePlan, normalizeFramePlan } from '../scene-kit/beats/architect.js';
+import { frameSignature } from '../scene-kit/beats/compile.js';
 import { RELATIONS } from '../scene-kit/relations/registry.js';
 import { addUsage, emptyUsage, type StageContext, type Usage } from './context.js';
 import { chat, parseJson } from './support.js';
@@ -28,6 +29,7 @@ export async function runArchitectStage(
   constraints: readonly string[],
   ctx: StageContext,
   prompts: ArchitectPrompts,
+  forbiddenSignatures: ReadonlySet<string> = new Set(),
 ): Promise<ArchitectStageResult> {
   const briefJson = JSON.stringify(brief, null, 2);
   const constraintBlock =
@@ -74,6 +76,14 @@ export async function runArchitectStage(
     const errors = issues.filter((issue) => issue.level === 'error');
     if (errors.length > 0) {
       problems = errors.map((issue) => `- [${issue.rule}] ${issue.message}`).join('\n');
+      continue;
+    }
+    const signature = frameSignature(repaired.plan);
+    if (forbiddenSignatures.has(signature)) {
+      problems = [
+        `- [signature] макро-сигнатура «${signature}» уже есть в серии.`,
+        '  Измени поток полки (stack/row), состав/порядок элементов, долю share или align/угол; не копируй структуру.',
+      ].join('\n');
       continue;
     }
     return { plan: repaired.plan, repairs: repaired.repairs, usage, attempts: attempt };

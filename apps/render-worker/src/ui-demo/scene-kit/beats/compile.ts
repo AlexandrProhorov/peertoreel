@@ -3,6 +3,8 @@ import { badge, card, line, row, spacer, stack, text } from '../frames/blocks.js
 import type { TreeNode, TreeToken } from '../tree/schema.js';
 import { TYPE_SCALE } from '../typography.js';
 import type {
+  FrameItem,
+  FramePlan,
   ResolvedFrameItem,
   ResolvedFramePlan,
   ResolvedFrameShelf,
@@ -135,25 +137,30 @@ export interface CompiledBeat {
   readonly signature: string;
 }
 
-function itemSignature(item: ResolvedFrameItem): string {
-  const value = item.item;
-  const align = value.align ?? 'auto';
-  if (value.type === 'thesis') return `thesis:${align}`;
-  if (value.type === 'decor') return `decor:${value.shape}:${align}`;
-  if (value.type === 'block') {
-    return `block:${value.kind}:${value.count === undefined ? 'auto' : String(value.count)}:${align}`;
+function itemSignature(item: FrameItem): string {
+  const align = item.align ?? 'auto';
+  if (item.type === 'thesis') return `thesis:${align}`;
+  if (item.type === 'decor') return `decor:${item.shape}:${align}`;
+  if (item.type === 'block') {
+    return `block:${item.kind}:${item.count === undefined ? 'auto' : String(item.count)}:${align}`;
   }
-  return `relation:${value.relation}/${value.variant}:${align}`;
+  return `relation:${item.relation}/${item.variant}:${align}`;
+}
+
+/** Iconic composition signature of a plan; available before the detailer runs. */
+export function frameSignature(plan: FramePlan): string {
+  return plan.shelves
+    .map((shelf) => `${shelf.flow}@${shelf.share.toFixed(1)}[${shelf.items.map(itemSignature).join('+')}]`)
+    .join('/');
 }
 
 /** Macro signature is computed after assembly from the resolved plan. */
 export function macroSignature(plan: ResolvedFramePlan): string {
   return plan.shelves
-    .map((shelf) => {
-      const items = shelf.items.map(itemSignature).join('+');
-      const flow = shelf.shelf.flow;
-      return `${flow}@${shelf.shelf.share.toFixed(1)}[${items}]`;
-    })
+    .map(
+      (shelf) =>
+        `${shelf.shelf.flow}@${shelf.shelf.share.toFixed(1)}[${shelf.items.map((item) => itemSignature(item.item)).join('+')}]`,
+    )
     .join('/');
 }
 

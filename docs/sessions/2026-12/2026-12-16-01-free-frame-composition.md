@@ -36,13 +36,23 @@
   уникальных макро-сигнатур 4/5, 5/5, 5/5; токены 77 032 / 89 399 / 57 835; стиллы
   seed 23 отрендерены, 2 кадра (ad-tag, revoke-consent) проверены глазами. Для широких
   строк в узких карточках усилена диагностика detailer (5 попыток, wrap/split hint).
+- После усиления: `runArchitectStage` детерминированно отклоняет повтор любой уже
+  собранной сигнатуры серии (`frameSignature` = `macroSignature`), `designBeat` даёт
+  Архитектору один пересбор плана при ошибке Детейлера; Детейлер получает JSON Schema
+  слотов и подсказку контракта для `quantity`/`comparison`.
+- Живой прогон после усиления: `delivery-fees` seed 7/11 (5/5, 5/5; 54 763 / 61 771
+  учтённых токенов) и `job-offer` seed 7/11 (5/5, 5/5; 56 738 / 53 550); Critic
+  `accept`, `ui:lint 0` на всех четырёх эпизодах. `story-2026-12-13` найдена в
+  `apps/render-worker/out/lab-architect/runs/story-2026-12-13` (stills/measure/script,
+  без episode).
 
 ## Изменённые файлы
 
 - `packages/contracts/src/{beat.ts,beat.spec.ts}` — свободный план вместо архетипного fill.
 - `apps/render-worker/src/ui-demo/scene-kit/beats/{plan,architect,compile,series}.ts`,
   `frame-plan.spec.ts`; `scene-kit/relations/{orbit.ts,registry.ts}`.
-- `apps/render-worker/src/ui-demo/pipeline/{architect,detailer,critic,run}.ts`.
+- `apps/render-worker/src/ui-demo/pipeline/{architect,detailer,critic,run}.ts`;
+  `scene-kit/beats/compile.ts` (`frameSignature`).
 - `apps/render-worker/src/ui-demo/lab/{beat-archetypes.ts,beat-free-cli.ts,beat-reel-cli.ts}`.
 - `apps/render-worker/lab/beat/prompts/{architect-system,architect-user,detailer-user,detailer-system}.md`;
   удалены `architect-fill-{system,user}.md`; `pipeline/detailer.ts` — 5 попыток и
@@ -60,20 +70,20 @@
 
 ## Отклонения от плана
 
-- `story-2026-12-13` baseline-каталог в рабочем дереве отсутствует — не проверялся.
-- На seed 7 ретрай по повтору сигнатуры не сменил структуру (`revoke-consent` осталась
-  с тем же `row@0.6[panel+anchor]`): ограничение в промпте мягкое.
-- Отдельный `ui:lint` CLI прогнан на эпизодах seed 11 и 23; у seed 7 эпизод перезаписан
-  до CLI-проверки (все биты прошли тот же DOM-линт в стадии detailer).
+- `story-2026-12-13` найдена как каталог стиллов/measure/script, но без `episode.json`:
+  повторный линт старого baseline невозможен без пересборки.
+- Отдельный `ui:lint` CLI прогнан на seed 11/23 `spam-calls` и всех эпизодах
+  `delivery-fees`/`job-offer`; у seed 7 `spam-calls` эпизод перезаписан до CLI-проверки
+  (все биты прошли тот же DOM-линт в стадии detailer).
+- Счётчик токенов в отчёте не включает упавшие попытки detailer (их usage теряется
+  при исключении из `runDetailerStage`).
 
 ## Не проверено
 
 - Остальные новые кадры кроме 2 просмотренных (`ad-tag`, `revoke-consent`).
-- Общий просмотр стиллов всех тем.
+- Повторный линт `story-2026-12-13` (нет episode).
 
 ## Блокеры и следующий шаг
 
-- Убрать «шаблонную» тягу модели к `0.2/0.6/0.2` и `row[panel+anchor]` жёстче:
-  проверка сигнатур серии (не только соседних) или seed-вариация ограничений.
-- Прогнать остальные темы (`delivery-fees`, `job-offer`) на 2–3 seed.
+- Сохранять usage упавших попыток detailer в отчёте, чтобы стоимость была честной.
 - Добавить проверенный список эмодзи/иконок (пустые квадраты глифов).

@@ -1,5 +1,7 @@
 import path from 'node:path';
+import { z } from 'zod';
 import type { BeatBrief, FramePlan } from '@peertoreel/contracts';
+import { RELATIONS } from '../scene-kit/relations/registry.js';
 import {
   assembleFramePlan,
   contentItemIds,
@@ -25,6 +27,14 @@ export interface DetailerStageResult {
   readonly attempts: number;
 }
 
+function slotsSchemaHint(relation: FramePlan['shelves'][number]['items'][number] & { type: 'relation' }): string {
+  try {
+    return JSON.stringify(z.toJSONSchema(RELATIONS[relation.relation].slots));
+  } catch {
+    return '';
+  }
+}
+
 function itemRequest(plan: FramePlan): string {
   return plan.shelves
     .flatMap((shelf) =>
@@ -35,8 +45,15 @@ function itemRequest(plan: FramePlan): string {
           ];
         }
         if (item.type === 'relation') {
+          const schema = slotsSchemaHint(item);
+          const contractHint =
+            item.relation === 'quantity'
+              ? '  контракт: value обязан содержать цифру (число или диапазон), иначе это не quantity; label и title — текст.'
+              : '';
           return [
             `- relations["${item.id}"]: ${item.relation}/${item.variant} — ${item.intent}`,
+            ...(schema.length === 0 ? [] : [`  слоты (JSON Schema): ${schema}`]),
+            ...(contractHint.length === 0 ? [] : [contractHint]),
           ];
         }
         return [];

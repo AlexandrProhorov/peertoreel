@@ -12,7 +12,7 @@ import {
   detailerFillSchema,
   normalizeFramePlan,
 } from './architect.js';
-import { compileBeat, macroSignature } from './compile.js';
+import { compileBeat, frameSignature, macroSignature } from './compile.js';
 import { validateSeriesBrief } from './series.js';
 
 const thesis = { lines: [{ segments: [{ text: 'тест' }], plate: 'none' }], align: 'center', plate: 'none' };
@@ -74,6 +74,7 @@ describe('free frame plan assembly', () => {
     expect(treeNodeSchema.safeParse(compiled.tree).success).toBe(true);
     expect(JSON.stringify(compileBeat(resolved).tree)).toBe(JSON.stringify(compiled.tree));
     expect(compiled.shelves.map((shelf) => shelf.id)).toEqual(['title', 'body', 'air']);
+    expect(frameSignature(plan())).toBe(compiled.signature);
   });
 
   it('fails loudly on missing, extra or invalid content', () => {

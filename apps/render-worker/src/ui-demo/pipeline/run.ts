@@ -61,10 +61,16 @@ export interface TopicPipelineResult {
 }
 
 /** Seed only sets diversity constraints; it never picks a structural template. */
-function constraintLines(seed: number, previous: BeatRun | undefined): string[] {
+function constraintLines(
+  seed: number,
+  previous: BeatRun | undefined,
+  usedSignatures: readonly string[],
+): string[] {
   const lines = [`seed ${String(seed)}: сочини композицию под содержание бита, не бери готовый шаблон из примеров`];
+  if (usedSignatures.length > 0) {
+    lines.push(`не повторяй макро-сигнатуры уже собранных битов: ${usedSignatures.join(' ; ')}`);
+  }
   if (previous !== undefined) {
-    lines.push(`не повторяй макро-сигнатуру предыдущего бита: ${previous.signature}`);
     lines.push(`не повторяй тему предыдущего бита: ${previous.plan.themeId}`);
     lines.push('смени вид полок, угол/якорь или порядок блоков относительно предыдущего бита');
   }
@@ -106,50 +112,69 @@ export async function runTopicPipeline(
     brief: BeatBrief,
     constraints: readonly string[],
     notes: readonly string[],
+    forbiddenSignatures: ReadonlySet<string>,
   ): Promise<BeatRun> => {
-    const extra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
-    const architect = await runArchitectStage(brief, extra, ctx, architectPrompts);
-    addUsage(usage.architect, architect.usage);
-    for (const repair of architect.repairs) console.log(`  [${brief.id}] repair: ${repair}`);
-    const detailer = await runDetailerStage(brief, architect.plan, ctx, detailerPrompts, seriesDir);
-    addUsage(usage.detailer, detailer.usage);
-    for (const line of detailer.lint) console.log(`  [${brief.id}] lint: ${line}`);
-    console.log(
-      `  beat ${brief.id}: theme=${architect.plan.themeId}, thesis=${detailer.compiled.thesis.token} (${String(
-        Math.round(detailer.compiled.thesis.maxLineWidth),
-      )}px), signature=${detailer.compiled.signature}, attempts=${String(architect.attempts)}/${String(
-        detailer.attempts,
-      )}, tokens=${String(tokensOf(architect.usage) + tokensOf(detailer.usage))}`,
-    );
-    return {
-      brief,
-      plan: architect.plan,
-      blocks: detailer.blocks,
-      relations: detailer.relations,
-      resolved: detailer.resolved,
-      compiled: detailer.compiled,
-      signature: detailer.compiled.signature,
-      lint: detailer.lint,
-      repairs: architect.repairs,
-      attempts: { architect: architect.attempts, detailer: detailer.attempts },
-      usage: { architect: architect.usage, detailer: detailer.usage },
-    };
+    const baseExtra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
+    const architectUsage = emptyUsage();
+    const detailerUsage = emptyUsage();
+    let architectAttempts = 0;
+    let detailerAttempts = 0;
+    let planFeedback: string[] = [];
+
+    for (let planAttempt = 1; planAttempt <= 2; planAttempt += 1) {
+      const extra = [...baseExtra, ...planFeedback];
+      const architect = await runArchitectStage(brief, extra, ctx, architectPrompts, forbiddenSignatures);
+      addUsage(usage.architect, architect.usage);
+      addUsage(architectUsage, architect.usage);
+      architectAttempts += architect.attempts;
+      for (const repair of architect.repairs) console.log(`  [${brief.id}] repair: ${repair}`);
+      try {
+        const detailer = await runDetailerStage(brief, architect.plan, ctx, detailerPrompts, seriesDir);
+        addUsage(usage.detailer, detailer.usage);
+        addUsage(detailerUsage, detailer.usage);
+        detailerAttempts += detailer.attempts;
+        for (const line of detailer.lint) console.log(`  [${brief.id}] lint: ${line}`);
+        console.log(
+          `  beat ${brief.id}: theme=${architect.plan.themeId}, thesis=${detailer.compiled.thesis.token} (${String(
+            Math.round(detailer.compiled.thesis.maxLineWidth),
+          )}px), signature=${detailer.compiled.signature}, attempts=${String(architectAttempts)}/${String(
+            detailerAttempts,
+          )}, tokens=${String(tokensOf(architectUsage) + tokensOf(detailerUsage))}`,
+        );
+        return {
+          brief,
+          plan: architect.plan,
+          blocks: detailer.blocks,
+          relations: detailer.relations,
+          resolved: detailer.resolved,
+          compiled: detailer.compiled,
+          signature: detailer.compiled.signature,
+          lint: detailer.lint,
+          repairs: architect.repairs,
+          attempts: { architect: architectAttempts, detailer: detailerAttempts },
+          usage: { architect: architectUsage, detailer: detailerUsage },
+        };
+      } catch (error: unknown) {
+        if (planAttempt === 2) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        console.log(`  [${brief.id}] detailer failed on this plan, asking architect to recompose`);
+        planFeedback = [
+          `Прошлый план не уложился в кадр (detailer): ${message.slice(0, 700)}`,
+          'Собери более просторный план: меньше элементов и строк, больше share ключевым полкам, не ставь тяжёлые блоки в узкие row-колонки, проверь длину строк в маленьких полках.',
+        ];
+      }
+    }
+    throw new Error(`beat ${brief.id} could not be composed`);
   };
 
-  // Stage 2 + 3: architect + detailer per beat; adjacent beats must differ in macro-signature.
+  // Stage 2 + 3: architect + detailer per beat; every beat must have a new macro-signature.
   const beats: BeatRun[] = [];
+  const seenSignatures = new Set<string>();
   for (const brief of series.beats) {
     const previous = beats[beats.length - 1];
-    const constraints = constraintLines(Math.trunc(options.seed), previous);
-    let accepted = await designBeat(brief, constraints, []);
-    if (previous !== undefined && accepted.signature === previous.signature) {
-      console.log(`  [${brief.id}] signature repeated "${accepted.signature}", retrying with constraint`);
-      accepted = await designBeat(
-        brief,
-        [...constraints, `макро-сигнатура "${accepted.signature}" повторилась — собери другой кадр`],
-        [],
-      );
-    }
+    const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures]);
+    const accepted = await designBeat(brief, constraints, [], seenSignatures);
+    seenSignatures.add(accepted.signature);
     beats.push(accepted);
   }
 
@@ -179,7 +204,15 @@ export async function runTopicPipeline(
       }
       console.log(`  revising ${brief.id}...`);
       const previous = revised[revised.length - 1];
-      revised.push(await designBeat(brief, constraintLines(Math.trunc(options.seed), previous), notes));
+      const forbidden = new Set(beats.filter((_, position) => position !== index).map((beat) => beat.signature));
+      revised.push(
+        await designBeat(
+          brief,
+          constraintLines(Math.trunc(options.seed), previous, [...forbidden]),
+          notes,
+          forbidden,
+        ),
+      );
     }
     for (const [index, beat] of revised.entries()) beats[index] = beat;
     criticRounds = 2;
