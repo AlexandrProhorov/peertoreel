@@ -101,6 +101,10 @@
   повтор семейства футера в серии. Прогон `ai-reverse-engineering` seed 7: 5 разных
   семейств (`text:voiceover-tail`, `text:note`, `tags`, `icons`, `text:quote+block:anchor`),
   иконок-повторов 0, `sequence/steps` + `comparison/duel`, `ui:lint 0`, Critic accept.
+- Увеличены шрифты/иконки/пилюли (~6–8 %, badge `label`, padding 9/18), рендеры тем
+  версионируются (`-v1-*`, `-v2-*`), чтобы сравнивать прогоны без перезаписи; v2
+  `ai-reverse-engineering`: 5 семейств футера (tail, anchor+note, tags, quote, anchor pair),
+  `ui:lint 0`, Critic accept.
 - Возвращено правило **3/10/3** и мёртвые зоны платформы: `FramePlan` теперь
   `header` / `body.shelves` / `footer`; Builder резервирует верх 160 px и низ 300 px,
   считает доли полос 3:10:3 (тезис в header, свободные полки в body, обязательный

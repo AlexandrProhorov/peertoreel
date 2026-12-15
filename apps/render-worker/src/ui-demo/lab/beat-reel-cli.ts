@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+﻿import { mkdir, writeFile } from 'node:fs/promises';
 import { SCENE_FPS } from '../../video-target.js';
 import { badge, card, emojiIcon, grid, icon, row, selection, stack } from '../scene-kit/frames/blocks.js';
 import { compileBeat } from '../scene-kit/beats/compile.js';
@@ -411,10 +411,10 @@ const promptCard = panel(
     row([emojiIcon('💬', 36), t('Ты', 'body', { color: 'surfaceInk', weight: 700 })], { gap: 12, align: 'center' }),
     stack(
       [
-        t('Составь каждой письмо: отзываю', 'card', { color: 'surfaceInk', weight: 400 }),
-        t('согласие на обработку персональных', 'card', { color: 'surfaceInk', weight: 400 }),
-        t('данных и требую прекратить', 'card', { color: 'surfaceInk', weight: 400 }),
-        t('рекламные звонки.', 'card', { color: 'surfaceInk', weight: 400 }),
+        t('Составь каждой письмо: отзываю', 'body', { color: 'surfaceInk', weight: 400 }),
+        t('согласие на обработку персональных', 'body', { color: 'surfaceInk', weight: 400 }),
+        t('данных и требую прекратить', 'body', { color: 'surfaceInk', weight: 400 }),
+        t('рекламные звонки.', 'body', { color: 'surfaceInk', weight: 400 }),
       ],
       { gap: 0 },
     ),

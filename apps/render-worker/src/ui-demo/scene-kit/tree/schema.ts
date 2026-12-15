@@ -46,15 +46,15 @@ export const TREE_TOKENS = ['poster', 'display', 'headline', 'card', 'body', 'ca
 export const ICON_SCALE = ['compact', 'regular', 'large', 'xlarge'] as const;
 export type IconScale = (typeof ICON_SCALE)[number];
 export const ICON_SCALE_PX: Record<IconScale, number> = {
-  compact: 24,
-  regular: 32,
-  large: 48,
-  xlarge: 64,
+  compact: 26,
+  regular: 34,
+  large: 52,
+  xlarge: 69,
 };
 export type IconSize = number | IconScale;
 
 export function resolveIconSize(size: IconSize): number {
-  return typeof size === 'number' ? size : ICON_SCALE_PX[size];
+  return typeof size === 'number' ? Math.round(size * 1.08) : ICON_SCALE_PX[size];
 }
 
 /** The two kinds of node; a frame is a tree of both, never a third kind. */

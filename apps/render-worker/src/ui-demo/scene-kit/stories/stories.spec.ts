@@ -151,7 +151,7 @@ describe('story compiler', () => {
     expect(built.key).toBe('settings/list/xlarge/5');
     expect(built.forms[0]?.count).toBe(5);
     expect(texts(built.tree)).toContainEqual({ value: '1 Гбит/с', token: 'headline' });
-    expect(icons(built.tree)).toContain(56);
+    expect(icons(built.tree)).toContain(60);
   });
 
   it('compiles a table as sections and counts them', () => {

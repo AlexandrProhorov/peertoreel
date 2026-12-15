@@ -32,11 +32,11 @@ export const TREE_STYLE = {
     gap: 0,
   },
   badge: {
-    paddingY: 8,
-    paddingX: 16,
+    paddingY: 9,
+    paddingX: 18,
     radius: 999,
-    token: 'caption',
-    weight: 600,
+    token: 'label',
+    weight: 700,
     tone: 'accent',
   },
   line: {

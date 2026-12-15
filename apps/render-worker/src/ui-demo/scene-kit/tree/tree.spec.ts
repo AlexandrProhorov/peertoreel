@@ -48,9 +48,9 @@ describe('tree schema', () => {
     const icon = { type: 'icon', emoji: '??', size: 'xlarge' } as TreeNode;
 
     expect(treeNodeSchema.safeParse(icon).success).toBe(true);
-    expect(resolveIconSize('compact')).toBe(24);
-    expect(resolveIconSize('xlarge')).toBe(64);
-    expect(resolveIconSize(40)).toBe(40);
+    expect(resolveIconSize('compact')).toBe(26);
+    expect(resolveIconSize('xlarge')).toBe(69);
+    expect(resolveIconSize(40)).toBe(43);
     expect(treeNodeSchema.safeParse({ type: 'icon', name: 'owl', size: 'xl' }).success).toBe(false);
   });
 

@@ -62,7 +62,7 @@ describe('element style', () => {
     expect(style.borderRadius).toBe(TREE_STYLE.badge.radius);
     expect(style.background).toBe(theme.accent);
     expect(style.color).toBe(theme.accentInk);
-    expect(style.fontSize).toBe(TYPE_SCALE.caption.fontSize);
+    expect(style.fontSize).toBe(TYPE_SCALE.label.fontSize);
     expect(style.fontWeight).toBe(TREE_STYLE.badge.weight);
   });
 
