@@ -82,6 +82,7 @@ export async function runDetailerStage(
     (forbiddenIcons.size === 0
       ? ''
       : `\n\nНе повторяй иконки/эмодзи из других битов серии: ${[...forbiddenIcons].join(', ')}. Выбери другие.`) +
+    '\n\nПроверенные иконки: 3D-имена (airplane, envelope, coin, full-moon, red-heart, locked, bell, gear, ledger, candy, crystal-ball, framed-picture, owl, panda) или эмодзи 💡 🔍 🤖 🧩 ✅ 📄 🔑 🌿 🛡️ ⚙️ 🔔 🔒 🧾 📝 💬. Другие эмодзи запрещены.' +
     '\n\nЭлементы type:"composite" уже собраны Архитектором из примитивов — не добавляй их id в blocks/relations. Не повторяй одну и ту же иконку/эмодзи дважды в кадре или в серии.';
   const base = prompts.user
     .replace('{{brief}}', JSON.stringify(brief, null, 2))

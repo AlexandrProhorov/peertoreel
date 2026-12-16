@@ -1,4 +1,4 @@
-import { framePlanSchema, type BeatBrief, type FramePlan } from '@peertoreel/contracts';
+import { FRAME_CATEGORY_TITLES, framePlanSchema, type BeatBrief, type FrameCategory, type FramePlan } from '@peertoreel/contracts';
 import {
   checkFramePlan,
   collectPlanCompositeIcons,
@@ -39,6 +39,7 @@ export async function runArchitectStage(
   forbiddenSignatures: ReadonlySet<string> = new Set(),
   forbiddenIcons: ReadonlySet<string> = new Set(),
   forbiddenFooterFamilies: ReadonlySet<string> = new Set(),
+  requiredCategory?: FrameCategory,
 ): Promise<ArchitectStageResult> {
   const briefJson = JSON.stringify(brief, null, 2);
   const constraintBlock =
@@ -78,6 +79,10 @@ export async function runArchitectStage(
     }
     if (parsed.data.id !== brief.id) {
       problems = `- [id] id must be "${brief.id}", got "${parsed.data.id}"`;
+      continue;
+    }
+    if (requiredCategory !== undefined && parsed.data.category !== requiredCategory) {
+      problems = `- [category] для этого кадра нужна категория "${requiredCategory}" (${FRAME_CATEGORY_TITLES[requiredCategory]}), got "${parsed.data.category}"`;
       continue;
     }
     const repaired = normalizeFramePlan(parsed.data);

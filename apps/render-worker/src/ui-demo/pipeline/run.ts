@@ -1,9 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  FRAME_CATEGORY_TITLES,
+  seriesBriefSchema,
   topicBriefSchema,
   type BeatBrief,
   type CriticResult,
+  type FrameCategory,
   type FramePlan,
   type SeriesBrief,
   type TopicBrief,
@@ -25,6 +28,14 @@ export interface TopicPipelineOptions {
   readonly durationSec: number;
   readonly outRoot: string;
   readonly credentials: Credentials;
+  /** Build a semantic film: hook variants, text beats, composites and UI helpers. */
+  readonly film?: boolean;
+}
+
+interface WorkBeat {
+  readonly brief: BeatBrief;
+  readonly requiredCategory?: FrameCategory;
+  readonly roleNote?: string;
 }
 
 export interface BeatRun {
@@ -105,9 +116,63 @@ export async function runTopicPipeline(
 
   // Stage 1: topic -> series of beat briefs.
   const beatsStage = await runBeatsStage(topic, ctx, beatsPrompts);
-  const series = beatsStage.brief;
+  let series = beatsStage.brief;
+  let work: WorkBeat[] = series.beats.map((brief) => ({ brief }));
+  if (options.film) {
+    if (series.beats.length < 5) throw new Error('film mode needs at least 5 beat briefs');
+    const [hook, second, third, fourth, fifth] = series.beats;
+    if (hook === undefined || second === undefined || third === undefined || fourth === undefined || fifth === undefined) {
+      throw new Error('film mode needs at least 5 beat briefs');
+    }
+    const clone = (source: BeatBrief, id: string): BeatBrief => ({ ...source, id });
+    work = [
+      {
+        brief: clone(hook, 'hook-explainer'),
+        requiredCategory: 'explainer',
+        roleNote:
+          'Семантическая роль: ХУК-объясняльщик. Первый кадр ролика: резкий тезис + композитный приём (поток/ветвление/до-после/схема), который сразу объясняет интригу.',
+      },
+      {
+        brief: clone(hook, 'hook-helper'),
+        requiredCategory: 'visual-helper',
+        roleNote:
+          'Семантическая роль: ХУК-помогатор. Имитируй знакомый UI (уведомление, чек, табло, чат, форма), через который сразу видна проблема или обещание.',
+      },
+      {
+        brief: clone(hook, 'hook-template'),
+        requiredCategory: 'relation-template',
+        roleNote:
+          'Семантическая роль: ХУК-трафарет. Используй отношение (quantity/comparison/orbit/sequence/set), которое само по себе цепляет цифрой, сравнением или орбитой.',
+      },
+      {
+        brief: clone(second, 'beat-text-1'),
+        requiredCategory: 'explainer',
+        roleNote:
+          'Битовый текстовый кадр: без тяжёлой карточки и сложной схемы; крупный текст/цитата/заметка (text role quote/note/accent/voiceover-tail), минимум декора.',
+      },
+      {
+        brief: clone(third, 'beat-text-2'),
+        requiredCategory: 'explainer',
+        roleNote:
+          'Битовый текстовый кадр-акцент: крупная типографика, плашка или цитата; без composite-card, panel и list.',
+      },
+      {
+        brief: clone(fourth, 'beat-composite'),
+        requiredCategory: 'explainer',
+        roleNote:
+          'Композитный кадр: схема/поток/до-после/ветвление из примитивов и второй композитный приём в футере.',
+      },
+      {
+        brief: clone(fifth, 'beat-helper'),
+        requiredCategory: 'visual-helper',
+        roleNote:
+          'Визуальный помогатор: имитация UI (чек/табло/чат/уведомление) с плотным содержанием фактов.',
+      },
+    ];
+    series = seriesBriefSchema.parse({ ...series, beats: work.map((entry) => entry.brief) });
+  }
   await writeFile(path.join(seriesDir, 'series-brief.json'), `${JSON.stringify(series, null, 2)}\n`, 'utf8');
-  console.log(`topic ${topic.id}: ${String(series.beats.length)} beat(s), title: ${series.title}`);
+  console.log(`topic ${topic.id}${options.film ? ' [film]' : ''}: ${String(series.beats.length)} beat(s), title: ${series.title}`);
 
   const usage = {
     beats: beatsStage.usage,
@@ -123,8 +188,13 @@ export async function runTopicPipeline(
     forbiddenSignatures: ReadonlySet<string>,
     forbiddenIcons: ReadonlySet<string>,
     forbiddenFooterFamilies: ReadonlySet<string>,
+    requiredCategory?: FrameCategory,
   ): Promise<BeatRun> => {
-    const baseExtra = [...constraints, ...notes.map((note) => `Critic: ${note}`)];
+    const categoryLine =
+      requiredCategory === undefined
+        ? []
+        : [`категория кадра строго: ${requiredCategory} (${FRAME_CATEGORY_TITLES[requiredCategory]})`];
+    const baseExtra = [...constraints, ...categoryLine, ...notes.map((note) => `Critic: ${note}`)];
     const architectUsage = emptyUsage();
     const detailerUsage = emptyUsage();
     let architectAttempts = 0;
@@ -141,6 +211,7 @@ export async function runTopicPipeline(
         forbiddenSignatures,
         forbiddenIcons,
         forbiddenFooterFamilies,
+        requiredCategory,
       );
       addUsage(usage.architect, architect.usage);
       addUsage(architectUsage, architect.usage);
@@ -203,9 +274,11 @@ export async function runTopicPipeline(
   const seenSignatures = new Set<string>();
   const seenIcons = new Set<string>();
   const seenFooterFamilies = new Set<string>();
-  for (const brief of series.beats) {
+  for (const entry of work) {
+    const brief = entry.brief;
     const previous = beats[beats.length - 1];
     const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures], [...seenIcons]);
+    if (entry.roleNote !== undefined) constraints.push(entry.roleNote);
     if (seenFooterFamilies.size > 0) {
       constraints.push(
         `не повторяй семейства футера: ${[...seenFooterFamilies].join(' ; ')}. Выбери другое семейство (text:quote/note/accent/voiceover-tail, tags, scatter, icons, composite-card, selection, list, anchor).`,
@@ -223,6 +296,7 @@ export async function runTopicPipeline(
       seenSignatures,
       seenIcons,
       seenFooterFamilies,
+      entry.requiredCategory,
     );
     seenSignatures.add(accepted.signature);
     if (accepted.footerFamily.length > 0) seenFooterFamilies.add(accepted.footerFamily);
@@ -247,7 +321,8 @@ export async function runTopicPipeline(
       byBeat.set(issue.beatId, list);
     }
     const revised: BeatRun[] = [];
-    for (const [index, brief] of series.beats.entries()) {
+    for (const [index, entry] of work.entries()) {
+      const brief = entry.brief;
       const notes = byBeat.get(brief.id);
       if (notes === undefined) {
         const existing = beats[index];
@@ -271,6 +346,7 @@ export async function runTopicPipeline(
           forbidden,
           forbiddenIcons,
           forbiddenFooters,
+          entry.requiredCategory,
         ),
       );
     }

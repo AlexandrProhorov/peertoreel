@@ -484,11 +484,11 @@ export const framePlanSchema = z
         message: 'the header band takes only thesis and decor items',
       });
     }
-    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation' || item.type === 'composite')) {
+    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation' || item.type === 'composite' || item.type === 'text')) {
       context.addIssue({
         code: 'custom',
         path: ['body'],
-        message: 'the body band needs at least one block, relation or composite item',
+        message: 'the body band needs at least one content item (block, relation, composite or text)',
       });
     }
   });

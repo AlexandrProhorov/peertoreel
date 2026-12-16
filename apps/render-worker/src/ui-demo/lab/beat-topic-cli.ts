@@ -14,12 +14,13 @@ import {
 /**
  * Topic -> beats -> architect -> detailer -> critic -> episode.
  *
- *   ui:beat-run --topic smoke-test [--seed 7] [--think] [--duration 4]
+ *   ui:beat-run --topic smoke-test [--seed 7] [--think] [--film] [--duration 4]
  */
 async function main(): Promise<void> {
   const topicArg = optionValue('--topic') ?? 'spam-calls';
   const seed = Number(optionValue('--seed') ?? 7);
   const think = process.argv.includes('--think');
+  const film = process.argv.includes('--film');
   const durationSec = Number(optionValue('--duration') ?? 4);
   const outRoot = optionValue('--out') ?? path.join(renderWorkerDir, 'out/lab-beat/topics');
   if (!Number.isFinite(seed)) throw new Error('--seed must be a number');
@@ -39,11 +40,12 @@ async function main(): Promise<void> {
     durationSec,
     outRoot,
     credentials,
+    film,
   });
 
   const renderDir = path.join(renderWorkerDir, 'out/render');
   await mkdir(renderDir, { recursive: true });
-  const baseStem = `${topic.id}-seed${String(Math.trunc(seed))}`;
+  const baseStem = `${topic.id}${film ? '-film' : ''}-seed${String(Math.trunc(seed))}`;
   const stem = await nextRenderStem(renderDir, baseStem);
   const renderEpisode = path.join(renderDir, `${stem}-episode.json`);
   const renderReport = path.join(renderDir, `${stem}-report.json`);
