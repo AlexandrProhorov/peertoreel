@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Fade is the default entrance: light, unobtrusive, and it dominates the model's
  * choices, which is fine. Two things are not: a film cut together with hard cuts,
  * and the same slide repeated because each scene was written blind to its

@@ -1,8 +1,8 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
-import { CANVAS } from './platform.js';
+import { CANVAS } from './scene-kit/platform.js';
 import type { SpeechTrack, UiEpisode } from './spec.js';
 import { captionWords, speechTimeline } from './timeline.js';
-import { textStyle } from './typography.js';
+import { textStyle } from './scene-kit/typography.js';
 
 /**
  * Captions read the speech stream only. A device never uses them to decide when

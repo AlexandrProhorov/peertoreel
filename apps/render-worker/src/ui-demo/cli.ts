@@ -11,6 +11,7 @@ import {
   type UiScene,
 } from './spec.js';
 import { placeScenes } from './scene-timeline.js';
+import type { TreeNode } from './scene-kit/tree/schema.js';
 import { scheduleWords } from './timing.js';
 
 /**
@@ -27,9 +28,10 @@ function emitProgress(payload: Record<string, unknown>): void {
 
 function usage(): void {
   console.log(`Usage:
-  pnpm --filter @peertoreel/render-worker ui:demo -- --input <episode.json> [--out <dir>] [--words-per-sec N] [--safe-zones] [--verify]
+  pnpm --filter @peertoreel/render-worker ui:demo -- --input <episode.json> [--out <dir>] [--name <prefix>] [--words-per-sec N] [--safe-zones] [--verify]
 
 Renders a 1080x1920/30 h264 silent episode from interface devices.
+--name prefixes the output video (<prefix>.mp4) and stills (<prefix>-<frame>.png).
 --safe-zones draws the platform zones on top of the frames.
 --verify renders the episode twice and fails if the output is not byte-identical.
 `);
@@ -101,6 +103,23 @@ function numberOption(name: string, fallback: number): number {
 }
 
 /** Text that the narration would speak for a scene (speech stream only). */
+function treeText(node: TreeNode): string {
+  switch (node.type) {
+    case 'text':
+    case 'badge':
+    case 'selection':
+      return node.value;
+    case 'icon':
+    case 'line':
+    case 'bar':
+    case 'plot':
+    case 'spacer':
+      return '';
+    default:
+      return node.children.map((child) => treeText(child)).join(' ');
+  }
+}
+
 function speechText(scene: UiScene): string {
   switch (scene.device) {
     case 'prompt-card':
@@ -134,6 +153,8 @@ function speechText(scene: UiScene): string {
         .map((element) => element.params.text)
         .filter((text): text is string => typeof text === 'string')
         .join(' ');
+    case 'tree':
+      return treeText(scene.tree);
   }
 }
 
@@ -165,6 +186,7 @@ async function main(): Promise<void> {
   const cwd = process.cwd();
   const inputPath = path.resolve(cwd, input);
   const outDir = path.resolve(cwd, optionValue('--out') ?? 'out/ui-demo');
+  const name = optionValue('--name');
   const wordsPerSec = numberOption('--words-per-sec', DEFAULT_WORDS_PER_SEC);
   const seed = Math.trunc(numberOption('--seed', 7));
   const showSafeZones = process.argv.includes('--safe-zones');
@@ -184,7 +206,7 @@ async function main(): Promise<void> {
 
   await mkdir(outDir, { recursive: true });
 
-  const outPath = path.join(outDir, 'episode.mp4');
+  const outPath = path.join(outDir, name === undefined ? 'episode.mp4' : `${name}.mp4`);
   const totalFrames = uiEpisodeFrames(episode, SCENE_FPS);
 
   console.log(`input: ${inputPath}`);
@@ -198,7 +220,7 @@ async function main(): Promise<void> {
 
   if (stills.length > 0) {
     for (const frame of stills) {
-      const stillPath = path.join(outDir, `still-${frame}.png`);
+      const stillPath = path.join(outDir, name === undefined ? `still-${frame}.png` : `${name}-${frame}.png`);
 
       await renderUiStill({ episode, showSafeZones, frame, outPath: stillPath });
       console.log(`still ${frame} -> ${stillPath}`);

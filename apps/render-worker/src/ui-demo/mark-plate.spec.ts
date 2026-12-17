@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TYPE_SCALE } from './typography.js';
-import { MIN_FONT_SCALE, markPlateBox } from './typography-rules.js';
+import { TYPE_SCALE } from './scene-kit/typography.js';
+import { MIN_FONT_SCALE, markPlateBox } from './scene-kit/typography-rules.js';
 
 /**
  * The highlight plate is painted per wrapped line. When it is taller than the

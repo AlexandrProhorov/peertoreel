@@ -1,5 +1,5 @@
-import { TYPE_BOX_RULES, tokenForHeight } from '../typography-rules.js';
-import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../platform.js';
+import { TYPE_BOX_RULES, tokenForHeight } from '../scene-kit/typography-rules.js';
+import { CANVAS, CRITICAL_SAFE_BOUNDS } from '../scene-kit/platform.js';
 import {
   deriveTiming,
   sceneDurationSec,
@@ -13,10 +13,10 @@ import {
   themeById,
   type UiTheme,
   type UiThemeId,
-} from '../themes.js';
+} from '../scene-kit/themes.js';
 import { clampLayout } from './clamp.js';
 import { snapThemeColors } from './colors.js';
-import { contrast, toneColor } from '../quality.js';
+import { contrast, toneColor } from '../scene-kit/quality.js';
 import { salvageEpisode, salvageScene, type Repair } from './salvage.js';
 
 /**
@@ -612,6 +612,178 @@ function repairTracks(elements: readonly Unknown[], repairs: Repair[]): Unknown[
   });
 }
 
+/**
+ * A divider belongs to the surface it sits on. A line whose middle lands inside
+ * a card is snapped to that card's edge so it cannot hide underneath or stick
+ * out of the frame like a stray tick.
+ */
+function repairLines(elements: readonly Unknown[], repairs: Repair[]): Unknown[] {
+  const surfaces = elements.filter((element) => {
+    const primitive = element['primitive'];
+    const layout = element['layout'];
+
+    return (
+      (primitive === 'card' || primitive === 'pill' || primitive === 'bubble') &&
+      isObject(layout) &&
+      typeof layout['x'] === 'number' &&
+      typeof layout['y'] === 'number' &&
+      typeof layout['width'] === 'number' &&
+      typeof layout['height'] === 'number'
+    );
+  });
+
+  return elements.map((element) => {
+    if (element['primitive'] !== 'line' || !isObject(element['params'])) {
+      return element;
+    }
+
+    const params = element['params'];
+    const x1 = params['fromX'];
+    const y1 = params['fromY'];
+    const x2 = params['toX'];
+    const y2 = params['toY'];
+
+    if (
+      typeof x1 !== 'number' ||
+      typeof y1 !== 'number' ||
+      typeof x2 !== 'number' ||
+      typeof y2 !== 'number'
+    ) {
+      return element;
+    }
+
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+    const host = surfaces.find((surface) => {
+      const layout = surface['layout'] as Record<string, number>;
+
+      return (
+        midX >= layout['x']! &&
+        midX <= layout['x']! + layout['width']! &&
+        midY >= layout['y']! &&
+        midY <= layout['y']! + layout['height']!
+      );
+    });
+
+    if (host === undefined) {
+      return element;
+    }
+
+    const layout = host['layout'] as Record<string, number>;
+    const inset = 8;
+    const left = layout['x']! + inset;
+    const right = layout['x']! + layout['width']! - inset;
+    const top = layout['y']! + inset;
+    const bottom = layout['y']! + layout['height']! - inset;
+    const clampX = (value: number): number => Math.min(Math.max(value, left), right);
+    const clampY = (value: number): number => Math.min(Math.max(value, top), bottom);
+    const next = {
+      fromX: clampX(x1),
+      fromY: clampY(y1),
+      toX: clampX(x2),
+      toY: clampY(y2),
+    };
+
+    if (
+      next.fromX === x1 &&
+      next.fromY === y1 &&
+      next.toX === x2 &&
+      next.toY === y2
+    ) {
+      return element;
+    }
+
+    repairs.push({
+      element: typeof element['id'] === 'string' ? element['id'] : null,
+      path: 'line-inside-surface',
+      reason: 'a divider belongs to its surface: the segment is snapped to the surface edge',
+      from: `${x1}..${x2} / ${y1}..${y2}`,
+      to: `${next.fromX}..${next.toX} / ${next.fromY}..${next.toY}`,
+    });
+
+    return { ...element, params: { ...params, ...next } };
+  });
+}
+
+/**
+ * A card without its own caption that swallows its children leaves a hole in
+ * the frame: the surface is drawn at a size the content never fills. Hug the
+ * content instead of keeping the author's box.
+ */
+function shrinkCards(elements: readonly Unknown[], repairs: Repair[]): Unknown[] {
+  return elements.map((element) => {
+    if (element['primitive'] !== 'card' || !isObject(element['layout'])) {
+      return element;
+    }
+
+    const params = isObject(element['params']) ? element['params'] : {};
+    const caption = params['text'];
+
+    if (typeof caption === 'string' && caption.trim() !== '') {
+      return element;
+    }
+
+    const box = element['layout'] as Record<string, number>;
+    const outer = {
+      x: box['x'] ?? 0,
+      y: box['y'] ?? 0,
+      width: box['width'] ?? 0,
+      height: box['height'] ?? 0,
+    };
+
+    if (!(outer.width > 0 && outer.height > 0)) {
+      return element;
+    }
+
+    const children = elements.filter((other) => {
+      if (other === element || !isObject(other['layout'])) {
+        return false;
+      }
+
+      const inner = other['layout'] as Record<string, number>;
+      const child = {
+        x: inner['x'] ?? 0,
+        y: inner['y'] ?? 0,
+        width: inner['width'] ?? 0,
+        height: inner['height'] ?? 0,
+      };
+
+      return child.width > 0 && child.height > 0 && containsBox(outer, child);
+    });
+
+    if (children.length === 0) {
+      return element;
+    }
+
+    const boxes = children.map((child) => child['layout'] as Record<string, number>);
+    const left = Math.min(...boxes.map((inner) => inner['x'] ?? 0));
+    const top = Math.min(...boxes.map((inner) => inner['y'] ?? 0));
+    const right = Math.max(...boxes.map((inner) => (inner['x'] ?? 0) + (inner['width'] ?? 0)));
+    const bottom = Math.max(...boxes.map((inner) => (inner['y'] ?? 0) + (inner['height'] ?? 0)));
+    const contentArea = (right - left) * (bottom - top);
+
+    if (contentArea >= 0.5 * outer.width * outer.height) {
+      return element;
+    }
+
+    const pad = 40;
+    const x = Math.max(0, left - pad);
+    const y = Math.max(0, top - pad);
+    const width = Math.min(CANVAS.width - x, right - left + pad * 2);
+    const height = Math.min(CANVAS.height - y, bottom - top + pad * 2);
+
+    repairs.push({
+      element: typeof element['id'] === 'string' ? element['id'] : null,
+      path: 'card-hugs-content',
+      reason: 'an empty surface reads as a hole: the box shrinks to the content it holds',
+      from: `${outer.width}x${outer.height}`,
+      to: `${width}x${height}`,
+    });
+
+    return { ...element, layout: { x, y, width, height } };
+  });
+}
+
 function stackTracks(elements: readonly Unknown[], repairs: Repair[]): Unknown[] {
   /* A rail that lands on a captioned surface is unreadable: slide it below that
      surface instead of leaving the fill hidden under a card. */
@@ -1106,7 +1278,7 @@ export function normalizeRawEpisode(raw: unknown, repairs: Repair[] = []): unkno
          sees the scene. */
       finalElements = ensureHierarchy(finalElements, repairs);
       finalElements = fixContrast(finalElements, theme, repairs);
-      finalElements = stackTracks(repairTracks(finalElements, repairs), repairs);
+      finalElements = shrinkCards(stackTracks(repairTracks(repairLines(finalElements, repairs), repairs), repairs), repairs);
 
       return {
         ...scene,

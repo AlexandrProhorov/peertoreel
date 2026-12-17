@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { TEXT_PRIMITIVES } from '../catalog.js';
+import { TEXT_PRIMITIVES } from '../scene-kit/catalog.js';
 import { lintMeasurements } from '../lint/rules.js';
 import { measureUiEpisode } from '../lint/render.js';
 import type { UiEpisode } from '../spec.js';
-import { MIN_FONT_SCALE, tokenForHeight } from '../typography-rules.js';
-import { CRITICAL_SAFE_BOUNDS } from '../platform.js';
+import { MIN_FONT_SCALE, tokenForHeight } from '../scene-kit/typography-rules.js';
+import { CRITICAL_SAFE_BOUNDS } from '../scene-kit/platform.js';
 import { clampLayout } from './clamp.js';
 import { growToFit } from './grow.js';
 

@@ -36,6 +36,71 @@ function measurement(overrides: Partial<SceneMeasurement> = {}): SceneMeasuremen
   };
 }
 
+describe('frame bands', () => {
+  const tree = (boxes: MeasuredBox[]): SceneMeasurement => ({
+    sceneId: 'frame',
+    device: 'tree',
+    frame: 84,
+    fontsReady: true,
+    boxes,
+  });
+  const bodyBand = box('surface', 'tree-band', rect(32, 390, 1016, 1140), { band: 'body' });
+  const headerBand = box('surface', 'tree-band', rect(32, 32, 1016, 342), { band: 'header' });
+
+  it('flags text that leaves its band', () => {
+    const violations = lintScene(
+      tree([
+        headerBand,
+        bodyBand,
+        box('critical', 'tree-text', rect(40, 370, 200, 40), {
+          band: 'body',
+          outsideBand: true,
+          text: 'вылезло',
+        }),
+      ]),
+    );
+
+    expect(violations.map((violation) => violation.rule)).toContain('tree-band-overflow');
+  });
+
+  it('warns when the body is mostly empty', () => {
+    const violations = lintScene(
+      tree([
+        bodyBand,
+        box('critical', 'tree-text', rect(40, 400, 200, 40), {
+          band: 'body',
+          outsideBand: false,
+        }),
+        box('critical', 'tree-text', rect(40, 600, 200, 40), {
+          band: 'body',
+          outsideBand: false,
+        }),
+      ]),
+    );
+    const sparse = violations.find((violation) => violation.rule === 'frame-sparse');
+
+    expect(sparse?.severity).toBe('warning');
+  });
+
+  it('does not warn when the body is covered', () => {
+    const violations = lintScene(
+      tree([
+        bodyBand,
+        box('critical', 'tree-text', rect(40, 400, 200, 40), {
+          band: 'body',
+          outsideBand: false,
+        }),
+        box('critical', 'tree-text', rect(40, 1400, 200, 40), {
+          band: 'body',
+          outsideBand: false,
+        }),
+      ]),
+    );
+
+    expect(violations.map((violation) => violation.rule)).not.toContain('frame-sparse');
+  });
+});
+
 describe('ui lint rules', () => {
   it('accepts a layout that fits the content and platform bounds', () => {
     expect(lintScene(measurement())).toEqual([]);

@@ -1,5 +1,5 @@
-import { PRIMITIVES, type PrimitiveId } from '../catalog.js';
-import { resolveThemeColor, type UiTheme } from '../themes.js';
+import { PRIMITIVES, type PrimitiveId } from '../scene-kit/catalog.js';
+import { resolveThemeColor, type UiTheme } from '../scene-kit/themes.js';
 import type { Repair } from './salvage.js';
 
 /**

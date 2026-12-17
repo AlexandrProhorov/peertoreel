@@ -1,5 +1,5 @@
 import { AbsoluteFill, Freeze, useVideoConfig } from 'remotion';
-import { CANVAS } from '../platform.js';
+import { CANVAS } from '../scene-kit/platform.js';
 import type { UiEpisode } from '../spec.js';
 import { uiSceneFrames } from '../spec.js';
 import { useLocalFontsReady } from '../UiEpisode.js';import { UiSceneView } from '../UiScene.js';

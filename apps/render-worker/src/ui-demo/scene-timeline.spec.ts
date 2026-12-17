@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placeScenes, sceneExitOpacity, sceneExitStyle } from './scene-timeline.js';
 import { sceneEnterFrames } from './scene-enter.js';
-import { CANVAS } from './platform.js';
+import { CANVAS } from './scene-kit/platform.js';
 
 /**
  * The transition eats into the outgoing scene's tail. The timeline does not

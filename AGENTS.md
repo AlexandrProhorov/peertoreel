@@ -285,3 +285,6 @@ only names the current milestone in §1 when it matters for the code.
 10. AI image/vector models must never generate technical diagrams with baked-in labels or
     arrows. Diagrams use structured Remotion layers or verified text-free SVGs with Remotion
     callouts (ADR-0015).
+11. Never commit, amend, squash or rewrite history without the user's explicit approval in the
+    current session. Leave changes in the working tree and ask; one logical change per commit
+    when approval is given, never one file per commit.

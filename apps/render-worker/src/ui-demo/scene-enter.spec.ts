@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTER_IDS, easeInOut, sceneEnterFrames, sceneEnterStyle } from './scene-enter.js';
-import { CANVAS } from './platform.js';
+import { CANVAS } from './scene-kit/platform.js';
 
 /**
  * The transition is a pure function of (name, frame): the same frame always

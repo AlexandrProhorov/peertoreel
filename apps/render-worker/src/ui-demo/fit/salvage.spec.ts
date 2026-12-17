@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTextBox } from '../typography-rules.js';
+import { checkTextBox } from '../scene-kit/typography-rules.js';
 import { normalizeRawEpisode } from './normalize.js';
 import { salvageScene, type Repair } from './salvage.js';
 

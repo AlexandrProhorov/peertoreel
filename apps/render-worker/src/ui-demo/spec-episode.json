@@ -26,7 +26,7 @@
           {
             "id": "e2",
             "primitive": "label",
-            "layout": { "x": 132, "y": 660, "width": 758, "height": 90 },
+            "layout": { "x": 132, "y": 660, "width": 758, "height": 98 },
             "params": {
               "text": "композиция из примитивов",
               "token": "headline",

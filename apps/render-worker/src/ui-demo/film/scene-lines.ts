@@ -1,4 +1,4 @@
-import { TEXT_PRIMITIVES, type PrimitiveId } from '../catalog.js';
+import { TEXT_PRIMITIVES, type PrimitiveId } from '../scene-kit/catalog.js';
 import type { SpecScene } from '../spec.js';
 import type { SpokenWord } from './voice.js';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UI_THEMES } from '../themes.js';
+import { UI_THEMES } from '../scene-kit/themes.js';
 
 /**
  * Phase 1: the arc. One short call decides what the film is made of, before any

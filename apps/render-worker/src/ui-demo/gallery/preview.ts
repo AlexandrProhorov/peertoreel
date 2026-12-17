@@ -7,11 +7,11 @@
  * animates it (type, fill, draw, drag).
  */
 
-import type { PrimitiveId } from '../catalog.js';
-import { CANVAS } from '../platform.js';
+import type { PrimitiveId } from '../scene-kit/catalog.js';
+import { CANVAS } from '../scene-kit/platform.js';
 import type { SpecScene } from '../spec.js';
 import { SCENE_FPS } from '../../video-target.js';
-import type { UiThemeId } from '../themes.js';
+import type { UiThemeId } from '../scene-kit/themes.js';
 import { PRIMITIVE_DEFAULTS, type GalleryValue } from './catalog.js';
 
 export type PreviewParams = Readonly<Record<string, GalleryValue>>;

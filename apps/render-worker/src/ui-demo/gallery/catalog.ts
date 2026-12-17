@@ -15,9 +15,9 @@ import {
   type ParameterSpec,
   type PrimitiveContract,
   type PrimitiveId,
-} from '../catalog.js';
-import { CANVAS } from '../platform.js';
-import { UI_THEMES } from '../themes.js';
+} from '../scene-kit/catalog.js';
+import { CANVAS } from '../scene-kit/platform.js';
+import { UI_THEMES } from '../scene-kit/themes.js';
 import { SCENE_FPS } from '../../video-target.js';
 
 /**
