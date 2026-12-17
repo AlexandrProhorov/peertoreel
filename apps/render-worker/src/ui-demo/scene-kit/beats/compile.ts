@@ -216,6 +216,7 @@ function itemSignature(item: FrameItem): string {
   if (item.type === 'text') return `text:${item.role}:${align}`;
   if (item.type === 'decor') return `decor:${item.shape}:${align}`;
   if (item.type === 'composite') return `composite:${compositeSignature(item.blueprint)}:${align}`;
+  if (item.type === 'ui') return `ui:${compositeSignature(item.blueprint)}:${align}`;
   if (item.type === 'block') {
     return `block:${item.kind}:${item.count === undefined ? 'auto' : String(item.count)}:${align}`;
   }

@@ -7,14 +7,17 @@ import { card, text } from '../frames/blocks.js';
 import { treeIssues, treeNodeSchema, type TreeNode } from '../tree/schema.js';
 import {
   BeatAssemblyError,
+  actualCategory,
   assembleFramePlan,
   checkFramePlan,
   detailerFillSchema,
   footerFamily,
+  heroRelation,
   normalizeFramePlan,
 } from './architect.js';
 import { compileBeat, frameSignature, macroSignature } from './compile.js';
 import { validateSeriesBrief } from './series.js';
+import { planUiItem, uiBlueprintIssues, uiBlueprintSignals, uiSkeleton } from './ui.js';
 
 const thesis = { lines: [{ segments: [{ text: 'тест' }], plate: 'none' }], align: 'center', plate: 'none' };
 const block: TreeNode = card([text('блок', 'body')], { fill: 'surface' });
@@ -207,6 +210,202 @@ describe('free frame plan assembly', () => {
     expect(footerFamily(textPlan)).toBe('text:voiceover-tail');
   });
 
+  it('classifies structure, not labels: explainer / relation-template / visual-helper', () => {
+    const free = framePlanSchema.parse({
+      ...plan(),
+      category: 'explainer',
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [
+              {
+                id: 'composite',
+                type: 'composite',
+                intent: 'схема',
+                blueprint: { type: 'card', children: [{ type: 'text', value: 'схема', token: 'card' }] },
+              },
+            ],
+          },
+        ],
+      },
+      footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'итог' }] },
+    });
+    expect(actualCategory(free)).toBe('explainer');
+    expect(checkFramePlan(free).filter((issue) => issue.level === 'error')).toEqual([]);
+
+    const hero = framePlanSchema.parse({
+      ...orbitPlan(),
+      category: 'relation-template',
+    });
+    expect(heroRelation(hero)?.id).toBe('orbit');
+    expect(actualCategory(hero)).toBe('relation-template');
+    expect(checkFramePlan(hero).filter((issue) => issue.level === 'error')).toEqual([]);
+
+    const half = framePlanSchema.parse({
+      ...plan(),
+      category: 'relation-template',
+      body: {
+        shelves: [
+          { id: 'rel', share: 0.5, items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'круг' }] },
+          { id: 'txt', share: 0.5, items: [{ id: 'note', type: 'text', role: 'note', lines: [{ segments: [{ text: 'подпись' }] }] }] },
+        ],
+      },
+      footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'итог' }] },
+    });
+    expect(heroRelation(half)?.id).toBe('orbit');
+    expect(actualCategory(half)).toBe('relation-template');
+    expect(checkFramePlan(half).filter((issue) => issue.level === 'error')).toEqual([]);
+
+    const small = framePlanSchema.parse({
+      ...half,
+      body: {
+        shelves: [
+          { id: 'rel', share: 0.4, items: [{ id: 'orbit', type: 'relation', relation: 'orbit', variant: 'ring', intent: 'круг' }] },
+          { id: 'txt', share: 0.6, items: [{ id: 'note', type: 'text', role: 'note', lines: [{ segments: [{ text: 'подпись' }] }] }] },
+        ],
+      },
+    });
+    expect(heroRelation(small)).toBeUndefined();
+    expect(actualCategory(small)).toBe('explainer');
+    expect(checkFramePlan(small).some((issue) => issue.rule === 'category:relation-template' && issue.level === 'error')).toBe(true);
+  });
+
+  it('rejects a declared category that contradicts the actual structure', () => {
+    const mislabeled = framePlanSchema.parse({
+      ...orbitPlan(),
+      category: 'explainer',
+    });
+    const issues = checkFramePlan(mislabeled);
+    expect(issues.some((issue) => issue.rule === 'category:explainer' && issue.message.includes('relation-template'))).toBe(true);
+    const blocksOnly = checkFramePlan(plan({ category: 'explainer' }));
+    expect(blocksOnly.some((issue) => issue.rule === 'category:explainer' && issue.message.includes('нет структурной категории'))).toBe(true);
+  });
+
+  it('accepts recognizable UI blueprints and rejects a generic composite card', () => {
+    const receipt = {
+      type: 'card' as const,
+      fill: 'surface' as const,
+      border: true,
+      padding: 24,
+      gap: 12,
+      children: [
+        { type: 'row' as const, justify: 'between' as const, children: [
+          { type: 'text' as const, value: 'заказ', token: 'caption' as const },
+          { type: 'text' as const, value: '№ 42', token: 'caption' as const },
+        ] },
+        { type: 'line' as const },
+        { type: 'row' as const, justify: 'between' as const, children: [
+          { type: 'text' as const, value: 'доставка', token: 'body' as const },
+          { type: 'text' as const, value: '299 ₽', token: 'body' as const },
+        ] },
+        { type: 'row' as const, justify: 'between' as const, children: [
+          { type: 'text' as const, value: 'итог', token: 'card' as const },
+          { type: 'text' as const, value: '398 ₽', token: 'card' as const },
+        ] },
+      ],
+    };
+    const chat = {
+      type: 'stack' as const,
+      gap: 12,
+      children: [
+        { type: 'row' as const, justify: 'start' as const, gap: 8, children: [
+          { type: 'card' as const, fill: 'background' as const, children: [{ type: 'text' as const, value: 'А', token: 'caption' as const }] },
+          { type: 'card' as const, fill: 'surface' as const, children: [{ type: 'text' as const, value: 'Привет', token: 'body' as const }] },
+        ] },
+        { type: 'row' as const, justify: 'end' as const, children: [
+          { type: 'card' as const, fill: 'accent' as const, children: [{ type: 'text' as const, value: 'На связи', token: 'body' as const }] },
+        ] },
+      ],
+    };
+    const notification = {
+      type: 'card' as const,
+      fill: 'surface' as const,
+      border: true,
+      padding: 24,
+      gap: 12,
+      children: [
+        { type: 'row' as const, align: 'center' as const, gap: 12, children: [
+          { type: 'icon' as const, name: 'bell', size: 48 },
+          { type: 'stack' as const, gap: 4, children: [
+            { type: 'text' as const, value: 'Скидка 50%', token: 'card' as const },
+            { type: 'text' as const, value: 'только сегодня', token: 'body' as const },
+          ] },
+        ] },
+        { type: 'row' as const, justify: 'between' as const, children: [
+          { type: 'text' as const, value: 'сейчас', token: 'caption' as const },
+          { type: 'badge' as const, value: 'открыть' },
+        ] },
+      ],
+    };
+    const holdout = {
+      type: 'stack' as const,
+      gap: 12,
+      children: [
+        { type: 'row' as const, justify: 'between' as const, children: [
+          { type: 'text' as const, value: 'Запись', token: 'card' as const },
+          { type: 'badge' as const, value: 'март' },
+        ] },
+        { type: 'grid' as const, columns: 2, gap: 12, children: [
+          { type: 'card' as const, fill: 'surface' as const, children: [{ type: 'text' as const, value: 'пн 10:00', token: 'body' as const }] },
+          { type: 'card' as const, fill: 'surface' as const, children: [{ type: 'text' as const, value: 'вт 12:30', token: 'body' as const }] },
+          { type: 'card' as const, fill: 'surface' as const, children: [{ type: 'text' as const, value: 'ср 15:00', token: 'body' as const }] },
+          { type: 'card' as const, fill: 'surface' as const, children: [{ type: 'text' as const, value: 'чт 18:15', token: 'body' as const }] },
+        ] },
+      ],
+    };
+    for (const blueprint of [receipt, chat, notification, holdout]) {
+      expect(uiBlueprintIssues(blueprint), JSON.stringify(uiBlueprintSignals(blueprint))).toEqual([]);
+    }
+    const generic = {
+      type: 'card' as const,
+      fill: 'surface' as const,
+      padding: 24,
+      children: [
+        { type: 'text' as const, value: 'чек', token: 'headline' as const },
+        { type: 'row' as const, children: [
+          { type: 'badge' as const, value: 'оплачено' },
+          { type: 'text' as const, value: 'сегодня', token: 'caption' as const },
+        ] },
+      ],
+    };
+    expect(uiBlueprintIssues(generic).length).toBeGreaterThan(0);
+
+    const uiPlan = framePlanSchema.parse({
+      ...plan(),
+      id: 'ui-holdout',
+      category: 'visual-helper',
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [{ id: 'helper', type: 'ui', artifact: 'календарь записи', intent: 'выбрать слот', blueprint: holdout }],
+          },
+        ],
+      },
+      footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'запись' }] },
+    });
+    const uiItem = planUiItem(uiPlan);
+    expect(uiItem?.artifact).toBe('календарь записи');
+    expect(uiSkeleton(uiItem!)).toContain('stack[');
+    expect(actualCategory(uiPlan)).toBe('visual-helper');
+    expect(checkFramePlan(uiPlan).filter((issue) => issue.level === 'error')).toEqual([]);
+    const compiled = compileBeat(assembleFramePlan(uiPlan, { blocks: {}, relations: {} }));
+    expect(treeIssues(compiled.tree)).toEqual([]);
+    expect(compiled.signature).toContain('ui:');
+    expect(frameSignature(uiPlan)).toBe(compiled.signature);
+    expect(
+      checkFramePlan(
+        framePlanSchema.parse({
+          ...uiPlan,
+          category: 'explainer',
+        }),
+      ).some((issue) => issue.rule === 'category:explainer' && issue.message.includes('visual-helper')),
+    ).toBe(true);
+  });
+
   it('compiles a composite item from existing primitives without detailer fill', () => {
     const compositePlan = framePlanSchema.parse({
       id: 'composite',
@@ -256,6 +455,39 @@ describe('free frame plan assembly', () => {
     expect(treeIssues(compiled.tree)).toEqual([]);
     expect(treeNodeSchema.safeParse(compiled.tree).success).toBe(true);
     expect( compiled.signature).toContain('composite:card[');
+  });
+
+  it('accepts a safe emoji placed in the icon name field of a blueprint', () => {
+    const emojiPlan = framePlanSchema.parse({
+      id: 'emoji',
+      category: 'explainer',
+      themeId: 'studio-dark',
+      thesis,
+      header: { items: [{ id: 'thesis', type: 'thesis' }] },
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [
+              {
+                id: 'comp',
+                type: 'composite',
+                intent: 'поиск',
+                blueprint: {
+                  type: 'card',
+                  children: [{ type: 'icon', name: '🔍', size: 120 }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'факт' }] },
+    });
+    const compiled = compileBeat(assembleFramePlan(emojiPlan, { blocks: {}, relations: {} }));
+    expect(treeIssues(compiled.tree)).toEqual([]);
+    expect(JSON.stringify(compiled.tree)).toContain('🔍');
   });
 });
 

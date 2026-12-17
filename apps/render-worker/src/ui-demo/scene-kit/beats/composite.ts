@@ -130,6 +130,9 @@ export function compileCompositeNode(node: CompositeNode): TreeNode {
       if (node.name !== undefined && (ASSET_KEYS as readonly string[]).includes(node.name)) {
         return icon(node.name as (typeof ASSET_KEYS)[number], node.size);
       }
+      if (node.name !== undefined && SAFE_EMOJI_NORMALIZED.has(normalizeEmoji(node.name))) {
+        return emojiIcon(node.name, node.size);
+      }
       if (node.emoji !== undefined) return emojiIcon(node.emoji, node.size);
       throw new Error(`composite icon has unknown asset "${node.name ?? ''}" and no emoji`);
     case 'line':

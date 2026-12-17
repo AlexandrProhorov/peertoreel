@@ -1,15 +1,19 @@
 import { z } from 'zod';
 import {
   FRAME_BLOCK_COUNTS,
+  FRAME_CATEGORY_TITLES,
   framePlanSchema,
   type FrameBand,
   type FrameBlockItem,
+  type FrameCategory,
   type FrameItem,
   type FramePlan,
+  type FrameRelationItem,
 } from '@peertoreel/contracts';
 import { treeNodeSchema, treeIssues } from '../tree/schema.js';
 import { composeRelation, RelationSpecError } from '../relations/registry.js';
 import { compositeIconList, compileCompositeNode } from './composite.js';
+import { uiBlueprintIssues } from './ui.js';
 import type {
   ResolvedFrameBand,
   ResolvedFrameItem,
@@ -67,7 +71,7 @@ export function contentItemIds(plan: FramePlan): { blocks: string[]; relations: 
 export function planCompositeIconList(plan: FramePlan): string[] {
   const out: string[] = [];
   for (const item of planItems(plan)) {
-    if (item.type === 'composite') compositeIconList(item.blueprint, out);
+    if (item.type === 'composite' || item.type === 'ui') compositeIconList(item.blueprint, out);
   }
   return out;
 }
@@ -110,6 +114,7 @@ export function footerFamily(plan: FramePlan): string {
       if (item.type === 'block') return `block:${item.kind}`;
       if (item.type === 'relation') return `relation:${item.relation}`;
       if (item.type === 'composite') return blueprintFamily(item.blueprint);
+      if (item.type === 'ui') return `ui:${item.artifact}`;
       return item.type;
     })
     .join('+');
@@ -128,10 +133,13 @@ function assembleItem(
   if (item.type === 'thesis') return { item };
   if (item.type === 'text') return { item };
   if (item.type === 'decor') return { item };
-  if (item.type === 'composite') {
+  if (item.type === 'composite' || item.type === 'ui') {
     try {
       const node = compileCompositeNode(item.blueprint);
       for (const issue of treeIssues(node)) issues.push(`item "${item.id}": ${issue}`);
+      if (item.type === 'ui') {
+        for (const issue of uiBlueprintIssues(item.blueprint)) issues.push(`item "${item.id}": ${issue}`);
+      }
       return { item, node };
     } catch (error: unknown) {
       issues.push(`item "${item.id}": ${error instanceof Error ? error.message : String(error)}`);
@@ -200,7 +208,7 @@ export function assembleFramePlan(planInput: FramePlan, fillInput: DetailerFill)
 
   const compositeIds = new Set(
     planItems(plan)
-      .filter((item) => item.type === 'composite')
+      .filter((item) => item.type === 'composite' || item.type === 'ui')
       .map((item) => item.id),
   );
   for (const key of Object.keys(fill.blocks)) {
@@ -220,6 +228,52 @@ export interface FramePlanIssue {
   readonly level: 'error' | 'warning';
   readonly rule: string;
   readonly message: string;
+}
+
+export type ActualFrameCategory = FrameCategory | 'unknown';
+
+function bodyContentItems(plan: FramePlan): FrameItem[] {
+  return plan.body.shelves.flatMap((shelf) => shelf.items).filter((item) => item.type !== 'decor');
+}
+
+function bodyItemShare(plan: FramePlan, shelfId: string, itemId: string): number {
+  const shelf = plan.body.shelves.find((entry) => entry.id === shelfId);
+  if (shelf === undefined) return 0;
+  const shelfTotal = plan.body.shelves.reduce((sum, entry) => sum + entry.share, 0) || 1;
+  const shelfShare = shelf.share / shelfTotal;
+  if (shelf.flow === 'row' && shelf.items.length > 1) {
+    const itemTotal = shelf.items.reduce((sum, item) => sum + (item.share ?? 1), 0) || 1;
+    const item = shelf.items.find((entry) => entry.id === itemId);
+    return shelfShare * ((item?.share ?? 1) / itemTotal);
+  }
+  return shelfShare;
+}
+
+/** The body relation that acts as the frame hero: sole body content or ≥50% of body. */
+export function heroRelation(plan: FramePlan): FrameRelationItem | undefined {
+  const content = bodyContentItems(plan);
+  const relations = content.filter((item): item is FrameRelationItem => item.type === 'relation');
+  if (relations.length === 0) return undefined;
+  if (content.length === 1 && relations.length === 1) return relations[0];
+  for (const shelf of plan.body.shelves) {
+    for (const item of shelf.items) {
+      if (item.type !== 'relation') continue;
+      if (bodyItemShare(plan, shelf.id, item.id) >= 0.5 - 1e-9) return item;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What the frame structurally is, regardless of the declared category label:
+ * a UI blueprint wins, then a hero relation, then free composite/text.
+ */
+export function actualCategory(plan: FramePlan): ActualFrameCategory {
+  if (bodyContentItems(plan).some((item) => item.type === 'ui')) return 'visual-helper';
+  if (heroRelation(plan) !== undefined) return 'relation-template';
+  const freeItems = [...bodyContentItems(plan), ...plan.footer.items];
+  if (freeItems.some((item) => item.type === 'composite' || item.type === 'text')) return 'explainer';
+  return 'unknown';
 }
 
 /** Deterministic repair: body shelf shares are rescaled to sum to 1. */
@@ -276,6 +330,44 @@ export function checkFramePlan(planInput: FramePlan): FramePlanIssue[] {
     if (count < range.min || count > range.max) {
       note('error', `count:${item.id}`, `${item.kind} allows ${String(range.min)}..${String(range.max)} items, got ${String(count)}`);
     }
+  }
+  const uiItems = allItems.filter((item) => item.type === 'ui');
+  for (const item of uiItems) {
+    for (const issue of uiBlueprintIssues(item.blueprint)) {
+      note('error', `ui:${item.id}`, `ui "${item.id}" (${item.artifact}): ${issue}`);
+    }
+  }
+  const actual = actualCategory(plan);
+  if (plan.category !== actual) {
+    const actualLabel = actual === 'unknown' ? 'нет структурной категории' : `${actual} (${FRAME_CATEGORY_TITLES[actual]})`;
+    const hint =
+      actual === 'visual-helper'
+        ? 'body содержит plan-level ui-элемент'
+        : actual === 'relation-template'
+          ? 'body содержит hero-отношение (≥50 % body или единственное содержимое body)'
+          : actual === 'explainer'
+            ? 'body/footer содержит composite или text без ui и hero-отношения'
+            : 'добавь в body ui, composite/text или hero-отношение; блоки без свободной композиции категорию не задают';
+    const fix =
+      plan.category === 'explainer'
+        ? actual === 'relation-template'
+          ? ' Для explainer добавь composite/text и уменьши долю relation ниже 50 % body (или убери relation).'
+          : actual === 'visual-helper'
+            ? ' Для explainer убери ui-элемент и собери composite/text.'
+            : ''
+        : plan.category === 'relation-template'
+          ? ' Для relation-template оставь в body одно hero-отношение (≥50 % body) без ui.'
+          : plan.category === 'visual-helper'
+            ? ' Для visual-helper собери body из одного plan-level ui-элемента с blueprint.'
+            : '';
+    note(
+      'error',
+      `category:${plan.category}`,
+      `заявлена категория "${plan.category}" (${FRAME_CATEGORY_TITLES[plan.category]}), фактическая структура — ${actualLabel}: ${hint}.${fix}`,
+    );
+  }
+  if (plan.category === 'visual-helper' && !uiItems.some((item) => bodyContentItems(plan).some((bodyItem) => bodyItem.id === item.id))) {
+    note('error', 'ui:body', 'visual-helper требует plan-level ui-элемент в body');
   }
   return issues;
 }

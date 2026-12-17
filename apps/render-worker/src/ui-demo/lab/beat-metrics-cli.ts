@@ -38,7 +38,28 @@ async function main(): Promise<void> {
   const episodePath = path.resolve(process.cwd(), input);
   const episode = JSON.parse(await readFile(episodePath, 'utf8')) as EpisodeLike;
   const reportPath = optionValue('--report') ?? episodePath.replace(/-episode\.json$/u, '-report.json');
-  let report: { signatures?: string[]; uniqueSignatures?: number; critic?: { verdict?: string } } = {};
+  interface ReportBeat {
+    id?: string;
+    role?: string | null;
+    category?: string;
+    uiArtifact?: string | null;
+    uiSkeleton?: string | null;
+  }
+  interface ReportUi {
+    id?: string;
+    artifact?: string;
+    skeleton?: string;
+  }
+  let report: {
+    signatures?: string[];
+    uniqueSignatures?: number;
+    roles?: (string | null)[];
+    uiHelpers?: ReportUi[];
+    uniqueUiSkeletons?: number;
+    uniqueUiArtifacts?: number;
+    beats?: ReportBeat[];
+    critic?: { verdict?: string };
+  } = {};
   try {
     report = JSON.parse(await readFile(reportPath, 'utf8')) as typeof report;
   } catch {
@@ -57,17 +78,58 @@ async function main(): Promise<void> {
     const footerShape = footer === undefined ? 'none' : shape(footer);
     footerShapes.set(footerShape, (footerShapes.get(footerShape) ?? 0) + 1);
     icons(scene.tree, iconCounts);
-    return { id: scene.id, themeId: scene.themeId ?? null, treeShape, footerShape };
+    const beat = (report.beats ?? []).find(
+      (entry) => entry.id !== undefined && (scene.id === entry.id || scene.id.endsWith(`-${entry.id}`)),
+    );
+    return {
+      id: scene.id,
+      themeId: scene.themeId ?? null,
+      role: beat?.role ?? null,
+      category: beat?.category ?? null,
+      uiArtifact: beat?.uiArtifact ?? null,
+      uiSkeleton: beat?.uiSkeleton ?? null,
+      treeShape,
+      footerShape,
+    };
   });
   const signatures = report.signatures ?? [];
   const relations = [
     ...new Set((signatures.join(' ').match(/relation:([a-z]+)\/[a-z]+/gu) ?? []).map((match) => match.split(':')[1] ?? match)),
   ];
   const composites = (signatures.join(' ').match(/composite:/gu) ?? []).length;
+  const uiHelpers = report.uiHelpers ?? [];
+  const uiArtifactCounts = new Map<string, string[]>();
+  const uiSkeletonCounts = new Map<string, string[]>();
+  for (const ui of uiHelpers) {
+    if (ui.artifact !== undefined) {
+      const list = uiArtifactCounts.get(ui.artifact.toLowerCase()) ?? [];
+      list.push(ui.id ?? '?');
+      uiArtifactCounts.set(ui.artifact.toLowerCase(), list);
+    }
+    if (ui.skeleton !== undefined) {
+      const list = uiSkeletonCounts.get(ui.skeleton) ?? [];
+      list.push(ui.id ?? '?');
+      uiSkeletonCounts.set(ui.skeleton, list);
+    }
+  }
+  const categories = scenes.reduce<Record<string, number>>((counts, scene) => {
+    const category = scene.category ?? 'unknown';
+    counts[category] = (counts[category] ?? 0) + 1;
+    return counts;
+  }, {});
   const metrics = {
     episode: input,
     scenes: scenes.length,
     scenesMeta: scenes,
+    categories,
+    roles: report.roles ?? scenes.map((scene) => scene.role),
+    uiHelpers,
+    uniqueUiSkeletons: report.uniqueUiSkeletons ?? new Set(uiHelpers.map((ui) => ui.skeleton)).size,
+    uniqueUiArtifacts: report.uniqueUiArtifacts ?? uiArtifactCounts.size,
+    uiRepeats: {
+      artifacts: [...uiArtifactCounts.entries()].filter(([, ids]) => ids.length > 1).map(([key, ids]) => ({ key, ids })),
+      skeletons: [...uiSkeletonCounts.entries()].filter(([, ids]) => ids.length > 1).map(([key, ids]) => ({ key, ids })),
+    },
     shapeFamilies: families.size,
     families: [...families.entries()].map(([shapeKey, ids]) => ({ shape: shapeKey, scenes: ids })),
     icons: iconCounts,

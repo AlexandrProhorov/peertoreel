@@ -2,6 +2,7 @@ import {
   criticSchema,
   type BeatBrief,
   type CriticResult,
+  type FilmBeatRole,
   type FramePlan,
   type SeriesBrief,
 } from '@peertoreel/contracts';
@@ -16,12 +17,26 @@ export interface CriticPrompts {
 export interface CriticBeatInput {
   readonly brief: BeatBrief;
   readonly plan: FramePlan;
+  readonly role?: FilmBeatRole;
 }
 
 export interface CriticStageResult {
   readonly result: CriticResult;
   readonly usage: Usage;
   readonly attempts: number;
+}
+
+/** Hook variants share one brief by design; a hook-vs-hook repeat is not a finding. */
+export function filterHookRepeats(result: CriticResult, beats: readonly CriticBeatInput[]): CriticResult {
+  const roles = new Map(beats.map((beat) => [beat.brief.id, beat.role]));
+  const issues = result.issues.filter((issue) => {
+    if (issue.kind !== 'repeat' || roles.get(issue.beatId) !== 'hook') return true;
+    if (issue.otherBeatId === undefined) return true;
+    return roles.get(issue.otherBeatId) !== 'hook';
+  });
+  return issues.length === result.issues.length
+    ? result
+    : { verdict: issues.length === 0 ? 'accept' : result.verdict, issues };
 }
 
 /** Stage 4: series-level review of facts, repeats, logic and text quality. */
@@ -34,8 +49,10 @@ export async function runCriticStage(
   const payload = JSON.stringify(
     beats.map((beat) => ({
       id: beat.brief.id,
+      role: beat.role ?? null,
       brief: { thesis: beat.brief.thesis, facts: beat.brief.facts, must: beat.brief.must, never: beat.brief.never },
       plan: {
+        category: beat.plan.category,
         themeId: beat.plan.themeId,
         thesis: beat.plan.thesis,
         header: beat.plan.header,
@@ -67,7 +84,7 @@ export async function runCriticStage(
         .join('\n');
       continue;
     }
-    return { result: parsed.data, usage, attempts: attempt };
+    return { result: filterHookRepeats(parsed.data, beats), usage, attempts: attempt };
   }
   console.warn(`  critic stage fell back to accept after schema failures:\n${problems}`);
   return { result: { verdict: 'accept', issues: [] }, usage, attempts: 2 };

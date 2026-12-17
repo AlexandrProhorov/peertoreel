@@ -21,7 +21,7 @@ export const frameSpacingSchema = z
   });
 
 export const thesisSegmentSchema = z.object({
-  text: z.string().min(1).max(28),
+  text: z.string().min(1).max(36),
   accent: z.boolean().optional(),
 });
 
@@ -99,6 +99,10 @@ export const FRAME_CATEGORY_TITLES: Record<FrameCategory, string> = {
   'visual-helper': 'кадр-визуальный помогатор',
   'relation-template': 'кадр-отношение / трафарет',
 };
+
+/** Film-level semantic role; independent from the visual frame category. */
+export const FILM_BEAT_ROLES = ['hook', 'text-beat', 'composite-beat', 'helper-beat'] as const;
+export type FilmBeatRole = (typeof FILM_BEAT_ROLES)[number];
 
 const shareSchema = z.number().min(0.05).max(10);
 const alignSchema = z.enum(['start', 'center', 'end', 'stretch']);
@@ -278,6 +282,10 @@ const compositeAlignSchema = z.enum(['start', 'center', 'end', 'stretch']);
 const compositeJustifySchema = z.enum(['start', 'center', 'end', 'between']);
 const compositeWidthSchema = z.enum(['fit', 'fill']);
 const compositeMaxWidthSchema = z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]);
+const compositeWeightSchema = z.preprocess(
+  (value) => (typeof value === 'string' && /^[45678]00$/u.test(value) ? Number(value) : value),
+  z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]),
+);
 
 const compositeLayoutShape = {
   gap: frameSpacingSchema.optional(),
@@ -325,7 +333,7 @@ export const compositeNodeSchema: z.ZodType<CompositeNode> = z.lazy(() =>
       type: z.literal('text'),
       value: z.string().min(1).max(60),
       token: z.enum(COMPOSITE_TOKENS),
-      weight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]).optional(),
+      weight: compositeWeightSchema.optional(),
       color: compositeColorSchema.optional(),
       align: z.enum(['left', 'center', 'right', 'start', 'end']).optional(),
       maxLines: z.number().int().min(1).max(8).optional(),
@@ -364,6 +372,21 @@ export const frameCompositeItemSchema = z.object({
   ...itemLayout,
 });
 
+/**
+ * A visual helper: the model names the UI artifact it imitates and composes
+ * its blueprint from the same bricks as a composite. There is no closed
+ * subtype vocabulary and no engine-owned anatomy.
+ */
+export const frameUiItemSchema = z.object({
+  id: slugSchema,
+  type: z.literal('ui'),
+  /** Open semantic label of the imitated artifact, e.g. "чек доставки". */
+  artifact: z.string().trim().min(1).max(80),
+  intent: z.string().min(1).max(240),
+  blueprint: compositeNodeSchema,
+  ...itemLayout,
+});
+
 export const FRAME_TEXT_ROLES = ['quote', 'note', 'accent', 'voiceover-tail'] as const;
 export type FrameTextRole = (typeof FRAME_TEXT_ROLES)[number];
 
@@ -390,6 +413,7 @@ export const frameItemSchema = z.discriminatedUnion('type', [
   frameRelationItemSchema,
   frameDecorItemSchema,
   frameCompositeItemSchema,
+  frameUiItemSchema,
 ]);
 
 /** A free shelf inside the body band: items flow vertically or side by side. */
@@ -484,11 +508,26 @@ export const framePlanSchema = z
         message: 'the header band takes only thesis and decor items',
       });
     }
-    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation' || item.type === 'composite' || item.type === 'text')) {
+    if (!bodyItems.some((item) => item.type === 'block' || item.type === 'relation' || item.type === 'composite' || item.type === 'text' || item.type === 'ui')) {
       context.addIssue({
         code: 'custom',
         path: ['body'],
-        message: 'the body band needs at least one content item (block, relation, composite or text)',
+        message: 'the body band needs at least one content item (block, relation, composite, text or ui)',
+      });
+    }
+    const uiItems = allItems.filter((item) => item.type === 'ui');
+    if (uiItems.length > 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['body'],
+        message: `a frame plan allows one ui item, got ${String(uiItems.length)}`,
+      });
+    }
+    if (footerItems.some((item) => item.type === 'ui')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['footer'],
+        message: 'a ui item belongs to the body band',
       });
     }
   });
@@ -499,6 +538,7 @@ export type FrameBlockItem = z.infer<typeof frameBlockItemSchema>;
 export type FrameRelationItem = z.infer<typeof frameRelationItemSchema>;
 export type FrameDecorItem = z.infer<typeof frameDecorItemSchema>;
 export type FrameCompositeItem = z.infer<typeof frameCompositeItemSchema>;
+export type FrameUiItem = z.infer<typeof frameUiItemSchema>;
 export type FrameItem = z.infer<typeof frameItemSchema>;
 export type FrameShelf = z.infer<typeof frameShelfSchema>;
 export type FrameBand = z.infer<typeof frameBandSchema>;
@@ -538,8 +578,10 @@ export type TopicBrief = z.infer<typeof topicBriefSchema>;
 
 export const criticIssueSchema = z.object({
   beatId: z.string().min(1).max(64),
-  kind: z.enum(['fact', 'repeat', 'logic', 'length', 'text']),
+  kind: z.enum(['fact', 'repeat', 'logic', 'length', 'text', 'ui']),
   message: z.string().min(1).max(240),
+  /** For `repeat`, the other beat involved; lets the pipeline ignore hook-vs-hook repeats. */
+  otherBeatId: z.string().min(1).max(64).optional(),
 });
 
 export const criticSchema = z

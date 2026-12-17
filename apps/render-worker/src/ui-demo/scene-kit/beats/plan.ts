@@ -16,6 +16,7 @@ import type {
   FrameShelf,
   FrameTextItem,
   FrameThesisItem,
+  FrameUiItem,
 } from '@peertoreel/contracts';
 import type { TreeNode } from '../tree/schema.js';
 
@@ -46,6 +47,7 @@ export type {
   FrameShelf,
   FrameTextItem,
   FrameThesisItem,
+  FrameUiItem,
   ThesisLine,
   ThesisPlan,
 } from '@peertoreel/contracts';
@@ -60,7 +62,7 @@ export type ResolvedFrameItem =
   | { readonly item: FrameThesisItem }
   | { readonly item: FrameTextItem }
   | { readonly item: FrameDecorItem }
-  | ResolvedNodeItem<FrameBlockItem | FrameRelationItem | FrameCompositeItem>;
+  | ResolvedNodeItem<FrameBlockItem | FrameRelationItem | FrameCompositeItem | FrameUiItem>;
 
 export interface ResolvedFrameShelf {
   readonly shelf: Omit<FrameShelf, 'items'>;

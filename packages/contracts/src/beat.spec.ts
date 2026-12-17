@@ -143,6 +143,109 @@ describe('beat contracts', () => {
     ).toBe(false);
   });
 
+  it('accepts an open-artifact ui item only in the body and only one per plan', () => {
+    const uiPlan = {
+      ...basePlan,
+      category: 'visual-helper',
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [
+              {
+                id: 'helper',
+                type: 'ui',
+                artifact: 'трекер доставки',
+                intent: 'показать статус заказа',
+                blueprint: {
+                  type: 'card',
+                  fill: 'surface',
+                  border: true,
+                  padding: 24,
+                  gap: 12,
+                  children: [
+                    { type: 'row', align: 'center', gap: 12, children: [
+                      { type: 'icon', name: 'envelope', size: 48 },
+                      { type: 'text', value: 'Доставка', token: 'card' },
+                      { type: 'badge', value: 'в пути', tone: 'accent' },
+                    ] },
+                    { type: 'text', value: 'Курьер уже рядом', token: 'caption', color: 'muted' },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const parsed = framePlanSchema.parse(uiPlan);
+    expect(parsed.body.shelves[0]?.items[0]?.type).toBe('ui');
+    expect(
+      framePlanSchema.safeParse({
+        ...uiPlan,
+        footer: { items: [{ ...uiPlan.body.shelves[0]?.items[0], id: 'helper-footer' }] },
+      }).success,
+    ).toBe(false);
+    expect(
+      framePlanSchema.safeParse({
+        ...uiPlan,
+        body: {
+          shelves: [
+            {
+              id: 'main',
+              share: 1,
+              items: [
+                uiPlan.body.shelves[0]?.items[0],
+                { ...uiPlan.body.shelves[0]?.items[0], id: 'helper-two' },
+              ],
+            },
+          ],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('normalizes numeric string weights in composite blueprints', () => {
+    const parsed = framePlanSchema.parse({
+      ...basePlan,
+      body: {
+        shelves: [
+          {
+            id: 'main',
+            share: 1,
+            items: [
+              {
+                id: 'ui',
+                type: 'ui',
+                artifact: 'чек',
+                intent: 'итог',
+                blueprint: {
+                  type: 'card',
+                  children: [
+                    { type: 'row', children: [
+                      { type: 'text', value: 'итог', token: 'body', weight: '700' },
+                      { type: 'text', value: '398 ₽', token: 'body' },
+                    ] },
+                    { type: 'row', children: [
+                      { type: 'text', value: 'доставка', token: 'caption' },
+                      { type: 'text', value: '299 ₽', token: 'caption' },
+                    ] },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const item = parsed.body.shelves[0]?.items[0];
+    if (item?.type !== 'ui' || item.blueprint.type !== 'card') throw new Error('ui card missing');
+    const row = item.blueprint.children[0];
+    if (row?.type !== 'row') throw new Error('row missing');
+    expect(row.children[0]).toMatchObject({ type: 'text', weight: 700 });
+  });
+
   it('requires issues when the critic asks for a revision', () => {
     expect(criticSchema.safeParse({ verdict: 'accept', issues: [] }).success).toBe(true);
     expect(criticSchema.safeParse({ verdict: 'revise', issues: [] }).success).toBe(false);
@@ -150,6 +253,18 @@ describe('beat contracts', () => {
       criticSchema.safeParse({
         verdict: 'revise',
         issues: [{ beatId: 'b1', kind: 'fact', message: 'число не из фактов' }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('supports ui critic issues and repeat target ids', () => {
+    expect(
+      criticSchema.safeParse({
+        verdict: 'revise',
+        issues: [
+          { beatId: 'hook-1', kind: 'repeat', otherBeatId: 'beat-1', message: 'повтор' },
+          { beatId: 'hook-2', kind: 'ui', message: 'не читается как интерфейс' },
+        ],
       }).success,
     ).toBe(true);
   });

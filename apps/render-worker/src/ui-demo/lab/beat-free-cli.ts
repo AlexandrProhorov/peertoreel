@@ -209,6 +209,169 @@ const accentPlan: { plan: FramePlan; fill: DetailerFill } = {
   fill: { blocks: { panel: panelNode('сервис', '800 ₽') }, relations: {} },
 };
 
+const uiChatPlan: { plan: FramePlan; fill: DetailerFill } = {
+  plan: framePlanSchema.parse({
+    id: 'ui-chat',
+    category: 'visual-helper',
+    themeId: 'studio-dark',
+    thesis,
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'body',
+          share: 1,
+          items: [
+            {
+              id: 'helper',
+              type: 'ui',
+              artifact: 'переписка с поддержкой',
+              intent: 'показать ответ поддержки',
+              blueprint: {
+                type: 'stack',
+                gap: 12,
+                children: [
+                  {
+                    type: 'row',
+                    justify: 'start',
+                    align: 'end',
+                    gap: 8,
+                    children: [
+                      {
+                        type: 'card',
+                        fill: 'background',
+                        border: true,
+                        radius: 64,
+                        padding: 12,
+                        children: [{ type: 'text', value: 'А', token: 'caption' }],
+                      },
+                      {
+                        type: 'card',
+                        fill: 'surface',
+                        border: true,
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'Когда доставите?', token: 'body' }],
+                      },
+                    ],
+                  },
+                  {
+                    type: 'row',
+                    justify: 'end',
+                    align: 'end',
+                    gap: 8,
+                    children: [
+                      {
+                        type: 'card',
+                        fill: 'accent',
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'Уже в пути', token: 'body', color: 'accentInk' }],
+                      },
+                      {
+                        type: 'card',
+                        fill: 'background',
+                        border: true,
+                        radius: 64,
+                        padding: 12,
+                        children: [{ type: 'text', value: 'курьер', token: 'caption' }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'pill', type: 'decor', shape: 'pill', text: 'ответ' }] },
+  }),
+  fill: { blocks: {}, relations: {} },
+};
+
+const uiCalendarPlan: { plan: FramePlan; fill: DetailerFill } = {
+  plan: framePlanSchema.parse({
+    id: 'ui-calendar',
+    category: 'visual-helper',
+    themeId: 'studio-light',
+    thesis,
+    header: { items: [{ id: 'thesis', type: 'thesis' }] },
+    body: {
+      shelves: [
+        {
+          id: 'body',
+          share: 1,
+          items: [
+            {
+              id: 'helper',
+              type: 'ui',
+              artifact: 'календарь записи',
+              intent: 'выбрать свободный слот',
+              blueprint: {
+                type: 'stack',
+                gap: 12,
+                children: [
+                  {
+                    type: 'row',
+                    justify: 'between',
+                    align: 'center',
+                    children: [
+                      { type: 'text', value: 'Запись', token: 'card' },
+                      { type: 'badge', value: 'март', tone: 'accent' },
+                    ],
+                  },
+                  {
+                    type: 'grid',
+                    columns: 2,
+                    gap: 12,
+                    children: [
+                      {
+                        type: 'card',
+                        fill: 'surface',
+                        border: true,
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'пн 10:00', token: 'body' }],
+                      },
+                      {
+                        type: 'card',
+                        fill: 'surface',
+                        border: true,
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'вт 12:30', token: 'body' }],
+                      },
+                      {
+                        type: 'card',
+                        fill: 'surface',
+                        border: true,
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'ср 15:00', token: 'body' }],
+                      },
+                      {
+                        type: 'card',
+                        fill: 'surface',
+                        border: true,
+                        radius: 24,
+                        padding: 16,
+                        children: [{ type: 'text', value: 'чт 18:15', token: 'body' }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+    footer: { items: [{ id: 'anchor', type: 'block', kind: 'anchor', count: 1, intent: 'иконка слота' }] },
+  }),
+  fill: { blocks: { anchor: icon('bell', 200) }, relations: {} },
+};
+
 const CASES = [
   sidePlan('anchor-left', 'start'),
   sidePlan('anchor-right', 'end'),
@@ -216,6 +379,8 @@ const CASES = [
   orbitPlan,
   scatterPlan,
   accentPlan,
+  uiChatPlan,
+  uiCalendarPlan,
 ];
 
 async function main(): Promise<void> {
@@ -250,6 +415,8 @@ async function main(): Promise<void> {
       {
         cases: built.map(({ plan, compiled, signature }) => ({
           id: plan.id,
+          category: plan.category,
+          uiArtifact: plan.body.shelves.flatMap((shelf) => shelf.items).find((item) => item.type === 'ui')?.artifact ?? null,
           signature,
           thesis: compiled.thesis,
           shelves: compiled.shelves,

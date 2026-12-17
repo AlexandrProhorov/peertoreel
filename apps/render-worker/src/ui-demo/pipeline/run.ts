@@ -6,6 +6,7 @@ import {
   topicBriefSchema,
   type BeatBrief,
   type CriticResult,
+  type FilmBeatRole,
   type FrameCategory,
   type FramePlan,
   type SeriesBrief,
@@ -14,6 +15,7 @@ import {
 import type { CompiledBeat } from '../scene-kit/beats/compile.js';
 import { collectPlanCompositeIcons, footerFamily } from '../scene-kit/beats/architect.js';
 import { collectTreeIcons } from '../scene-kit/beats/composite.js';
+import { planUiItem, uiArtifactKey, uiSkeleton } from '../scene-kit/beats/ui.js';
 import type { ResolvedFramePlan } from '../scene-kit/beats/plan.js';
 import { runArchitectStage } from './architect.js';
 import { runBeatsStage } from './beats.js';
@@ -32,15 +34,80 @@ export interface TopicPipelineOptions {
   readonly film?: boolean;
 }
 
-interface WorkBeat {
+export interface WorkBeat {
   readonly brief: BeatBrief;
   readonly requiredCategory?: FrameCategory;
+  readonly role?: FilmBeatRole;
   readonly roleNote?: string;
+}
+
+/** Explicit film roles: category describes the frame, role describes its job in the film. */
+export function buildFilmWorkBeats(series: SeriesBrief): WorkBeat[] {
+  if (series.beats.length < 5) throw new Error('film mode needs at least 5 beat briefs');
+  const [hook, second, third, fourth, fifth] = series.beats;
+  if (hook === undefined || second === undefined || third === undefined || fourth === undefined || fifth === undefined) {
+    throw new Error('film mode needs at least 5 beat briefs');
+  }
+  const clone = (source: BeatBrief, id: string): BeatBrief => ({ ...source, id });
+  return [
+    {
+      brief: clone(hook, 'hook-explainer'),
+      requiredCategory: 'explainer',
+      role: 'hook',
+      roleNote:
+        'Семантическая роль: ХУК-объясняльщик. Первый кадр ролика: резкий тезис + композитный приём (поток/ветвление/до-после/схема), который сразу объясняет интригу.',
+    },
+    {
+      brief: clone(hook, 'hook-helper'),
+      requiredCategory: 'visual-helper',
+      role: 'hook',
+      roleNote:
+        'Семантическая роль: ХУК-помогатор. Собери из кирпичей plan-level ui-элемент: имитацию узнаваемого пользовательского артефакта (чек, чат, уведомление, табло, трекер, форма — что уместно), через который сразу видна проблема или обещание. Артефакт не бери готовым, сочини структуру сам.',
+    },
+    {
+      brief: clone(hook, 'hook-template'),
+      requiredCategory: 'relation-template',
+      role: 'hook',
+      roleNote:
+        'Семантическая роль: ХУК-трафарет. Используй отношение (quantity/comparison/orbit/sequence/set), которое само по себе цепляет цифрой, сравнением или орбитой; оно должно занимать ≥50 % body или быть единственным содержимым body.',
+    },
+    {
+      brief: clone(second, 'beat-text-1'),
+      requiredCategory: 'explainer',
+      role: 'text-beat',
+      roleNote:
+        'Битовый текстовый кадр: без тяжёлой карточки и сложной схемы; крупный текст/цитата/заметка (text role quote/note/accent/voiceover-tail), минимум декора.',
+    },
+    {
+      brief: clone(third, 'beat-text-2'),
+      requiredCategory: 'explainer',
+      role: 'text-beat',
+      roleNote:
+        'Битовый текстовый кадр-акцент: крупная типографика, плашка или цитата; без composite-card, panel и list.',
+    },
+    {
+      brief: clone(fourth, 'beat-composite'),
+      requiredCategory: 'explainer',
+      role: 'composite-beat',
+      roleNote:
+        'Композитный кадр: схема/поток/до-после/ветвление из примитивов и второй композитный приём в футере.',
+    },
+    {
+      brief: clone(fifth, 'beat-helper'),
+      requiredCategory: 'visual-helper',
+      role: 'helper-beat',
+      roleNote:
+        'Визуальный помогатор: имитация UI-артефакта с плотным содержанием фактов. Собери plan-level ui-элемент из кирпичей; артефакт и его структура не должны повторять уже собранные visual-helper-кадры серии.',
+    },
+  ];
 }
 
 export interface BeatRun {
   readonly brief: BeatBrief;
+  readonly role?: FilmBeatRole;
   readonly plan: FramePlan;
+  readonly uiArtifact?: string;
+  readonly uiSkeleton?: string;
   readonly blocks: Record<string, unknown>;
   readonly relations: Record<string, Record<string, unknown>>;
   readonly resolved: ResolvedFramePlan;
@@ -119,56 +186,7 @@ export async function runTopicPipeline(
   let series = beatsStage.brief;
   let work: WorkBeat[] = series.beats.map((brief) => ({ brief }));
   if (options.film) {
-    if (series.beats.length < 5) throw new Error('film mode needs at least 5 beat briefs');
-    const [hook, second, third, fourth, fifth] = series.beats;
-    if (hook === undefined || second === undefined || third === undefined || fourth === undefined || fifth === undefined) {
-      throw new Error('film mode needs at least 5 beat briefs');
-    }
-    const clone = (source: BeatBrief, id: string): BeatBrief => ({ ...source, id });
-    work = [
-      {
-        brief: clone(hook, 'hook-explainer'),
-        requiredCategory: 'explainer',
-        roleNote:
-          'Семантическая роль: ХУК-объясняльщик. Первый кадр ролика: резкий тезис + композитный приём (поток/ветвление/до-после/схема), который сразу объясняет интригу.',
-      },
-      {
-        brief: clone(hook, 'hook-helper'),
-        requiredCategory: 'visual-helper',
-        roleNote:
-          'Семантическая роль: ХУК-помогатор. Имитируй знакомый UI (уведомление, чек, табло, чат, форма), через который сразу видна проблема или обещание.',
-      },
-      {
-        brief: clone(hook, 'hook-template'),
-        requiredCategory: 'relation-template',
-        roleNote:
-          'Семантическая роль: ХУК-трафарет. Используй отношение (quantity/comparison/orbit/sequence/set), которое само по себе цепляет цифрой, сравнением или орбитой.',
-      },
-      {
-        brief: clone(second, 'beat-text-1'),
-        requiredCategory: 'explainer',
-        roleNote:
-          'Битовый текстовый кадр: без тяжёлой карточки и сложной схемы; крупный текст/цитата/заметка (text role quote/note/accent/voiceover-tail), минимум декора.',
-      },
-      {
-        brief: clone(third, 'beat-text-2'),
-        requiredCategory: 'explainer',
-        roleNote:
-          'Битовый текстовый кадр-акцент: крупная типографика, плашка или цитата; без composite-card, panel и list.',
-      },
-      {
-        brief: clone(fourth, 'beat-composite'),
-        requiredCategory: 'explainer',
-        roleNote:
-          'Композитный кадр: схема/поток/до-после/ветвление из примитивов и второй композитный приём в футере.',
-      },
-      {
-        brief: clone(fifth, 'beat-helper'),
-        requiredCategory: 'visual-helper',
-        roleNote:
-          'Визуальный помогатор: имитация UI (чек/табло/чат/уведомление) с плотным содержанием фактов.',
-      },
-    ];
+    work = buildFilmWorkBeats(series);
     series = seriesBriefSchema.parse({ ...series, beats: work.map((entry) => entry.brief) });
   }
   await writeFile(path.join(seriesDir, 'series-brief.json'), `${JSON.stringify(series, null, 2)}\n`, 'utf8');
@@ -182,14 +200,16 @@ export async function runTopicPipeline(
   };
 
   const designBeat = async (
-    brief: BeatBrief,
+    entry: WorkBeat,
     constraints: readonly string[],
     notes: readonly string[],
     forbiddenSignatures: ReadonlySet<string>,
     forbiddenIcons: ReadonlySet<string>,
     forbiddenFooterFamilies: ReadonlySet<string>,
-    requiredCategory?: FrameCategory,
+    forbiddenUiSkeletons: ReadonlySet<string>,
+    forbiddenUiArtifacts: ReadonlySet<string>,
   ): Promise<BeatRun> => {
+    const { brief, requiredCategory, role } = entry;
     const categoryLine =
       requiredCategory === undefined
         ? []
@@ -212,6 +232,8 @@ export async function runTopicPipeline(
         forbiddenIcons,
         forbiddenFooterFamilies,
         requiredCategory,
+        forbiddenUiSkeletons,
+        forbiddenUiArtifacts,
       );
       addUsage(usage.architect, architect.usage);
       addUsage(architectUsage, architect.usage);
@@ -241,9 +263,14 @@ export async function runTopicPipeline(
             detailerAttempts,
           )}, tokens=${String(tokensOf(architectUsage) + tokensOf(detailerUsage))}`,
         );
+        const uiItem = planUiItem(architect.plan);
         return {
           brief,
+          ...(role === undefined ? {} : { role }),
           plan: architect.plan,
+          ...(uiItem === undefined
+            ? {}
+            : { uiArtifact: uiItem.artifact, uiSkeleton: uiSkeleton(uiItem) }),
           blocks: detailer.blocks,
           relations: detailer.relations,
           resolved: detailer.resolved,
@@ -274,8 +301,9 @@ export async function runTopicPipeline(
   const seenSignatures = new Set<string>();
   const seenIcons = new Set<string>();
   const seenFooterFamilies = new Set<string>();
+  const seenUiSkeletons = new Set<string>();
+  const seenUiArtifacts = new Set<string>();
   for (const entry of work) {
-    const brief = entry.brief;
     const previous = beats[beats.length - 1];
     const constraints = constraintLines(Math.trunc(options.seed), previous, [...seenSignatures], [...seenIcons]);
     if (entry.roleNote !== undefined) constraints.push(entry.roleNote);
@@ -284,28 +312,41 @@ export async function runTopicPipeline(
         `не повторяй семейства футера: ${[...seenFooterFamilies].join(' ; ')}. Выбери другое семейство (text:quote/note/accent/voiceover-tail, tags, scatter, icons, composite-card, selection, list, anchor).`,
       );
     }
+    if (seenUiArtifacts.size > 0) {
+      constraints.push(
+        `не повторяй UI-артефакты и их скелеты из серии: артефакты — ${[...seenUiArtifacts].join(', ')}; собери другой артефакт или другую интерфейсную структуру из кирпичей.`,
+      );
+    }
     if (!beats.some((beat) => beat.signature.includes('relation:'))) {
       constraints.push(
         'в серии ещё не использовано ни одного relation: если смысл бита — сравнение, шаги, иерархия, одно число, диалог или набор равных — вызови подходящее relation вместо composite',
       );
     }
     const accepted = await designBeat(
-      brief,
+      entry,
       constraints,
       [],
       seenSignatures,
       seenIcons,
       seenFooterFamilies,
-      entry.requiredCategory,
+      seenUiSkeletons,
+      seenUiArtifacts,
     );
     seenSignatures.add(accepted.signature);
     if (accepted.footerFamily.length > 0) seenFooterFamilies.add(accepted.footerFamily);
     for (const icon of accepted.icons) seenIcons.add(icon);
+    if (accepted.uiSkeleton !== undefined) seenUiSkeletons.add(accepted.uiSkeleton);
+    if (accepted.uiArtifact !== undefined) seenUiArtifacts.add(uiArtifactKey(accepted.uiArtifact));
     beats.push(accepted);
   }
 
   // Stage 4: critic, with one revision pass for flagged beats.
-  const criticInput = () => beats.map((beat) => ({ brief: beat.brief, plan: beat.plan }));
+  const criticInput = () =>
+    beats.map((beat) => ({
+      brief: beat.brief,
+      plan: beat.plan,
+      ...(beat.role === undefined ? {} : { role: beat.role }),
+    }));
   let criticStage = await runCriticStage(series, criticInput(), ctx, criticPrompts);
   addUsage(usage.critic, criticStage.usage);
   let critic = criticStage.result;
@@ -335,18 +376,30 @@ export async function runTopicPipeline(
       const forbidden = new Set(otherBeats.map((beat) => beat.signature));
       const forbiddenIcons = new Set(otherBeats.flatMap((beat) => beat.icons));
       const forbiddenFooters = new Set(otherBeats.map((beat) => beat.footerFamily));
+      const forbiddenUiSkeletons = new Set(
+        otherBeats.flatMap((beat) => (beat.uiSkeleton === undefined ? [] : [beat.uiSkeleton])),
+      );
+      const forbiddenUiArtifacts = new Set(
+        otherBeats.flatMap((beat) => (beat.uiArtifact === undefined ? [] : [uiArtifactKey(beat.uiArtifact)])),
+      );
       revised.push(
         await designBeat(
-          brief,
+          entry,
           [
             ...constraintLines(Math.trunc(options.seed), previous, [...forbidden], [...forbiddenIcons]),
             `не повторяй семейства футера: ${[...forbiddenFooters].join(' ; ')}`,
+            ...(forbiddenUiArtifacts.size === 0
+              ? []
+              : [
+                  `не повторяй UI-артефакты и их скелеты из серии: ${[...forbiddenUiArtifacts].join(', ')}`,
+                ]),
           ],
           notes,
           forbidden,
           forbiddenIcons,
           forbiddenFooters,
-          entry.requiredCategory,
+          forbiddenUiSkeletons,
+          forbiddenUiArtifacts,
         ),
       );
     }
@@ -397,6 +450,11 @@ export async function runTopicPipeline(
   const elapsedSec = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10;
   const reportPath = path.join(seriesDir, 'report.json');
   const signatures = beats.map((beat) => beat.signature);
+  const uiList = beats.flatMap((beat) =>
+    beat.uiArtifact === undefined || beat.uiSkeleton === undefined
+      ? []
+      : [{ id: beat.brief.id, artifact: beat.uiArtifact, skeleton: beat.uiSkeleton }],
+  );
   const report = {
     id: topic.id,
     title: series.title,
@@ -406,10 +464,17 @@ export async function runTopicPipeline(
     beatsCount: series.beats.length,
     signatures,
     uniqueSignatures: new Set(signatures).size,
+    roles: beats.map((beat) => beat.role ?? null),
     footerFamilies: beats.map((beat) => beat.footerFamily),
+    uiHelpers: uiList,
+    uniqueUiSkeletons: new Set(uiList.map((entry) => entry.skeleton)).size,
+    uniqueUiArtifacts: new Set(uiList.map((entry) => uiArtifactKey(entry.artifact))).size,
     beats: beats.map((beat) => ({
       id: beat.brief.id,
+      role: beat.role ?? null,
       category: beat.plan.category,
+      uiArtifact: beat.uiArtifact ?? null,
+      uiSkeleton: beat.uiSkeleton ?? null,
       signature: beat.signature,
       footerFamily: beat.footerFamily,
       themeId: beat.plan.themeId,

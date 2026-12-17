@@ -6,6 +6,7 @@ follow `docs/templates/session-record.md`. Theory notes belong in local `LEARNIN
 
 | Date | Session | Record |
 | --- | --- | --- |
+| 2026-12-17 | Структурная таксономия кадров и UI-кит: `actualCategory`, открытый `ui`-элемент из кирпичей, анти-повтор UI в серии, `role` фильма, хуки в Critic; `--film` accept, lint 0, 7/7 сигнатур | [2026-12-17-02](docs/sessions/2026-12/2026-12-17-02-frame-taxonomy-ui-kit.md) |
 | 2026-12-17 | Free form: composite/text-футеры, масштаб, версии рендеров, 6-спутниковая орбита, категории и фильмовой прогон; таксономия пока декоративная — нужен UI-кит и гейты | [2026-12-17-01](docs/sessions/2026-12/2026-12-17-01-freeform-film-and-taxonomy.md) |
 | 2026-12-16 | Свободный `FramePlan`: архетипы в фикстуры, контракт полок/элементов/отношений, `orbit`, детерминированный билдер и макро-сигнатуры; 9 эталонов и 4 новых кадра — lint 0; тесты почищены | [2026-12-16-01](docs/sessions/2026-12/2026-12-16-01-free-frame-composition.md) |
 | 2026-12-15 | Beat-конвейер: 9 эталонов, контракты в `packages/contracts`, стадии тема→биты→architect→detailer→critic, 3 темы × 5 битов, lint 0; архетипы-шаблоны признаны пределом, следующий срез — свободная композиция кадра | [2026-12-15-01](docs/sessions/2026-12/2026-12-15-01-beat-pipeline.md) |
